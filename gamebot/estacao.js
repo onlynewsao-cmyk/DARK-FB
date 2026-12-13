@@ -121,6 +121,15 @@ async function execTurno(page) {
 
   for (const slot of slots) {
     const entry = { slot: slot.name, quando: new Date().toISOString() };
+    // Slot sem login ainda (state em falta) → salta sem erro
+    const statePath = path.join(__dirname, slot.state);
+    if (!fs.existsSync(statePath)) {
+      entry.execucao = { ok: null, motivo: 'sem login — saltado (state em falta)' };
+      console.log(`[${slot.name}] sem login — saltado`);
+      relatorio.push(entry);
+      writeStatus(relatorio);
+      continue;
+    }
     let browser;
     try {
       browser = await require('playwright').chromium.launch({ headless: true });
