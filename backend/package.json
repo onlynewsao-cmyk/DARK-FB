@@ -1,7 +1,7 @@
 {
-  "name": "dark-fb-api",
+  "name": "zone-api-br-api",
   "version": "2.0.0",
-  "description": "DARK-FB - Professional Facebook Bot API with Anti-Ban Protection, Multi-Provider Auth, and Advanced Features",
+  "description": "ZONE.Api.br - Professional Facebook Bot API with Anti-Ban Protection, Multi-Provider Auth, and Advanced Features",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
@@ -36,24 +36,25 @@
     "express": "^4.18.2",
     "express-rate-limit": "^7.1.5",
     "express-session": "^1.17.3",
+    "form-data": "^4.0.0",
     "helmet": "^7.1.0",
     "jsonwebtoken": "^9.0.2",
     "mailgun.js": "^5.2.2",
     "mongoose": "^8.0.3",
     "morgan": "^1.10.0",
-    "nodemailer": "^6.9.5",
     "node-cron": "^3.0.2",
+    "nodemailer": "^6.9.5",
     "passport": "^0.6.0",
     "passport-facebook": "^3.0.0",
     "passport-github2": "^0.1.12",
     "passport-google-oauth20": "^2.0.0",
     "passport-local": "^1.0.0",
+    "rate-limit-redis": "^4.3.1",
     "redis": "^4.6.10",
     "socket.io": "^4.7.4",
     "swagger-jsdoc": "^6.2.8",
     "swagger-ui-express": "^5.0.0",
-    "winston": "^3.11.0",
-    "form-data": "^4.0.0"
+    "winston": "^3.11.0"
   },
   "devDependencies": {
     "eslint": "^8.56.0",

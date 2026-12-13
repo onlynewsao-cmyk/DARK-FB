@@ -1,0 +1,8 @@
+# secrets / estado
+state.json
+slots.json
+status.json
+conta.txt
+*.log
+shots/
+node_modules/

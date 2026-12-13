@@ -4,7 +4,8 @@
  */
 
 const rateLimit = require('express-rate-limit');
-const RedisStore = require('rate-limit-redis');
+const rateLimitRedis = require('rate-limit-redis');
+const RedisStore = rateLimitRedis.RedisStore || rateLimitRedis.default || rateLimitRedis;
 const { createClient } = require('redis');
 
 // Create Redis client for distributed rate limiting
@@ -13,14 +14,15 @@ let redisClient;
 async function createRedisClient() {
   if (!redisClient) {
     try {
-      redisClient = createClient({
+      const client = createClient({
         url: process.env.REDIS_URL || 'redis://localhost:6379',
         socket: {
           reconnectStrategy: (retries) => Math.min(retries * 100, 5000)
         }
       });
       
-      await redisClient.connect();
+      await client.connect();
+      redisClient = client;
       console.log('Redis connected for rate limiting');
     } catch (error) {
       console.warn('Redis not available, using MemoryStore', error.message);
@@ -82,7 +84,8 @@ const limiterConfig = {
 async function createLimiters() {
   const redis = await createRedisClient();
   
-  const store = redis ? new RedisStore({
+  // Um store NOVO por limiter (express-rate-limit v7 proíbe partilhar)
+  const makeStore = () => redis ? new RedisStore({
     sendCommand: (...args) => redis.sendCommand(args),
   }) : new rateLimit.MemoryStore();
   
@@ -92,11 +95,11 @@ async function createLimiters() {
     auth: rateLimit(limiterConfig.auth),
     postCreation: rateLimit({
       ...limiterConfig.postCreation,
-      store: store
+      store: makeStore()
     }),
     messageSending: rateLimit({
       ...limiterConfig.messageSending,
-      store: store
+      store: makeStore()
     })
   };
 }

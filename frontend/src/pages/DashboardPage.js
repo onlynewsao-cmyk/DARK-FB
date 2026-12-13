@@ -167,7 +167,7 @@ function DashboardPage() {
         <div className="page-header">
           <div className="page-title">
             <h1>Dashboard</h1>
-            <p>Visão geral do seu Facebook Bot</p>
+            <p>Visão geral do ZONE.Api.br</p>
           </div>
           <div className="page-actions">
             <motion.button

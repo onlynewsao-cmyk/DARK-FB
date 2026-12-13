@@ -4,17 +4,14 @@ node_modules/
 .pnp.js
 
 # Build outputs
+build/
+dist/
 backend/node_modules/
 backend/build/
 backend/dist/
 backend/coverage/
-backend/.next/
-backend/out/
-
 frontend/node_modules/
 frontend/build/
-frontend/.next/
-frontend/out/
 
 # Environment files
 .env
@@ -47,3 +44,14 @@ coverage/
 # Misc
 *.pem
 .cache/
+
+# Jogo (gamebot) — segredos nunca entram no repo
+gamebot/state.json
+gamebot/slots.json
+gamebot/status.json
+gamebot/conta.txt
+gamebot/shots/
+
+# Segredos locais
+uploads/text-2.txt
+conta.txt

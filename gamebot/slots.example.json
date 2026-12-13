@@ -1,0 +1,6 @@
+{
+  "_doc": "Copia para slots.json e ajusta. state = ficheiro Playwright storageState válido (login). Nunca comitar slots.json/state.json.",
+  "slots": [
+    { "name": "Agente0_07", "state": "state.json" }
+  ]
+}

@@ -1,6 +1,5 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
-
-/* Import App styles */
-import './App.css';
+/* Estilos base — App.css e Theme.css são importados em App.js */
+body {
+  margin: 0;
+  -webkit-font-smoothing: antialiased;
+}

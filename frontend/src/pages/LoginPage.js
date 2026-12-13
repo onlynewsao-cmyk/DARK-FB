@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Eye, EyeOff, Loader2, Mail, Lock, ArrowRight, Facebook, Google, GitHub } from 'lucide-react';
+import { Eye, EyeOff, Loader2, Mail, Lock, ArrowRight, Facebook, Chrome, Github } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import toast from 'react-hot-toast';
@@ -190,7 +190,7 @@ function LoginPage() {
                   whileHover={{ scale: 1.05, y: -2 }}
                   whileTap={{ scale: 0.95 }}
                 >
-                  <Google size={20} />
+                  <Chrome size={20} />
                   <span>Google</span>
                 </motion.button>
 
@@ -210,7 +210,7 @@ function LoginPage() {
                   whileHover={{ scale: 1.05, y: -2 }}
                   whileTap={{ scale: 0.95 }}
                 >
-                  <GitHub size={20} />
+                  <Github size={20} />
                   <span>GitHub</span>
                 </motion.button>
               </div>

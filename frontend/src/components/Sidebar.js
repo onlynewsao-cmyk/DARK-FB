@@ -36,7 +36,7 @@ function Sidebar() {
           whileHover={{ scale: 1.05 }}
         >
           <Facebook size={24} color="#1877f2" />
-          <span>Facebook Bot</span>
+          <span>ZONE.Api.br</span>
         </motion.div>
       </div>
 

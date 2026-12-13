@@ -67,7 +67,7 @@ createLimiters().then((createdLimiters) => {
 // Session configuration
 const sessionConfig = {
   secret: process.env.SESSION_SECRET || 'your-session-secret',
-  name: process.env.SESSION_COOKIE_NAME || 'dark-fb-session',
+  name: process.env.SESSION_COOKIE_NAME || 'zone-api-br-session',
   resave: false,
   saveUninitialized: false,
   cookie: {
@@ -136,7 +136,8 @@ const connectDB = async () => {
     });
   } catch (error) {
     logger.error('MongoDB connection error:', error);
-    process.exit(1);
+    logger.warn('Retrying MongoDB connection in 5 seconds...');
+    setTimeout(connectDB, 5000);
   }
 };
 
@@ -203,7 +204,7 @@ app.get('/api/health', (req, res) => {
   res.status(200).json({ 
     status: 'healthy', 
     timestamp: new Date().toISOString(),
-    service: 'dark-fb-api',
+    service: 'zone-api-br-api',
     version: '2.0.0',
     features: {
       multiAuth: process.env.MULTI_PROVIDER_AUTH === 'true',
@@ -223,7 +224,7 @@ const swaggerOptions = {
   definition: {
     openapi: '3.0.0',
     info: {
-      title: 'DARK-FB API',
+      title: 'ZONE.Api.br API',
       version: '2.0.0',
       description: 'Professional Facebook Bot API with Anti-Ban Protection, Multi-Provider Authentication, and Advanced Features',
       contact: {
@@ -241,7 +242,7 @@ const swaggerOptions = {
         description: 'Local development server'
       },
       {
-        url: process.env.RENDER_URL || 'https://dark-fb-api.onrender.com',
+        url: process.env.RENDER_URL || 'https://zone-api-br-api.onrender.com',
         description: 'Production server'
       }
     ],
@@ -266,7 +267,7 @@ const swaggerOptions = {
 const specs = swaggerJsdoc(swaggerOptions);
 app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(specs, {
   customCss: '.swagger-ui .topbar { display: none }',
-  customSiteTitle: 'DARK-FB API Documentation'
+  customSiteTitle: 'ZONE.Api.br API Documentation'
 }));
 
 // Error handling middleware
@@ -301,6 +302,19 @@ app.use((err, req, res, next) => {
   });
 });
 
+// Serve frontend build (SPA) — ZONE.Api.br dashboard
+const frontendBuild = path.join(__dirname, '..', 'frontend', 'build');
+app.use(express.static(frontendBuild));
+app.get('*', (req, res, next) => {
+  const p = req.path;
+  if (p.startsWith('/api') || p.startsWith('/socket.io') || p.startsWith('/uploads') || p.startsWith('/api-docs')) {
+    return next();
+  }
+  res.sendFile(path.join(frontendBuild, 'index.html'), (err) => {
+    if (err) next();
+  });
+});
+
 // 404 handler
 app.use('*', (req, res) => {
   res.status(404).json({ 
@@ -317,7 +331,7 @@ server.listen(PORT, async () => {
   
   logger.info(`╔════════════════════════════════════════════════════════════╗`);
   logger.info(`║                                                           ║`);
-  logger.info(`║           🚀 DARK-FB API Server Running 🚀               ║`);
+  logger.info(`║           🚀 ZONE.Api.br API Server Running 🚀               ║`);
   logger.info(`║                                                           ║`);
   logger.info(`║   📍 Local:    http://localhost:${PORT}                   ║`);
   logger.info(`║   📖 Docs:     http://localhost:${PORT}/api-docs          ║`);

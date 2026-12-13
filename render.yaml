@@ -1,4 +1,4 @@
-# Render Configuration for DARK-FB
+# Render Configuration for ZONE.Api.br
 # Professional Facebook Bot with Anti-Ban Protection and Multi-Provider Authentication
 
 # ===========================================
@@ -6,7 +6,7 @@
 # ===========================================
 services:
   - type: web
-    name: dark-fb-api
+    name: zone-api-br-api
     runtime: node
     region: oregon
     plan: free
@@ -26,7 +26,7 @@ services:
       
       # MongoDB Configuration
       - key: MONGODB_URI
-        fromService: dark-fb-mongodb
+        fromService: zone-api-br-mongodb
       
       # JWT Configuration
       - key: JWT_SECRET
@@ -60,13 +60,13 @@ services:
       
       # Frontend Configuration
       - key: FRONTEND_URL
-        value: https://dark-fb-dashboard.onrender.com
+        value: https://zone-api-br-dashboard.onrender.com
       - key: RENDER_URL
-        value: https://dark-fb-api.onrender.com
+        value: https://zone-api-br-api.onrender.com
       
       # CORS Configuration
       - key: CORS_ORIGIN
-        value: https://dark-fb-dashboard.onrender.com
+        value: https://zone-api-br-dashboard.onrender.com
       - key: CORS_METHODS
         value: GET,POST,PUT,DELETE,PATCH,OPTIONS
       - key: CORS_CREDENTIALS
@@ -99,7 +99,7 @@ services:
 # Frontend Dashboard Service
 # ===========================================
   - type: web
-    name: dark-fb-dashboard
+    name: zone-api-br-dashboard
     runtime: static
     region: oregon
     plan: free
@@ -112,9 +112,9 @@ services:
     publishDir: frontend/build
     envVars:
       - key: REACT_APP_API_URL
-        value: https://dark-fb-api.onrender.com/api
+        value: https://zone-api-br-api.onrender.com/api
       - key: REACT_APP_SOCKET_URL
-        value: https://dark-fb-api.onrender.com
+        value: https://zone-api-br-api.onrender.com
       - key: REACT_APP_GOOGLE_CLIENT_ID
         sync: false
       - key: REACT_APP_FACEBOOK_APP_ID
@@ -127,7 +127,7 @@ services:
 # MongoDB Database
 # ===========================================
   - type: database
-    name: dark-fb-mongodb
+    name: zone-api-br-mongodb
     runtime: mongodb
     region: oregon
     plan: free
@@ -140,7 +140,7 @@ services:
 # Redis for Rate Limiting (Optional)
 # ===========================================
   - type: database
-    name: dark-fb-redis
+    name: zone-api-br-redis
     runtime: redis
     region: oregon
     plan: free
@@ -153,7 +153,7 @@ services:
 # Cron Job for Scheduled Posts
 # ===========================================
   - type: cron
-    name: dark-fb-scheduler
+    name: zone-api-br-scheduler
     runtime: node
     region: oregon
     plan: free
@@ -163,26 +163,26 @@ services:
     startCommand: node scripts/scheduler.js
     envVars:
       - key: MONGODB_URI
-        fromService: dark-fb-mongodb
+        fromService: zone-api-br-mongodb
       - key: NODE_ENV
         value: production
       - key: JWT_SECRET
-        fromService: dark-fb-api
+        fromService: zone-api-br-api
       - key: FACEBOOK_APP_ID
-        fromService: dark-fb-api
+        fromService: zone-api-br-api
       - key: FACEBOOK_APP_SECRET
-        fromService: dark-fb-api
+        fromService: zone-api-br-api
     autoDeploy: true
 
 # ===========================================
 # Configuration Instructions
 # ===========================================
 # 
-# To deploy DARK-FB on Render:
+# To deploy ZONE.Api.br on Render:
 # 
 # 1. Create a new GitHub repository:
 #    git clone https://github.com/onlynewsao-cmyk/DARK-FB.git
-#    cd DARK-FB
+#    cd ZONE.Api.br
 # 
 # 2. Connect your GitHub account to Render:
 #    https://dashboard.render.com/
@@ -206,15 +206,15 @@ services:
 #    - Render will automatically deploy your services
 # 
 # 7. Access your dashboard:
-#    - Frontend: https://dark-fb-dashboard.onrender.com
-#    - API: https://dark-fb-api.onrender.com
-#    - API Docs: https://dark-fb-api.onrender.com/api-docs
+#    - Frontend: https://zone-api-br-dashboard.onrender.com
+#    - API: https://zone-api-br-api.onrender.com
+#    - API Docs: https://zone-api-br-api.onrender.com/api-docs
 #
 # ===========================================
 # Required Environment Variables
 # ===========================================
 #
-# Backend (dark-fb-api):
+# Backend (zone-api-br-api):
 # - FACEBOOK_APP_ID: Your Facebook App ID
 # - FACEBOOK_APP_SECRET: Your Facebook App Secret
 # - FACEBOOK_ACCESS_TOKEN: Long-lived Facebook Access Token
@@ -224,7 +224,7 @@ services:
 # - GITHUB_CLIENT_ID: Your GitHub OAuth Client ID
 # - GITHUB_CLIENT_SECRET: Your GitHub OAuth Client Secret
 #
-# Frontend (dark-fb-dashboard):
+# Frontend (zone-api-br-dashboard):
 # - REACT_APP_GOOGLE_CLIENT_ID: Same as backend GOOGLE_CLIENT_ID
 # - REACT_APP_FACEBOOK_APP_ID: Same as backend FACEBOOK_APP_ID
 # - REACT_APP_GITHUB_CLIENT_ID: Same as backend GITHUB_CLIENT_ID
