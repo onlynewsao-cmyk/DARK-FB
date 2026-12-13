@@ -717,4 +717,10 @@ class AuthController {
   }
 }
 
-module.exports = new AuthController();
+const __instance = new AuthController();
+for (const __m of Object.getOwnPropertyNames(AuthController.prototype)) {
+  if (__m !== 'constructor' && typeof __instance[__m] === 'function') {
+    __instance[__m] = __instance[__m].bind(__instance);
+  }
+}
+module.exports = __instance;

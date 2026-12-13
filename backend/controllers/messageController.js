@@ -591,4 +591,10 @@ class MessageController {
   }
 }
 
-module.exports = new MessageController();
+const __instance = new MessageController();
+for (const __m of Object.getOwnPropertyNames(MessageController.prototype)) {
+  if (__m !== 'constructor' && typeof __instance[__m] === 'function') {
+    __instance[__m] = __instance[__m].bind(__instance);
+  }
+}
+module.exports = __instance;

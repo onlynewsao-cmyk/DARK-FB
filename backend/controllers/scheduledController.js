@@ -518,4 +518,10 @@ class ScheduledController {
   }
 }
 
-module.exports = new ScheduledController();
+const __instance = new ScheduledController();
+for (const __m of Object.getOwnPropertyNames(ScheduledController.prototype)) {
+  if (__m !== 'constructor' && typeof __instance[__m] === 'function') {
+    __instance[__m] = __instance[__m].bind(__instance);
+  }
+}
+module.exports = __instance;

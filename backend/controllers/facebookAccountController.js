@@ -929,4 +929,10 @@ class FacebookAccountController {
   }
 }
 
-module.exports = new FacebookAccountController();
+const __instance = new FacebookAccountController();
+for (const __m of Object.getOwnPropertyNames(FacebookAccountController.prototype)) {
+  if (__m !== 'constructor' && typeof __instance[__m] === 'function') {
+    __instance[__m] = __instance[__m].bind(__instance);
+  }
+}
+module.exports = __instance;

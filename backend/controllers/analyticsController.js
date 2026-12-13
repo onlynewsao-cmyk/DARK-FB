@@ -489,4 +489,10 @@ class AnalyticsController {
   }
 }
 
-module.exports = new AnalyticsController();
+const __instance = new AnalyticsController();
+for (const __m of Object.getOwnPropertyNames(AnalyticsController.prototype)) {
+  if (__m !== 'constructor' && typeof __instance[__m] === 'function') {
+    __instance[__m] = __instance[__m].bind(__instance);
+  }
+}
+module.exports = __instance;
