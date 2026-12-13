@@ -86,7 +86,7 @@ facebook-bot/
 1. **Clone the repository**
 ```bash
 git clone https://github.com/onlynewsao-cmyk/DARK-FB.git
-cd ZONE.Api.br
+cd DARK-FB
 ```
 
 2. **Install backend dependencies**
@@ -107,7 +107,7 @@ Create a `.env` file in the backend directory based on `.env.example`:
 ```env
 PORT=5000
 NODE_ENV=development
-MONGODB_URI=mongodb+srv://<username>:<password>@cluster0.mongodb.net/zone-api-br
+MONGODB_URI=mongodb+srv://<username>:<password>@cluster0.mongodb.net/dark-fb
 JWT_SECRET=your_jwt_secret_key
 FACEBOOK_APP_ID=your_facebook_app_id
 FACEBOOK_APP_SECRET=your_facebook_app_secret

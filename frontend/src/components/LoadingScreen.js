@@ -44,7 +44,7 @@ function LoadingScreen() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.4 }}
         >
-          ZONE.Api.br
+          DARK-FB
         </motion.p>
         
         <div className="loading-dots">

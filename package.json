@@ -1,7 +1,7 @@
 {
-  "name": "zone-api-br",
+  "name": "dark-fb",
   "version": "2.0.0",
-  "description": "ZONE.Api.br - Professional Facebook Bot with Anti-Ban Protection, Multi-Provider Authentication, and Advanced Features",
+  "description": "DARK-FB - Professional Facebook Bot with Anti-Ban Protection, Multi-Provider Authentication, and Advanced Features",
   "private": true,
   "workspaces": [
     "backend",

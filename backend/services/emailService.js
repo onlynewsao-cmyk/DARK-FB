@@ -80,7 +80,7 @@ class EmailService {
   async sendEmail(options) {
     try {
       // Set default from address
-      options.from = options.from || process.env.SMTP_FROM || 'noreply@zone-api.br';
+      options.from = options.from || process.env.SMTP_FROM || 'noreply@DARK-FB';
       
       const info = await this.transporter.sendMail(options);
       console.log('Email sent:', info);
@@ -94,7 +94,7 @@ class EmailService {
   async sendVerificationEmail(email, verificationUrl) {
     await this.sendEmail({
       to: email,
-      subject: 'Verify Your Email - ZONE.Api.br',
+      subject: 'Verify Your Email - DARK-FB',
       html: `
         <!DOCTYPE html>
         <html>
@@ -111,10 +111,10 @@ class EmailService {
         <body>
           <div class="container">
             <div class="header">
-              <h1>ZONE.Api.br</h1>
+              <h1>DARK-FB</h1>
             </div>
             <div class="content">
-              <h2>Welcome to ZONE.Api.br!</h2>
+              <h2>Welcome to DARK-FB!</h2>
               <p>Please verify your email address by clicking the button below:</p>
               <p><a href="${verificationUrl}" class="button">Verify Email</a></p>
               <p>Or copy this link into your browser:</p>
@@ -122,7 +122,7 @@ class EmailService {
               <p>This link will expire in 7 days.</p>
             </div>
             <div class="footer">
-              <p>&copy; ${new Date().getFullYear()} ZONE.Api.br. All rights reserved.</p>
+              <p>&copy; ${new Date().getFullYear()} DARK-FB. All rights reserved.</p>
             </div>
           </div>
         </body>
@@ -134,7 +134,7 @@ class EmailService {
   async sendPasswordResetEmail(email, resetUrl) {
     await this.sendEmail({
       to: email,
-      subject: 'Password Reset - ZONE.Api.br',
+      subject: 'Password Reset - DARK-FB',
       html: `
         <!DOCTYPE html>
         <html>
@@ -152,7 +152,7 @@ class EmailService {
         <body>
           <div class="container">
             <div class="header">
-              <h1>ZONE.Api.br</h1>
+              <h1>DARK-FB</h1>
             </div>
             <div class="content">
               <h2>Password Reset</h2>
@@ -164,7 +164,7 @@ class EmailService {
               <p>If you didn't request this, please ignore this email.</p>
             </div>
             <div class="footer">
-              <p>&copy; ${new Date().getFullYear()} ZONE.Api.br. All rights reserved.</p>
+              <p>&copy; ${new Date().getFullYear()} DARK-FB. All rights reserved.</p>
             </div>
           </div>
         </body>
@@ -176,7 +176,7 @@ class EmailService {
   async sendNotificationEmail(email, subject, message) {
     await this.sendEmail({
       to: email,
-      subject: `[ZONE.Api.br] ${subject}`,
+      subject: `[DARK-FB] ${subject}`,
       html: `
         <!DOCTYPE html>
         <html>
@@ -192,14 +192,14 @@ class EmailService {
         <body>
           <div class="container">
             <div class="header">
-              <h1>ZONE.Api.br</h1>
+              <h1>DARK-FB</h1>
             </div>
             <div class="content">
               <h2>${subject}</h2>
               <p>${message}</p>
             </div>
             <div class="footer">
-              <p>&copy; ${new Date().getFullYear()} ZONE.Api.br. All rights reserved.</p>
+              <p>&copy; ${new Date().getFullYear()} DARK-FB. All rights reserved.</p>
             </div>
           </div>
         </body>

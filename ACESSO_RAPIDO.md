@@ -88,9 +88,9 @@ npm start
 - **Health Check**: [http://localhost:5000/api/health](http://localhost:5000/api/health)
 
 ### Produção (após deploy no Render)
-- **Dashboard**: https://zone-api-br-dashboard.onrender.com
-- **API**: https://zone-api-br-api.onrender.com/api
-- **API Docs**: https://zone-api-br-api.onrender.com/api-docs
+- **Dashboard**: https://dark-fb-dashboard.onrender.com
+- **API**: https://dark-fb-api.onrender.com/api
+- **API Docs**: https://dark-fb-api.onrender.com/api-docs
 
 ---
 

@@ -1,8 +1,8 @@
-# 🔐 Variáveis de Ambiente - ZONE.Api.br
+# 🔐 Variáveis de Ambiente - DARK-FB
 
 ## 📋 Visão Geral
 
-O **ZONE.Api.br** usa variáveis de ambiente para configuração. Este documento explica todas as variáveis necessárias para o funcionamento completo do sistema.
+O **DARK-FB** usa variáveis de ambiente para configuração. Este documento explica todas as variáveis necessárias para o funcionamento completo do sistema.
 
 ---
 
@@ -43,12 +43,12 @@ NODE_ENV=production
 
 **Exemplo (MongoDB Atlas):**
 ```env
-MONGODB_URI=mongodb+srv://username:password@cluster0.mongodb.net/zone-api-br?retryWrites=true&w=majority
+MONGODB_URI=mongodb+srv://username:password@cluster0.mongodb.net/dark-fb?retryWrites=true&w=majority
 ```
 
 **Exemplo (MongoDB Local):**
 ```env
-MONGODB_URI=mongodb://localhost:27017/zone-api-br
+MONGODB_URI=mongodb://localhost:27017/dark-fb
 ```
 
 ---
@@ -88,7 +88,7 @@ FACEBOOK_APP_ID=1234567890123456
 FACEBOOK_APP_SECRET=your_facebook_app_secret_here
 FACEBOOK_ACCESS_TOKEN=EAAXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
 FACEBOOK_WEBHOOK_VERIFY_TOKEN=your_webhook_verify_token_here
-FACEBOOK_CALLBACK_URL=https://zone-api-br-api.onrender.com/api/auth/facebook/callback
+FACEBOOK_CALLBACK_URL=https://dark-fb-api.onrender.com/api/auth/facebook/callback
 ```
 
 > **Nota**: O `FACEBOOK_ACCESS_TOKEN` deve ser um **token de longa duração** (60 dias).
@@ -109,7 +109,7 @@ FACEBOOK_CALLBACK_URL=https://zone-api-br-api.onrender.com/api/auth/facebook/cal
 ```env
 GOOGLE_CLIENT_ID=123456789012-abcdefghijklmnopqrstuvwxyz.apps.googleusercontent.com
 GOOGLE_CLIENT_SECRET=your_google_client_secret_here
-GOOGLE_CALLBACK_URL=https://zone-api-br-api.onrender.com/api/auth/google/callback
+GOOGLE_CALLBACK_URL=https://dark-fb-api.onrender.com/api/auth/google/callback
 ```
 
 #### GitHub OAuth
@@ -124,7 +124,7 @@ GOOGLE_CALLBACK_URL=https://zone-api-br-api.onrender.com/api/auth/google/callbac
 ```env
 GITHUB_CLIENT_ID=your_github_client_id_here
 GITHUB_CLIENT_SECRET=your_github_client_secret_here
-GITHUB_CALLBACK_URL=https://zone-api-br-api.onrender.com/api/auth/github/callback
+GITHUB_CALLBACK_URL=https://dark-fb-api.onrender.com/api/auth/github/callback
 ```
 
 ---
@@ -134,13 +134,13 @@ GITHUB_CALLBACK_URL=https://zone-api-br-api.onrender.com/api/auth/github/callbac
 | Variável | Tipo | Obrigatória | Valor Padrão | Descrição |
 |----------|------|-------------|--------------|------------|
 | `SESSION_SECRET` | string | ✅ | - | Chave secreta da sessão |
-| `SESSION_COOKIE_NAME` | string | ❌ | zone-api-br-session | Nome do cookie de sessão |
+| `SESSION_COOKIE_NAME` | string | ❌ | dark-fb-session | Nome do cookie de sessão |
 | `SESSION_COOKIE_MAX_AGE` | number | ❌ | 86400000 | Tempo de vida do cookie (ms) |
 
 **Exemplo:**
 ```env
 SESSION_SECRET=your_session_secret_key_here
-SESSION_COOKIE_NAME=zone-api-br-session
+SESSION_COOKIE_NAME=dark-fb-session
 SESSION_COOKIE_MAX_AGE=86400000
 ```
 
@@ -157,7 +157,7 @@ SESSION_COOKIE_MAX_AGE=86400000
 | `SMTP_SECURE` | boolean | ❌ | false | Conexão segura |
 | `SMTP_USER` | string | ❌ | - | Usuário SMTP |
 | `SMTP_PASSWORD` | string | ❌ | - | Senha SMTP |
-| `SMTP_FROM` | string | ❌ | noreply@zone-api-br.com | Email de envio |
+| `SMTP_FROM` | string | ❌ | noreply@dark-fb.com | Email de envio |
 
 **Exemplo (Gmail):**
 ```env
@@ -166,7 +166,7 @@ SMTP_PORT=587
 SMTP_SECURE=false
 SMTP_USER=your_email@gmail.com
 SMTP_PASSWORD=your_app_password_here
-SMTP_FROM=noreply@zone-api-br.com
+SMTP_FROM=noreply@dark-fb.com
 ```
 
 #### SendGrid
@@ -204,8 +204,8 @@ MAILGUN_DOMAIN=your_mailgun_domain.com
 
 **Exemplo:**
 ```env
-FRONTEND_URL=https://zone-api-br-dashboard.onrender.com
-RENDER_URL=https://zone-api-br-api.onrender.com
+FRONTEND_URL=https://dark-fb-dashboard.onrender.com
+RENDER_URL=https://dark-fb-api.onrender.com
 ```
 
 ---
@@ -220,7 +220,7 @@ RENDER_URL=https://zone-api-br-api.onrender.com
 
 **Exemplo:**
 ```env
-CORS_ORIGIN=https://zone-api-br-dashboard.onrender.com
+CORS_ORIGIN=https://dark-fb-dashboard.onrender.com
 CORS_METHODS=GET,POST,PUT,DELETE,PATCH,OPTIONS
 CORS_CREDENTIALS=true
 ```
@@ -359,8 +359,8 @@ REACT_APP_SOCKET_URL=http://localhost:5000
 
 **Exemplo (Produção):**
 ```env
-REACT_APP_API_URL=https://zone-api-br-api.onrender.com/api
-REACT_APP_SOCKET_URL=https://zone-api-br-api.onrender.com
+REACT_APP_API_URL=https://dark-fb-api.onrender.com/api
+REACT_APP_SOCKET_URL=https://dark-fb-api.onrender.com
 REACT_APP_GOOGLE_CLIENT_ID=your_google_client_id
 REACT_APP_FACEBOOK_APP_ID=your_facebook_app_id
 REACT_APP_GITHUB_CLIENT_ID=your_github_client_id
@@ -455,7 +455,7 @@ PORT=10000
 NODE_ENV=production
 
 # Database
-MONGODB_URI=mongodb+srv://darkFbUser:password@cluster0.mongodb.net/zone-api-br?retryWrites=true&w=majority
+MONGODB_URI=mongodb+srv://darkFbUser:password@cluster0.mongodb.net/dark-fb?retryWrites=true&w=majority
 REDIS_URL=redis://localhost:6379
 
 # JWT
@@ -467,27 +467,27 @@ FACEBOOK_APP_ID=1234567890123456
 FACEBOOK_APP_SECRET=your_facebook_app_secret_here
 FACEBOOK_ACCESS_TOKEN=EAAXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
 FACEBOOK_WEBHOOK_VERIFY_TOKEN=your_webhook_verify_token_here
-FACEBOOK_CALLBACK_URL=https://zone-api-br-api.onrender.com/api/auth/facebook/callback
+FACEBOOK_CALLBACK_URL=https://dark-fb-api.onrender.com/api/auth/facebook/callback
 
 # OAuth
 GOOGLE_CLIENT_ID=123456789012-abcdefghijklmnopqrstuvwxyz.apps.googleusercontent.com
 GOOGLE_CLIENT_SECRET=your_google_client_secret_here
-GOOGLE_CALLBACK_URL=https://zone-api-br-api.onrender.com/api/auth/google/callback
+GOOGLE_CALLBACK_URL=https://dark-fb-api.onrender.com/api/auth/google/callback
 GITHUB_CLIENT_ID=your_github_client_id_here
 GITHUB_CLIENT_SECRET=your_github_client_secret_here
-GITHUB_CALLBACK_URL=https://zone-api-br-api.onrender.com/api/auth/github/callback
+GITHUB_CALLBACK_URL=https://dark-fb-api.onrender.com/api/auth/github/callback
 
 # Session
 SESSION_SECRET=your_session_secret_key_here
-SESSION_COOKIE_NAME=zone-api-br-session
+SESSION_COOKIE_NAME=dark-fb-session
 SESSION_COOKIE_MAX_AGE=86400000
 
 # Frontend
-FRONTEND_URL=https://zone-api-br-dashboard.onrender.com
-RENDER_URL=https://zone-api-br-api.onrender.com
+FRONTEND_URL=https://dark-fb-dashboard.onrender.com
+RENDER_URL=https://dark-fb-api.onrender.com
 
 # CORS
-CORS_ORIGIN=https://zone-api-br-dashboard.onrender.com
+CORS_ORIGIN=https://dark-fb-dashboard.onrender.com
 CORS_METHODS=GET,POST,PUT,DELETE,PATCH,OPTIONS
 CORS_CREDENTIALS=true
 
@@ -513,8 +513,8 @@ SCHEDULED_POSTS=true
 
 ### Frontend (.env)
 ```env
-REACT_APP_API_URL=https://zone-api-br-api.onrender.com/api
-REACT_APP_SOCKET_URL=https://zone-api-br-api.onrender.com
+REACT_APP_API_URL=https://dark-fb-api.onrender.com/api
+REACT_APP_SOCKET_URL=https://dark-fb-api.onrender.com
 REACT_APP_GOOGLE_CLIENT_ID=123456789012-abcdefghijklmnopqrstuvwxyz.apps.googleusercontent.com
 REACT_APP_FACEBOOK_APP_ID=1234567890123456
 REACT_APP_GITHUB_CLIENT_ID=your_github_client_id_here

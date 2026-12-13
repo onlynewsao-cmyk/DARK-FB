@@ -2,10 +2,11 @@ import React from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { useAuth } from '../context/AuthContext';
-import { Home, FileText, Calendar, MessageSquare, BarChart3, Settings, LogOut, Facebook, UserPlus, Users } from 'lucide-react';
+import { Home, FileText, Calendar, MessageSquare, BarChart3, Settings, LogOut, Facebook, UserPlus, Users, Gamepad2 } from 'lucide-react';
 
 const sidebarItems = [
   { path: '/dashboard', icon: Home, label: 'Dashboard' },
+  { path: '/accounts', icon: Users, label: 'Contas do jogo' },
   { path: '/posts', icon: FileText, label: 'Publicações' },
   { path: '/scheduled', icon: Calendar, label: 'Agendados' },
   { path: '/messages', icon: MessageSquare, label: 'Mensagens' },
@@ -35,8 +36,8 @@ function Sidebar() {
           className="logo"
           whileHover={{ scale: 1.05 }}
         >
-          <Facebook size={24} color="#1877f2" />
-          <span>ZONE.Api.br</span>
+          <Gamepad2 size={24} color="#e5484d" />
+          <span>DARK-FB</span>
         </motion.div>
       </div>
 

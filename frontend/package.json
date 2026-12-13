@@ -1,8 +1,8 @@
 {
-  "name": "zone-api-br-dashboard",
+  "name": "dark-fb-dashboard",
   "version": "2.0.0",
   "private": true,
-  "description": "ZONE.Api.br - Professional Dashboard with Multi-Provider Auth and Anti-Ban Features",
+  "description": "DARK-FB - Professional Dashboard with Multi-Provider Auth and Anti-Ban Features",
   "dependencies": {
     "@react-oauth/google": "^0.12.1",
     "@testing-library/jest-dom": "^5.17.0",

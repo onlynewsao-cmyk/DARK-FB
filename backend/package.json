@@ -1,7 +1,7 @@
 {
-  "name": "zone-api-br-api",
+  "name": "dark-fb-api",
   "version": "2.0.0",
-  "description": "ZONE.Api.br - Professional Facebook Bot API with Anti-Ban Protection, Multi-Provider Auth, and Advanced Features",
+  "description": "DARK-FB - Professional Facebook Bot API with Anti-Ban Protection, Multi-Provider Auth, and Advanced Features",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
@@ -41,6 +41,7 @@
     "jsonwebtoken": "^9.0.2",
     "mailgun.js": "^5.2.2",
     "mongoose": "^8.0.3",
+    "playwright": "1.66.0",
     "morgan": "^1.10.0",
     "node-cron": "^3.0.2",
     "nodemailer": "^6.9.5",

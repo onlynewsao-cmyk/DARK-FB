@@ -22,7 +22,8 @@ RUN npm install --workspaces --include-workspace-root || npm install
 
 COPY . .
 
-# Build do dashboard (CRA)
+# Build do dashboard (CRA) — API relativa ao mesmo host
+ENV REACT_APP_API_URL=/api
 RUN npm run build --workspace=frontend || (cd frontend && npm run build)
 
 EXPOSE 3000

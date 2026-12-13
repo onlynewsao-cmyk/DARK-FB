@@ -6,7 +6,9 @@ const { chromium, devices } = require('playwright');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function openGame(storageState = 'state.json', opts = {}) {
-  const browser = await chromium.launch({ headless: true });
+  const launchOpts = { headless: true };
+  if (process.env.CHROMIUM_PATH) launchOpts.executablePath = process.env.CHROMIUM_PATH;
+  const browser = await chromium.launch(launchOpts);
   const ctx = await browser.newContext({
     ...devices['Pixel 7'],
     locale: 'pt-PT',

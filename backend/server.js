@@ -67,7 +67,7 @@ createLimiters().then((createdLimiters) => {
 // Session configuration
 const sessionConfig = {
   secret: process.env.SESSION_SECRET || 'your-session-secret',
-  name: process.env.SESSION_COOKIE_NAME || 'zone-api-br-session',
+  name: process.env.SESSION_COOKIE_NAME || 'dark-fb-session',
   resave: false,
   saveUninitialized: false,
   cookie: {
@@ -168,6 +168,7 @@ app.use((req, res, next) => {
 
 // Import routes
 const authRoutes = require('./routes/authRoutes');
+const gameRoutes = require('./routes/gameRoutes');
 const facebookRoutes = require('./routes/facebookRoutes');
 const facebookAccountRoutes = require('./routes/facebookAccountRoutes');
 const postRoutes = require('./routes/postRoutes');
@@ -191,6 +192,7 @@ app.use('/api/', (req, res, next) => {
 });
 
 // Routes
+app.use('/api/game', gameRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/facebook', facebookRoutes);
 app.use('/api/facebook-accounts', facebookAccountRoutes);
@@ -204,7 +206,7 @@ app.get('/api/health', (req, res) => {
   res.status(200).json({ 
     status: 'healthy', 
     timestamp: new Date().toISOString(),
-    service: 'zone-api-br-api',
+    service: 'dark-fb-api',
     version: '2.0.0',
     features: {
       multiAuth: process.env.MULTI_PROVIDER_AUTH === 'true',
@@ -224,7 +226,7 @@ const swaggerOptions = {
   definition: {
     openapi: '3.0.0',
     info: {
-      title: 'ZONE.Api.br API',
+      title: 'DARK-FB API',
       version: '2.0.0',
       description: 'Professional Facebook Bot API with Anti-Ban Protection, Multi-Provider Authentication, and Advanced Features',
       contact: {
@@ -242,7 +244,7 @@ const swaggerOptions = {
         description: 'Local development server'
       },
       {
-        url: process.env.RENDER_URL || 'https://zone-api-br-api.onrender.com',
+        url: process.env.RENDER_URL || 'https://dark-fb-api.onrender.com',
         description: 'Production server'
       }
     ],
@@ -267,7 +269,7 @@ const swaggerOptions = {
 const specs = swaggerJsdoc(swaggerOptions);
 app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(specs, {
   customCss: '.swagger-ui .topbar { display: none }',
-  customSiteTitle: 'ZONE.Api.br API Documentation'
+  customSiteTitle: 'DARK-FB API Documentation'
 }));
 
 // Error handling middleware
@@ -302,7 +304,7 @@ app.use((err, req, res, next) => {
   });
 });
 
-// Serve frontend build (SPA) — ZONE.Api.br dashboard
+// Serve frontend build (SPA) — DARK-FB dashboard
 const frontendBuild = path.join(__dirname, '..', 'frontend', 'build');
 app.use(express.static(frontendBuild));
 app.get('*', (req, res, next) => {
@@ -331,7 +333,7 @@ server.listen(PORT, async () => {
   
   logger.info(`╔════════════════════════════════════════════════════════════╗`);
   logger.info(`║                                                           ║`);
-  logger.info(`║           🚀 ZONE.Api.br API Server Running 🚀               ║`);
+  logger.info(`║           🚀 DARK-FB API Server Running 🚀               ║`);
   logger.info(`║                                                           ║`);
   logger.info(`║   📍 Local:    http://localhost:${PORT}                   ║`);
   logger.info(`║   📖 Docs:     http://localhost:${PORT}/api-docs          ║`);
@@ -350,6 +352,17 @@ server.listen(PORT, async () => {
   logger.info(`  ✓ Analytics: ${process.env.ANALYTICS_ENABLED === 'true'}`);
   logger.info(`  ✓ Scheduled Posts: ${process.env.SCHEDULED_POSTS === 'true'}`);
 });
+
+// Estação do jogo (gamebot) — loop automático quando ativado
+if (process.env.GAMEBOT_ENABLED === '1') {
+  try {
+    const { startLoop } = require('../gamebot/estacao');
+    startLoop();
+    logger.info('Gamebot station loop LIGADO (GAMEBOT_ENABLED=1)');
+  } catch (e) {
+    logger.error('Gamebot loop falhou ao arrancar:', e);
+  }
+}
 
 // Graceful shutdown
 process.on('SIGTERM', async () => {

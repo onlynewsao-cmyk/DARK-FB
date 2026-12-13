@@ -1,4 +1,4 @@
-# 🚀 Northflank — ZONE.Api.br
+# 🚀 Northflank — DARK-FB
 
 Passo a passo para pôr o **dashboard completo + API + bot do jogo** online na Northflank.
 
@@ -16,8 +16,8 @@ Um único **Serviço (Docker)** na Northflank:
 - Conta na [Northflank](https://northflank.com)
 - **MongoDB** — recomendo [MongoDB Atlas free tier](https://www.mongodb.com/atlas):
   1. Cria cluster grátis → Database Access: utilizador+password → Network Access: `0.0.0.0/0`
-  2. Copia o *connection string*: `mongodb+srv://USER:PASS@cluster0.xxxxx.mongodb.net/zone-api-br`
-- Repo GitHub `onlynewsao-cmyk/DARK-FB` com o código atual (rebranded → ZONE.Api.br)
+  2. Copia o *connection string*: `mongodb+srv://USER:PASS@cluster0.xxxxx.mongodb.net/dark-fb`
+- Repo GitHub `onlynewsao-cmyk/DARK-FB` com o código atual (rebranded → DARK-FB)
 
 ## 1. Criar o serviço
 
@@ -25,7 +25,7 @@ Northflank → **Create → Service → Repository**:
 
 | Campo | Valor |
 |---|---|
-| Name | `zone-api-br` |
+| Name | `dark-fb` |
 | Repository | `onlynewsao-cmyk/DARK-FB` |
 | Branch | `main` |
 | Build method | **Dockerfile** (detectado na raiz) |
@@ -40,7 +40,7 @@ Northflank → **Create → Service → Repository**:
 | `PORT` | `3000` | ✅ (o serviço já expõe 3000) |
 | `JWT_SECRET` | string longa aleatória | ✅ |
 | `SESSION_SECRET` | string longa aleatória | ✅ |
-| `CORS_ORIGIN` | `https://zone-api-br.northflank.app` (URL do serviço) | ✅ |
+| `CORS_ORIGIN` | `https://dark-fb.northflank.app` (URL do serviço) | ✅ |
 | `FRONTEND_URL` | igual ao `CORS_ORIGIN` | ✅ |
 | `GAMEBOT_ENABLED` | `0` (pôr `1` só para ligar turnos) | ⛔ bot |
 | `LOOP` | `1` (relança estação a cada ciclo) | ⛔ bot |

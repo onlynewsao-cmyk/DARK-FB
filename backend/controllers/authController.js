@@ -75,9 +75,9 @@ class AuthController {
         const verificationUrl = `${process.env.FRONTEND_URL || 'http://localhost:3000'}/verify-email?token=${verificationToken}`;
         await sendEmail({
           to: user.email,
-          subject: 'Verify Your Email - ZONE.Api.br',
+          subject: 'Verify Your Email - DARK-FB',
           html: `
-            <h1>Welcome to ZONE.Api.br</h1>
+            <h1>Welcome to DARK-FB</h1>
             <p>Please verify your email by clicking the link below:</p>
             <a href="${verificationUrl}">Verify Email</a>
             <p>This link will expire in 7 days.</p>
@@ -280,7 +280,7 @@ class AuthController {
         const resetUrl = `${process.env.FRONTEND_URL || 'http://localhost:3000'}/reset-password?token=${resetToken}`;
         await sendEmail({
           to: user.email,
-          subject: 'Password Reset - ZONE.Api.br',
+          subject: 'Password Reset - DARK-FB',
           html: `
             <h1>Password Reset</h1>
             <p>You requested a password reset. Click the link below to reset your password:</p>

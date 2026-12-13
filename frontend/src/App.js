@@ -23,6 +23,7 @@ import AuthCallbackPage from './pages/AuthCallbackPage';
 import VerifyEmailPage from './pages/VerifyEmailPage';
 import ForgotPasswordPage from './pages/ForgotPasswordPage';
 import ResetPasswordPage from './pages/ResetPasswordPage';
+import AccountsPage from './pages/AccountsPage';
 
 // Components
 import Sidebar from './components/Sidebar';
@@ -162,6 +163,7 @@ function AppContent() {
             }>
               <Route index element={<Navigate to="/dashboard" />} />
               <Route path="dashboard" element={<DashboardPage />} />
+              <Route path="accounts" element={<AccountsPage />} />
               <Route path="posts" element={<PostsPage />} />
               <Route path="posts/create" element={<CreatePostPage />} />
               <Route path="posts/:id" element={<PostDetailPage />} />

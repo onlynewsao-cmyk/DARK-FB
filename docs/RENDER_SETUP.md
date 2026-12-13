@@ -1,8 +1,8 @@
-# 🚀 Configuração do Render para ZONE.Api.br
+# 🚀 Configuração do Render para DARK-FB
 
 ## 📋 Visão Geral
 
-Este guia explica como configurar o **ZONE.Api.br** no **Render** com todas as funcionalidades profissionais:
+Este guia explica como configurar o **DARK-FB** no **Render** com todas as funcionalidades profissionais:
 - ✅ Backend API com Node.js
 - ✅ Frontend Dashboard com React
 - ✅ MongoDB para banco de dados
@@ -26,7 +26,7 @@ Este guia explica como configurar o **ZONE.Api.br** no **Render** com todas as f
 ## 📦 Estrutura do Projeto
 
 ```
-ZONE.Api.br/
+DARK-FB/
 ├── backend/              # API Backend (Node.js + Express)
 ├── frontend/             # Dashboard (React.js)
 ├── render.yaml           # Configuração do Render
@@ -43,7 +43,7 @@ ZONE.Api.br/
 ```bash
 # Clone o repositório
 git clone https://github.com/onlynewsao-cmyk/DARK-FB.git
-cd ZONE.Api.br
+cd DARK-FB
 
 # Instale dependências (opcional, o Render fará isso)
 npm run install:all
@@ -57,7 +57,7 @@ Se você ainda não tem o código no GitHub:
 # Inicialize o repositório
 git init
 git add .
-git commit -m "Initial commit - ZONE.Api.br"
+git commit -m "Initial commit - DARK-FB"
 
 # Adicione o remote
 git remote add origin https://github.com/onlynewsao-cmyk/DARK-FB.git
@@ -77,14 +77,14 @@ git push -u origin main
    - Password: (escolha uma senha forte)
 5. **Obtenha a URI de conexão**:
    - Clique em "Connect" > "Connect your application"
-   - Copie a connection string (ex: `mongodb+srv://darkFbUser:password@cluster0.mongodb.net/zone-api-br`)
+   - Copie a connection string (ex: `mongodb+srv://darkFbUser:password@cluster0.mongodb.net/dark-fb`)
 
 ### Passo 4: Configure o Facebook App
 
 1. **Acesse**: [https://developers.facebook.com/](https://developers.facebook.com/)
 2. **Crie um novo App**:
    - Tipo: "None" ou "Business"
-   - Nome: "ZONE.Api.br"
+   - Nome: "DARK-FB"
 3. **Adicione produtos**:
    - Facebook Login
    - Pages
@@ -116,11 +116,11 @@ git push -u origin main
 
 #### Google OAuth
 1. **Acesse**: [https://console.cloud.google.com/](https://console.cloud.google.com/)
-2. **Crie um novo projeto**: "ZONE.Api.br"
+2. **Crie um novo projeto**: "DARK-FB"
 3. **Ative API**: Google+ API
 4. **Configure OAuth**:
-   - Authorized JavaScript origins: `https://zone-api-br-dashboard.onrender.com`
-   - Authorized redirect URIs: `https://zone-api-br-api.onrender.com/api/auth/google/callback`
+   - Authorized JavaScript origins: `https://dark-fb-dashboard.onrender.com`
+   - Authorized redirect URIs: `https://dark-fb-api.onrender.com/api/auth/google/callback`
 5. **Obtenha credenciais**:
    - Client ID
    - Client Secret
@@ -128,9 +128,9 @@ git push -u origin main
 #### GitHub OAuth
 1. **Acesse**: [https://github.com/settings/developers](https://github.com/settings/developers)
 2. **New OAuth App**:
-   - Application name: "ZONE.Api.br"
-   - Homepage URL: `https://zone-api-br-dashboard.onrender.com`
-   - Authorization callback URL: `https://zone-api-br-api.onrender.com/api/auth/github/callback`
+   - Application name: "DARK-FB"
+   - Homepage URL: `https://dark-fb-dashboard.onrender.com`
+   - Authorization callback URL: `https://dark-fb-api.onrender.com/api/auth/github/callback`
 3. **Obtenha credenciais**:
    - Client ID
    - Client Secret
@@ -149,11 +149,11 @@ git push -u origin main
 
 ### Método 2: Configuração Manual
 
-#### 1. Deploy do Backend (zone-api-br-api)
+#### 1. Deploy do Backend (dark-fb-api)
 
 1. **Clique em "New" > "Web Service"**
 2. **Configure**:
-   - **Name**: `zone-api-br-api`
+   - **Name**: `dark-fb-api`
    - **Type**: `Node`
    - **Region**: `Oregon (us-west-2)` (ou mais próximo de você)
    - **Plan**: `Free`
@@ -181,9 +181,9 @@ git push -u origin main
    | GITHUB_CLIENT_ID | (opcional) | ❌ | GitHub OAuth Client ID |
    | GITHUB_CLIENT_SECRET | (opcional) | ❌ | GitHub OAuth Client Secret |
    | SESSION_SECRET | (gerar uma chave) | ❌ | Session Secret |
-   | FRONTEND_URL | https://zone-api-br-dashboard.onrender.com | ✅ | URL do Frontend |
-   | RENDER_URL | https://zone-api-br-api.onrender.com | ✅ | URL da API |
-   | CORS_ORIGIN | https://zone-api-br-dashboard.onrender.com | ✅ | CORS Origin |
+   | FRONTEND_URL | https://dark-fb-dashboard.onrender.com | ✅ | URL do Frontend |
+   | RENDER_URL | https://dark-fb-api.onrender.com | ✅ | URL da API |
+   | CORS_ORIGIN | https://dark-fb-dashboard.onrender.com | ✅ | CORS Origin |
    | CORS_METHODS | GET,POST,PUT,DELETE,PATCH,OPTIONS | ✅ | Métodos CORS |
    | CORS_CREDENTIALS | true | ✅ | CORS Credentials |
    | RATE_LIMIT_ENABLED | true | ✅ | Rate Limiting |
@@ -197,11 +197,11 @@ git push -u origin main
 
 4. **Clique em "Create Web Service"**
 
-#### 2. Deploy do Frontend (zone-api-br-dashboard)
+#### 2. Deploy do Frontend (dark-fb-dashboard)
 
 1. **Clique em "New" > "Static Site"**
 2. **Configure**:
-   - **Name**: `zone-api-br-dashboard`
+   - **Name**: `dark-fb-dashboard`
    - **Branch**: `main`
    - **Root Directory**: `frontend`
    - **Build Command**: `npm install && npm run build`
@@ -212,8 +212,8 @@ git push -u origin main
 
    | Key | Value | Sync | Description |
    |-----|-------|------|-------------|
-   | REACT_APP_API_URL | https://zone-api-br-api.onrender.com/api | ✅ | API URL |
-   | REACT_APP_SOCKET_URL | https://zone-api-br-api.onrender.com | ✅ | Socket URL |
+   | REACT_APP_API_URL | https://dark-fb-api.onrender.com/api | ✅ | API URL |
+   | REACT_APP_SOCKET_URL | https://dark-fb-api.onrender.com | ✅ | Socket URL |
    | REACT_APP_GOOGLE_CLIENT_ID | (mesmo do backend) | ❌ | Google Client ID |
    | REACT_APP_FACEBOOK_APP_ID | (mesmo do backend) | ❌ | Facebook App ID |
    | REACT_APP_GITHUB_CLIENT_ID | (mesmo do backend) | ❌ | GitHub Client ID |
@@ -224,7 +224,7 @@ git push -u origin main
 
 1. **Clique em "New" > "Database"**
 2. **Configure**:
-   - **Name**: `zone-api-br-mongodb`
+   - **Name**: `dark-fb-mongodb`
    - **Type**: `MongoDB`
    - **Region**: `Oregon (us-west-2)` (mesma do backend)
    - **Plan**: `Free`
@@ -240,7 +240,7 @@ Para publicações agendadas funcionarem:
 
 1. **Clique em "New" > "Cron Job"**
 2. **Configure**:
-   - **Name**: `zone-api-br-scheduler`
+   - **Name**: `dark-fb-scheduler`
    - **Type**: `Node`
    - **Region**: `Oregon (us-west-2)`
    - **Plan**: `Free`
@@ -262,7 +262,7 @@ Para publicações agendadas funcionarem:
 1. **No Facebook Developers**:
    - Vá em **App Review** > **Webhooks**
 2. **Adicione Callback URL**:
-   - URL: `https://zone-api-br-api.onrender.com/api/facebook/webhook`
+   - URL: `https://dark-fb-api.onrender.com/api/facebook/webhook`
    - Verify Token: (mesmo valor de `FACEBOOK_WEBHOOK_VERIFY_TOKEN` no Render)
 3. **Assine eventos**:
    - messages
@@ -280,7 +280,7 @@ Para publicações agendadas funcionarem:
 
 1. **Crie conta**: [https://uptimerobot.com/](https://uptimerobot.com/)
 2. **Adicione monitor HTTP(s)**:
-   - URL: `https://zone-api-br-api.onrender.com/api/health`
+   - URL: `https://dark-fb-api.onrender.com/api/health`
    - Check every: 5 minutes
    - Alert if: down for 1 minute
 3. **Configure notificações**:
@@ -293,13 +293,13 @@ Para publicações agendadas funcionarem:
 Após o deploy ser concluído:
 
 1. **Acesse o Dashboard**:
-   - [https://zone-api-br-dashboard.onrender.com](https://zone-api-br-dashboard.onrender.com)
+   - [https://dark-fb-dashboard.onrender.com](https://dark-fb-dashboard.onrender.com)
 
 2. **Acesse a API Docs**:
-   - [https://zone-api-br-api.onrender.com/api-docs](https://zone-api-br-api.onrender.com/api-docs)
+   - [https://dark-fb-api.onrender.com/api-docs](https://dark-fb-api.onrender.com/api-docs)
 
 3. **Verifique Health Check**:
-   - [https://zone-api-br-api.onrender.com/api/health](https://zone-api-br-api.onrender.com/api/health)
+   - [https://dark-fb-api.onrender.com/api/health](https://dark-fb-api.onrender.com/api/health)
 
 4. **Teste o Login**:
    - Tente fazer login com email/senha
@@ -337,7 +337,7 @@ Após o deploy ser concluído:
 **Solução**:
 - Verifique se o Verify Token está correto
 - Verifique se a URL do webhook está acessível
-- Teste o endpoint: `https://zone-api-br-api.onrender.com/api/facebook/webhook?hub.mode=subscribe&hub.verify_token=YOUR_TOKEN&hub.challenge=test`
+- Teste o endpoint: `https://dark-fb-api.onrender.com/api/facebook/webhook?hub.mode=subscribe&hub.verify_token=YOUR_TOKEN&hub.challenge=test`
 
 ---
 
@@ -371,7 +371,7 @@ Para evitar banimento:
 
 ### 2. Configure CORS
 - Restrinja `CORS_ORIGIN` para seus domínios
-- Exemplo: `https://zone-api-br-dashboard.onrender.com,https://seu-dominio.com`
+- Exemplo: `https://dark-fb-dashboard.onrender.com,https://seu-dominio.com`
 
 ### 3. Ative Rate Limiting
 - Mantenha `RATE_LIMIT_ENABLED=true`
@@ -410,7 +410,7 @@ Para evitar banimento:
 
 ## 🏆 Pronto!
 
-Seu **ZONE.Api.br** está agora rodando no Render com:
+Seu **DARK-FB** está agora rodando no Render com:
 - ✅ Backend API profissional
 - ✅ Frontend Dashboard moderno
 - ✅ Autenticação multi-provedor
@@ -419,7 +419,7 @@ Seu **ZONE.Api.br** está agora rodando no Render com:
 - ✅ Analytics completo
 - ✅ Notificações em tempo real
 
-**Acesse agora**: [https://zone-api-br-dashboard.onrender.com](https://zone-api-br-dashboard.onrender.com)
+**Acesse agora**: [https://dark-fb-dashboard.onrender.com](https://dark-fb-dashboard.onrender.com)
 
 ---
 
