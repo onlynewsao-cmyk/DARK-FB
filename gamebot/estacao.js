@@ -154,7 +154,9 @@ async function runCycle() {
       let browser;
       try {
         browser = await chromium.launch(launchOpts);
-        const ctx = await browser.newContext({ ...devices['Pixel 7'], locale: 'pt-PT', storageState: acc.state });
+        const ctxOpts = { ...devices['Pixel 7'], locale: 'pt-PT', storageState: acc.state };
+        if (acc.proxy) ctxOpts.proxy = { server: acc.proxy }; // IP dedicado por conta
+        const ctx = await browser.newContext(ctxOpts);
         const page = await ctx.newPage();
         await page.route('**/*', (route) => {
           const t = route.request().resourceType();
