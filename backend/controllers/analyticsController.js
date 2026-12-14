@@ -202,7 +202,8 @@ class AnalyticsController {
       const targetPageId = pageId || userPageIds[0];
       
       if (!targetPageId) {
-        return res.status(400).json({ error: 'No Facebook page connected' });
+        // Sem Facebook ligado → lista vazia (200)
+        return res.json([]);
       }
       
       const startDate = new Date();
@@ -475,7 +476,10 @@ class AnalyticsController {
       const targetPageId = pageId || userPageIds[0];
       
       if (!targetPageId) {
-        return res.status(400).json({ error: 'No Facebook page connected' });
+        // Sem Facebook ligado → CSV vazio (200)
+        res.setHeader('Content-Type', 'text/csv');
+        res.setHeader('Content-Disposition', 'attachment; filename=analytics.csv');
+        return res.send('Date,Followers,Engagement,Reach,Impressions,Posts,Messages Received,Messages Replied\n');
       }
       
       const start = startDate ? new Date(startDate) : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
