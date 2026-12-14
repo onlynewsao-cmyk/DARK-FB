@@ -40,12 +40,34 @@ class AnalyticsController {
       
       const targetPageId = pageId || userPageIds[0];
       
-      if (!targetPageId) {
-        return res.status(400).json({ error: 'No Facebook page connected' });
-      }
-      
       const startDate = new Date();
       startDate.setDate(startDate.getDate() - parseInt(days));
+      
+      if (!targetPageId) {
+        // Sem Facebook ligado -> overview vazio (dashboard continua funcional)
+        const totalPosts = await Post.countDocuments({
+          'user.id': req.user._id,
+          createdAt: { $gte: startDate }
+        });
+        return res.json({
+          pageId: null,
+          days: parseInt(days),
+          metrics: {
+            totalPosts,
+            totalMessages: 0,
+            unreadMessages: 0,
+            totalFollowers: 0,
+            totalEngagement: 0,
+            totalReach: 0,
+            totalImpressions: 0,
+            totalMessagesReceived: 0,
+            totalMessagesReplied: 0
+          },
+          daily: [],
+          facebookInsights: null,
+          topPosts: []
+        });
+      }
       
       // Get analytics from database
       const dbAnalytics = await Analytics.getAnalyticsByDateRange(targetPageId, startDate, new Date());
