@@ -1411,3 +1411,140 @@ a:hover { color: #ff8588; }
 h1, h2, h3, h4 { letter-spacing: -0.02em; }
 code, pre { font-family: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace; }
 .page-title { letter-spacing: -0.02em; }
+
+/* ===== ZONE ADVANCED MAPPING — mapeamento avançado (docs/ui/MAPEAMENTO.md) =====
+   Mesma tecnologia (CSS + variáveis), estrutura própria do dashboard. */
+
+:root {
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --line: rgba(255, 255, 255, 0.07);
+  --line-2: rgba(255, 255, 255, 0.12);
+  --accent-2: #ff6369;
+  --ok: #3ecf8e;
+  --top-h: 64px;
+}
+
+/*1 — Grid de fundo + glow radial (assinatura zone) */
+.main-content {
+  position: relative;
+  background-color: #09090b;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+  background-size: 56px 56px;
+}
+.main-content::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background:
+    radial-gradient(50% 42% at 78% 0%, rgba(229, 72, 77, 0.13), transparent 70%),
+    radial-gradient(36% 34% at 6% 3%, rgba(255, 255, 255, 0.035), transparent 70%);
+}
+.main-content > * { position: relative; z-index: 1; }
+
+/*2 — Topbar de vidro */
+.navbar {
+  background: rgba(9, 9, 11, 0.8);
+  backdrop-filter: saturate(160%) blur(16px);
+  -webkit-backdrop-filter: saturate(160%) blur(16px);
+  border-bottom: 1px solid var(--line);
+}
+
+/*3 — Sidebar estilo drawer zone: itens arredondados */
+.sidebar { background: #0e0e11; border-right: 1px solid var(--line); }
+.nav-link {
+  margin: 3px 12px;
+  padding: 11px 12px;
+  border-radius: 12px;
+  border-left: none;
+  transition: background 0.15s var(--ease), color 0.15s var(--ease);
+}
+.nav-link:hover { background: #17171b; }
+.nav-link.active { background: rgba(229, 72, 77, 0.12); color: #ff6369; border-left: none; }
+.sidebar-section {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #6b6b74;
+}
+
+/*4 — Botões: glow + ease */
+.btn {
+  border-radius: 999px;
+  transition: background 0.15s var(--ease), border-color 0.15s var(--ease),
+              transform 0.1s var(--ease), box-shadow 0.15s var(--ease), color 0.15s var(--ease);
+}
+.btn-primary { background: #e5484d; box-shadow: 0 8px 24px -10px rgba(229, 72, 77, 0.7); }
+.btn-primary:hover { background: #ff6369; box-shadow: 0 8px 24px -10px rgba(229, 72, 77, 0.85); transform: none; }
+.btn-secondary { background: transparent; border: 1px solid var(--line-2); color: #ededef; }
+.btn-secondary:hover { background: rgba(255, 255, 255, 0.05); border-color: rgba(255, 255, 255, 0.2); }
+.btn-sm { padding: 4px 12px; font-size: 12px; border-radius: 999px; }
+
+/*5 — Tipografia: títulos800 com tracking negativo */
+.page-title h1 { font-size: 28px; font-weight: 800; letter-spacing: -0.02em; }
+.stat-info h3 { font-size: 32px; font-weight: 800; letter-spacing: -0.02em; }
+.card-header h3 { letter-spacing: -0.01em; }
+
+/*6 — Badges mono (chips de estado) */
+.status-badge {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 600;
+  border-radius: 6px;
+  padding: 3px 8px;
+  letter-spacing: 0.02em;
+}
+.status-badge.connected { background: rgba(62, 207, 142, 0.12); color: #3ecf8e; }
+.status-badge.disconnected { background: rgba(229, 72, 77, 0.12); color: #ff6369; }
+.stat-trend { font-family: var(--mono); font-size: 11px; border-radius: 6px; }
+
+/*7 — Tabelas e labels técnicos em mono */
+.table th {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: #6b6b74;
+}
+
+/*8 — Auth: grid + glow + cartão escuro + h1 gradiente (sem copiar estrutura) */
+.auth-page,
+.auth-container {
+  background-color: #09090b;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.045) 1px, transparent 1px),
+    radial-gradient(50% 45% at 70% 30%, rgba(229, 72, 77, 0.16), transparent 70%);
+  background-size: 56px 56px, 56px 56px, auto;
+}
+.auth-card {
+  background: #111114;
+  border: 1px solid var(--line-2);
+  border-radius: 16px;
+  box-shadow: 0 24px 64px -24px rgba(0, 0, 0, 0.75);
+}
+.auth-header h1 {
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  background: linear-gradient(90deg, #ffffff 0%, #ffb4b6 45%, #e5484d 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/*9 — KPIs: label pequeno, número grande */
+.stat-info p {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  letter-spacing: 0.04em;
+  color: #6b6b74;
+}
+
+/*10 — Foco e seleção */
+::selection { background: rgba(229, 72, 77, 0.28); color: #fff; }
+:focus-visible { outline: 2px solid #e5484d; outline-offset: 2px; border-radius: 6px; }
