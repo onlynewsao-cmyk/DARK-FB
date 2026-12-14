@@ -1,6 +1,7 @@
 const Message = require('../models/Message');
 const FacebookService = require('../services/facebookService');
 const Analytics = require('../models/Analytics');
+const User = require('../models/User');
 
 class MessageController {
   constructor() {

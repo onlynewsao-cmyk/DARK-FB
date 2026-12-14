@@ -2,6 +2,7 @@ const Post = require('../models/Post');
 const ScheduledPost = require('../models/ScheduledPost');
 const FacebookService = require('../services/facebookService');
 const Analytics = require('../models/Analytics');
+const User = require('../models/User');
 
 class PostController {
   constructor() {

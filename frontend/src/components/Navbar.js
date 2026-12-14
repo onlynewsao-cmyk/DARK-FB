@@ -19,10 +19,11 @@ function Navbar() {
     '/messages': 'Mensagens',
     '/analytics': 'Análises',
     '/settings': 'Configurações',
+    '/accounts': 'Contas do jogo',
     '/connect-facebook': 'Conectar Facebook'
   };
 
-  const currentTitle = pageTitles[location.pathname] || 'Facebook Bot';
+  const currentTitle = pageTitles[location.pathname] || 'DARK-FB';
 
   useEffect(() => {
     fetchNotifications();
@@ -165,7 +166,7 @@ function Navbar() {
           >
             <Link to="/settings">
               <img
-                src="https://via.placeholder.com/32x32/1877f2/ffffff?text=FB"
+                src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32'><rect width='32' height='32' rx='16' fill='%23e5484d'/><text x='16' y='21' font-size='14' fill='white' text-anchor='middle' font-family='sans-serif'>D</text></svg>"
                 alt="User"
                 className="user-avatar"
               />

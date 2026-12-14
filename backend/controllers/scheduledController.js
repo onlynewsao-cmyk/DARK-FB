@@ -2,6 +2,7 @@ const ScheduledPost = require('../models/ScheduledPost');
 const Post = require('../models/Post');
 const FacebookService = require('../services/facebookService');
 const cron = require('node-cron');
+const User = require('../models/User');
 
 class ScheduledController {
   constructor() {

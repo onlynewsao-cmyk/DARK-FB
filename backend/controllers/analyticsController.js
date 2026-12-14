@@ -2,6 +2,7 @@ const Analytics = require('../models/Analytics');
 const Post = require('../models/Post');
 const Message = require('../models/Message');
 const FacebookService = require('../services/facebookService');
+const User = require('../models/User');
 
 class AnalyticsController {
   constructor() {

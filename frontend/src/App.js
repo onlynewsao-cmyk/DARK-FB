@@ -41,7 +41,8 @@ import './styles/App.css';
 import './styles/Theme.css';
 
 // Set axios base URL
-axios.defaults.baseURL = process.env.REACT_APP_API_URL || 'http://localhost:5000/api';
+axios.defaults.baseURL = process.env.REACT_APP_API_URL ||
+  (process.env.NODE_ENV === 'production' ? '/api' : 'http://localhost:5000/api');
 
 // Add auth token to requests
 axios.interceptors.request.use((config) => {
@@ -99,7 +100,7 @@ function AppContent() {
   useEffect(() => {
     if (user && user._id) {
       // Connect to socket.io
-      const newSocket = io(process.env.REACT_APP_SOCKET_URL || 'http://localhost:5000', {
+      const newSocket = io(process.env.REACT_APP_SOCKET_URL || window.location.origin, {
         query: { userId: user._id },
         withCredentials: true,
         transports: ['websocket', 'polling']
