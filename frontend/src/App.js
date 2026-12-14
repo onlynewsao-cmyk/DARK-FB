@@ -208,14 +208,15 @@ function MainLayout() {
 import { Outlet } from 'react-router-dom';
 
 function App() {
+  // Router POR FORA: AuthProvider usa useNavigate/useLocation (precisa de contexto Router)
   return (
-    <ThemeProvider>
-      <AuthProvider>
-        <Router>
+    <Router>
+      <ThemeProvider>
+        <AuthProvider>
           <AppContent />
-        </Router>
-      </AuthProvider>
-    </ThemeProvider>
+        </AuthProvider>
+      </ThemeProvider>
+    </Router>
   );
 }
 
