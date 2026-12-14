@@ -1,0 +1,78 @@
+{
+  "_doc": "Vidas — arquétipos de vida por conta do jogo (campo `vida` no GameAccount). Cada conta segue a sua vida autónoma na estação. Ver vnb-map/CAMINHOS.md para os passos de cada acção.",
+  "trabalhador": {
+    "descricao": "Carreira estável: sobe de cargo e poupa sempre",
+    "foco": "turnos + promoção + estudo",
+    "prioridades": [
+      "P0 recolher prémios (Objetivos → Conquistas)",
+      "P0 dormir se energia < 30",
+      "P1 comer (cantina) se barriga vazia / fome",
+      "P1 turnos:2-3 por dia a100% no emprego atual",
+      "P1 pedir promoção quando 'Chega para pedir'",
+      "P2 tarefas do dia (3/3)",
+      "P3 estudar (Universidade, módulos30k) p/ vaga melhor",
+      "P4 poupar excedente no Banco (0,5%/dia)"
+    ],
+    "regra_dourada": "nunca mais de3 turnos/dia (4º já paga65%)"
+  },
+  "empreendedor": {
+    "descricao": "Rendimento dos negócios primeiro, depois escala",
+    "foco": "Empresas → crescer → filiais",
+    "prioridades": [
+      "P0 recolher prémios",
+      "P0 verificar negócio faturou (18:00) — Empresas",
+      "P1 abrir negócio se não tem (Cantina175k com licença)",
+      "P1 'Crescer para loja' / 'Crescer para plaza'",
+      "P1 filial noutro bairro (+25k licença) quando barra cheia",
+      "P2 melhorias: gerente (15% vendas), gerador (sem cortes), publicidade",
+      "P2 contratar cozinheiro/empregados (exige casa)",
+      "P3 turnos mínimos p/ despesa corrente",
+      "P4 reinvestir: poupança → negócio → repetir"
+    ],
+    "regra_dourada": "só emprestar ao banco se retorno do negócio > juros (5%+15%)"
+  },
+  "muxima": {
+    "descricao": "Reputação e rede social — portas para vagas melhores",
+    "foco": "publicar + grupos + rep",
+    "prioridades": [
+      "P0 prémios",
+      "P1 publicar no Muxima (texto+foto → Publicar)",
+      "P1 completar tarefas do dia",
+      "P2 entrar/ativar em Grupos (menos stress/solidão)",
+      "P2 ajudar vizinhos + igreja (+reputação)",
+      "P3 estudar em universidade privada (+rep)",
+      "P4 turnos + poupança"
+    ],
+    "regra_dourada": "rep abre vagas30k/45k/60k e empréstimos maiores"
+  },
+  "investidor": {
+    "descricao": "Dinheiro a render sem parar, risco baixo",
+    "foco": "poupança + ouro grátis",
+    "prioridades": [
+      "P0 prémios",
+      "P1 depositar tudo acima da reserva → Banco (0,5%/dia até1M)",
+      "P1 streak de Ouro (7/30/100/365 dias) + Baú do dia + roda + Jet Ski",
+      "P2 câmbio: só comprar USD na rua se for revender com margem",
+      "P2 pagar dívidas (+rep)",
+      "P3 turnos só p/ manter despesa",
+      "P4 empréstimo apenas com destino de retorno claro"
+    ],
+    "regra_dourada": "carteira só com o do dia — o resto no banco (ladrões)"
+  },
+  "milionario": {
+    "descricao": "Combo máximo: salário alto + negócio alavancado + juros compostos",
+    "foco": "tudo em simultâneo, ordem estrita",
+    "prioridades": [
+      "P0 prémios + negócio do dia (18:00)",
+      "P0 dormir/comer p/ manter energia",
+      "P1 turnos100% no emprego mais alto possível (ex.: MS-IMPORTADORA100k)",
+      "P1 promoção sempre que pronta (+25%)",
+      "P2 empréstimo141k → negócio/plaza/filial (se retorno > juros)",
+      "P2 cozinheiro + motorista (barriga/energia p/ render mais)",
+      "P3 estudar até Médico40k/Técnico45k",
+      "P4 poupança no teto1M (0,5%/dia) → nova alavancagem",
+      "P4 Ouro grátis → pagar o que falta em casas/negócios (1=100k)"
+    ],
+    "regra_dourada": "meta: rendimento diário > despesa diária; excedente sempre a trabalhar"
+  }
+}

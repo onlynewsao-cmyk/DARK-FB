@@ -18,19 +18,16 @@ const adminItems = [
   { path: '/connect-facebook', icon: Facebook, label: 'Conectar Facebook' },
 ];
 
-function Sidebar() {
+function Sidebar({ open = false, onClose = () => {} }) {
   const { user, logout } = useAuth();
   const location = useLocation();
 
   const isActive = (path) => location.pathname === path || location.pathname.startsWith(`${path}/`);
 
   return (
-    <motion.aside
-      className="sidebar"
-      initial={{ x: -250 }}
-      animate={{ x: 0 }}
-      transition={{ duration: 0.3 }}
-    >
+    <>
+    {open && <div className="sidebar-backdrop" onClick={onClose} />}
+    <aside className={`sidebar${open ? ' open' : ''}`}>
       <div className="sidebar-header">
         <motion.div
           className="logo"
@@ -48,6 +45,7 @@ function Sidebar() {
               <NavLink
                 to={item.path}
                 className={`nav-link ${isActive(item.path) ? 'active' : ''}`}
+                onClick={onClose}
               >
                 <item.icon size={20} />
                 <span>{item.label}</span>
@@ -97,7 +95,8 @@ function Sidebar() {
           <span>Sair</span>
         </motion.button>
       </div>
-    </motion.aside>
+    </aside>
+    </>
   );
 }
 

@@ -186,11 +186,12 @@ function AppContent() {
 }
 
 function MainLayout() {
+  const [menuOpen, setMenuOpen] = useState(false);
   return (
     <div className="main-layout">
-      <Sidebar />
+      <Sidebar open={menuOpen} onClose={() => setMenuOpen(false)} />
       <div className="main-content">
-        <Navbar />
+        <Navbar onMenu={() => setMenuOpen((o) => !o)} />
         <motion.div
           className="content-wrapper"
           initial={{ opacity: 0, y: 20 }}

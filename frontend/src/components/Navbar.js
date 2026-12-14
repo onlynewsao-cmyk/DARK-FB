@@ -1,11 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Bell, Search, Facebook, ChevronDown } from 'lucide-react';
+import { Bell, Search, Facebook, ChevronDown, Menu } from 'lucide-react';
 import axios from 'axios';
 import toast from 'react-hot-toast';
 
-function Navbar() {
+function Navbar({ onMenu }) {
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [showNotifications, setShowNotifications] = useState(false);
@@ -85,6 +85,9 @@ function Navbar() {
       transition={{ duration: 0.3 }}
     >
       <div className="navbar-left">
+        <button className="menu-btn" onClick={onMenu} aria-label="Abrir menu">
+          <Menu size={22} />
+        </button>
         <div className="breadcrumb">
           <Facebook size={20} color="#1877f2" />
           <span className="separator">/</span>

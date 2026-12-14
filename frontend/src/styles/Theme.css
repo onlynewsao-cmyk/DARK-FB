@@ -1555,3 +1555,34 @@ code, pre { font-family: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, mono
 /*12 — Auth como flex-item do .app: ocupar o ecrã todo */
 .auth-container,
 .auth-page { flex: 1; min-width: 0; width: 100%; }
+
+/*13 — Menu mobile: hamburger + sidebar off-canvas (fecha ao tocar) */
+.menu-btn {
+  display: none;
+  width: 40px; height: 40px;
+  border-radius: 12px;
+  align-items: center; justify-content: center;
+  color: #a1a1aa;
+  margin-right: 6px;
+}
+.menu-btn:hover { background: #17171b; color: #ededef; }
+.sidebar-backdrop { display: none; }
+@media (max-width: 1024px) {
+  .menu-btn { display: inline-flex; }
+  .sidebar {
+    position: fixed;
+    top: 0; left: 0;
+    transform: translateX(-100%);
+    transition: transform 0.25s cubic-bezier(0.2, 0, 0, 1);
+    z-index: 120;
+    box-shadow: 24px 0 64px -24px rgba(0, 0, 0, 0.7);
+  }
+  .sidebar.open { transform: translateX(0); }
+  .sidebar-backdrop {
+    display: block;
+    position: fixed; inset: 0;
+    background: rgba(0, 0, 0, 0.6);
+    backdrop-filter: blur(2px);
+    z-index: 110;
+  }
+}
