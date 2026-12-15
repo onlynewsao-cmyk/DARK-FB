@@ -165,9 +165,9 @@ router.get('/github/callback',
 
 // Protected routes
 router.get('/me', authMiddleware.protect, authController.getMe);
-router.post('/refresh', authMiddleware.protect, authController.refreshToken);
+router.post('/refresh', authController.refreshToken); // sem protect: o próprio refresh token autentica
 router.post('/change-password', authMiddleware.protect, authController.changePassword);
-router.post('/logout', authMiddleware.protect, authController.logout);
+router.post('/logout', authController.logout); // sem protect: limpa cookie mesmo com access expirado
 
 // Settings routes
 router.get('/settings', authMiddleware.protect, authController.getSettings);

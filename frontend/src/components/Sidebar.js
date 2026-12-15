@@ -63,6 +63,7 @@ function Sidebar({ open = false, onClose = () => {} }) {
                   <NavLink
                     to={item.path}
                     className={`nav-link ${isActive(item.path) ? 'active' : ''}`}
+                    onClick={onClose}
                   >
                     <item.icon size={20} />
                     <span>{item.label}</span>

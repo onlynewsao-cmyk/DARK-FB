@@ -47,8 +47,8 @@ function CreatePostPage() {
   };
 
   const input = {
-    width: '100%', padding: '10px 14px', borderRadius: 10, border: '1px solid rgba(255,255,255,0.15)',
-    background: 'rgba(0,0,0,0.25)', color: 'inherit', fontSize: 14, fontFamily: 'inherit'
+    width: '100%', padding: '10px 14px', borderRadius: 10, border: '1px solid var(--border-color)',
+    background: 'var(--bg-tertiary)', color: 'inherit', fontSize: 14, fontFamily: 'inherit'
   };
   const label = { display: 'block', marginBottom: 6, fontSize: 13, opacity: 0.8, fontWeight: 600 };
 
@@ -97,7 +97,7 @@ function CreatePostPage() {
             <input style={input} value={mediaUrl} onChange={(e) => setMediaUrl(e.target.value)} placeholder="https://.../imagem.jpg" />
           </div>
           <div>
-            <label style={label}>Tipo de mídia</label>
+            <label style={label}>Tipo de média</label>
             <select style={input} value={mediaType} onChange={(e) => setMediaType(e.target.value)}>
               <option value="image">Imagem</option>
               <option value="video">Vídeo</option>

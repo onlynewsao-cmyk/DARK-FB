@@ -85,6 +85,16 @@ class AuthController {
         });
       }
       
+      // Cookie httpOnly de refresh (7 dias)
+      const refreshToken = jwt.sign({ id: user._id }, process.env.JWT_SECRET, { expiresIn: '7d' });
+      res.cookie('refreshToken', refreshToken, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'lax',
+        path: '/api/auth',
+        maxAge: 7 * 24 * 60 * 60 * 1000
+      });
+
       res.status(201).json({
         message: 'User registered successfully',
         token,
@@ -159,7 +169,17 @@ class AuthController {
       
       // Generate token
       const token = this.generateToken(user._id);
-      
+
+      // Cookie httpOnly de refresh (7 dias) — renovação silenciosa do access token
+      const refreshToken = jwt.sign({ id: user._id }, process.env.JWT_SECRET, { expiresIn: '7d' });
+      res.cookie('refreshToken', refreshToken, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'lax',
+        path: '/api/auth',
+        maxAge: 7 * 24 * 60 * 60 * 1000
+      });
+
       res.json({
         message: 'Login successful',
         token,
@@ -220,8 +240,33 @@ class AuthController {
    */
   async refreshToken(req, res) {
     try {
-      const token = this.generateToken(req.user._id);
-      
+      // Lê do cookie httpOnly (preferencial) ou do corpo/cabeçalho (fallback)
+      const incoming = req.cookies?.refreshToken || req.body?.refreshToken
+        || (req.headers.authorization?.startsWith('Bearer ') ? req.headers.authorization.split(' ')[1] : null);
+
+      if (!incoming) {
+        return res.status(401).json({ error: 'No refresh token provided' });
+      }
+
+      let payload;
+      try {
+        payload = jwt.verify(incoming, process.env.JWT_SECRET);
+      } catch (e) {
+        return res.status(401).json({ error: 'Invalid or expired refresh token' });
+      }
+
+      const token = this.generateToken(payload.id);
+
+      // Rotação do refresh token
+      const newRefresh = jwt.sign({ id: payload.id }, process.env.JWT_SECRET, { expiresIn: '7d' });
+      res.cookie('refreshToken', newRefresh, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'lax',
+        path: '/api/auth',
+        maxAge: 7 * 24 * 60 * 60 * 1000
+      });
+
       res.json({ token });
     } catch (error) {
       res.status(500).json({ error: error.message });
@@ -427,9 +472,8 @@ class AuthController {
    */
   async logout(req, res) {
     try {
-      // In JWT, logout is handled client-side by removing the token
-      // We can add token to a blacklist if needed
-      
+      // Limpa o cookie de refresh (o access token morre sozinho no cliente)
+      res.clearCookie('refreshToken', { path: '/api/auth' });
       res.json({ message: 'Logout successful' });
     } catch (error) {
       res.status(500).json({ error: error.message });

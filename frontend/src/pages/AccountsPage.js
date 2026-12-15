@@ -160,7 +160,7 @@ function AccountsPage() {
               onChange={(e) => setForm({ ...form, state: e.target.value })}
               placeholder='{"cookies":[...],"origins":[...]}'
               rows={5}
-              style={{ width: '100%', padding: '10px 14px', borderRadius: 10, border: '1px solid var(--border-color)', background: 'rgba(255,255,255,0.03)', color: 'inherit', fontFamily: 'monospace', fontSize: 13, resize: 'vertical' }}
+              style={{ width: '100%', padding: '10px 14px', borderRadius: 10, border: '1px solid var(--border-color)', background: 'var(--bg-hover)', color: 'inherit', fontFamily: 'monospace', fontSize: 13, resize: 'vertical' }}
             />
           </div>
           <div className="form-group">
@@ -227,7 +227,7 @@ function AccountsPage() {
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 14 }}>
             <small style={{ opacity: 0.6 }}>{new Date(status.quando).toLocaleString('pt-PT')}</small>
             {(status.slots || []).map((s, i) => (
-              <div key={i} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '8px 10px', background: 'rgba(255,255,255,0.03)', borderRadius: 8 }}>
+              <div key={i} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '8px 10px', background: 'var(--bg-hover)', borderRadius: 8 }}>
                 {s.execucao?.ok === true ? <CheckCircle2 size={15} color="#3ecf8e" /> : s.erro ? <XCircle size={15} color="#e5484d" /> : <AlertTriangle size={15} color="#fbbf24" />}
                 <strong>{s.slot}</strong>
                 <span style={{ opacity: 0.8 }}>{s.recomendacao || '—'}</span>

@@ -2,16 +2,19 @@ import React, { useState, useEffect } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Eye, EyeOff, Loader2, Mail, Lock, ArrowRight, Facebook, Chrome, Github } from 'lucide-react';
+import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import toast from 'react-hot-toast';
 
 function LoginPage() {
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(() => localStorage.getItem('rememberedEmail') || '');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [forgotPassword, setForgotPassword] = useState(false);
+  const [remember, setRemember] = useState(() => !!localStorage.getItem('rememberedEmail'));
+  const [multiAuth, setMultiAuth] = useState(false);
   
   const { login, loginWithGoogle, loginWithFacebook, loginWithGitHub, isAuthenticated } = useAuth();
   const { theme } = useTheme();
@@ -27,16 +30,25 @@ function LoginPage() {
     }
   }, [isAuthenticated, navigate, from]);
 
+  // Botões OAuth só aparecem se o backend tiver multi-provider activo
+  useEffect(() => {
+    axios.get('/health')
+      .then((r) => setMultiAuth(!!r.data?.features?.multiAuth))
+      .catch(() => setMultiAuth(false));
+  }, []);
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     
     if (!email || !password) {
-      toast.error('Por favor, preencha todos os campos');
+      toast.error('Por favor, preenche todos os campos');
       return;
     }
 
     try {
       setIsLoading(true);
+      if (remember) localStorage.setItem('rememberedEmail', email);
+      else localStorage.removeItem('rememberedEmail');
       await login(email, password);
       navigate(from, { replace: true });
     } catch (error) {
@@ -101,7 +113,7 @@ function LoginPage() {
                   <h1>DARK-FB</h1>
                 </motion.div>
                 <p className="auth-subtitle">
-                  Automatize sua presença no Facebook com segurança e profissionalismo
+                  Automatiza a tua presença no Facebook com segurança e profissionalismo
                 </p>
               </div>
 
@@ -146,7 +158,11 @@ function LoginPage() {
 
                 <div className="form-options">
                   <label className="remember-me">
-                    <input type="checkbox" />
+                    <input
+                      type="checkbox"
+                      checked={remember}
+                      onChange={(e) => setRemember(e.target.checked)}
+                    />
                     <span>Lembrar-me</span>
                   </label>
                   <button
@@ -179,6 +195,8 @@ function LoginPage() {
                 </motion.button>
               </form>
 
+              {multiAuth && (
+              <>
               <div className="auth-divider">
                 <span>ou continue com</span>
               </div>
@@ -214,12 +232,14 @@ function LoginPage() {
                   <span>GitHub</span>
                 </motion.button>
               </div>
+              </>
+              )}
 
               <div className="auth-footer">
                 <p>
                   Não tem uma conta?{' '}
                   <Link to="/register" className="auth-link">
-                    Cadastre-se
+                    Criar conta
                   </Link>
                 </p>
               </div>
@@ -243,7 +263,7 @@ function LoginPage() {
                 </motion.div>
                 <h1>Esqueceu a Senha?</h1>
                 <p className="auth-subtitle">
-                  Digite seu email para receber o link de redefinição
+                  Escreve o teu email para receber o link de redefinição
                 </p>
               </div>
 

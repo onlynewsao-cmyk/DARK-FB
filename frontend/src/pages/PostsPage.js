@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Plus, Send, Trash2, Eye, AlertTriangle, FileText } from 'lucide-react';
+import { Plus, Send, Trash2, Eye, AlertTriangle, FileText, Search, X } from 'lucide-react';
 import axios from 'axios';
 import toast from 'react-hot-toast';
 
@@ -16,6 +16,8 @@ function PostsPage() {
   const [posts, setPosts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const q = (searchParams.get('q') || '').trim().toLowerCase();
 
   const fetchPosts = async () => {
     try {
@@ -73,6 +75,13 @@ function PostsPage() {
     );
   }
 
+  const filteredPosts = q
+    ? posts.filter((p) =>
+        (p.content || '').toLowerCase().includes(q) ||
+        (p.target?.name || '').toLowerCase().includes(q) ||
+        (p.target?.type || '').toLowerCase().includes(q))
+    : posts;
+
   return (
     <div className="page posts-page">
       <div className="page-header">
@@ -87,6 +96,19 @@ function PostsPage() {
         </div>
       </div>
 
+      {q && (
+        <div className="page-card" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 16px', marginBottom: 14 }}>
+          <Search size={16} />
+          <span>
+            Resultados para <strong>“{searchParams.get('q')}”</strong> — {filteredPosts.length} encontrado{filteredPosts.length === 1 ? '' : 's'}
+          </span>
+          <button className="btn btn-secondary" style={{ marginLeft: 'auto', padding: '6px 10px' }}
+            onClick={() => setSearchParams({})} title="Limpar pesquisa">
+            <X size={14} /> Limpar
+          </button>
+        </div>
+      )}
+
       <div className="page-card">
         {posts.length === 0 ? (
           <div className="empty-state">
@@ -95,9 +117,16 @@ function PostsPage() {
             <p>Cria a tua primeira publicação para começar.</p>
             <Link to="/posts/create" className="btn btn-primary">Criar publicação</Link>
           </div>
+        ) : filteredPosts.length === 0 ? (
+          <div className="empty-state">
+            <Search size={48} />
+            <h3>Sem resultados</h3>
+            <p>Nenhuma publicação corresponde a “{searchParams.get('q')}”.</p>
+            <button className="btn btn-secondary" onClick={() => setSearchParams({})}>Limpar pesquisa</button>
+          </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            {posts.map((post) => {
+            {filteredPosts.map((post) => {
               const st = STATUS_STYLE[post.status] || STATUS_STYLE.draft;
               return (
                 <motion.div
@@ -120,7 +149,7 @@ function PostsPage() {
                   </div>
                   <div style={{ display: 'flex', gap: 8 }}>
                     <Link to={`/posts/${post._id}`} className="btn btn-secondary" title="Ver"><Eye size={15} /></Link>
-                    {post.status !== 'posted' && (
+                    {(post.status === 'draft' || post.status === 'failed') && (
                       <button className="btn btn-primary" onClick={() => publishNow(post._id)} title="Publicar agora"><Send size={15} /></button>
                     )}
                     <button className="btn btn-danger" onClick={() => removePost(post._id)} title="Apagar"><Trash2 size={15} /></button>

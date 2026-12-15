@@ -3,8 +3,12 @@ import axios from 'axios';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useCookies } from 'react-cookie';
 import toast from 'react-hot-toast';
+import { useTheme } from './ThemeContext';
 
 const AuthContext = createContext();
+
+// URL base da API (igual ao axios): relativa em produção, localhost em dev
+const API_BASE = process.env.REACT_APP_API_URL || (process.env.NODE_ENV === 'production' ? '/api' : 'http://localhost:5000/api');
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
@@ -14,6 +18,7 @@ export function AuthProvider({ children }) {
   const [cookies, setCookie, removeCookie] = useCookies(['token', 'refreshToken']);
   const navigate = useNavigate();
   const location = useLocation();
+  const { setTheme: applyCssTheme } = useTheme();
 
   useEffect(() => {
     const checkAuth = async () => {
@@ -34,16 +39,17 @@ export function AuthProvider({ children }) {
         setUser(response.data);
         setError(null);
         
-        // Set theme from user settings
+        // Set theme from user settings (e aplica no documento via ThemeContext)
         if (response.data.settings?.theme) {
           setTheme(response.data.settings.theme);
+          applyCssTheme(response.data.settings.theme);
         }
       } catch (err) {
         console.error('Auth check failed:', err);
         removeCookie('token', { path: '/' });
         localStorage.removeItem('token');
         localStorage.removeItem('refreshToken');
-        setError(err.response?.data?.error || 'Authentication failed');
+        setError(err.response?.data?.error || 'Falha na autenticação');
       } finally {
         setLoading(false);
       }
@@ -84,7 +90,7 @@ export function AuthProvider({ children }) {
       
       return response.data;
     } catch (err) {
-      const errorMessage = err.response?.data?.error || 'Login failed';
+      const errorMessage = err.response?.data?.error || 'Falha no início de sessão';
       setError(errorMessage);
       toast.error(errorMessage);
       throw err;
@@ -94,30 +100,15 @@ export function AuthProvider({ children }) {
   };
 
   const loginWithGoogle = async () => {
-    try {
-      // Redirect to Google OAuth
-      window.location.href = `${process.env.REACT_APP_API_URL || 'http://localhost:5000/api'}/auth/google`;
-    } catch (err) {
-      toast.error('Error connecting with Google');
-    }
+    window.location.href = `${API_BASE}/auth/google`;
   };
 
   const loginWithFacebook = async () => {
-    try {
-      // Redirect to Facebook OAuth
-      window.location.href = `${process.env.REACT_APP_API_URL || 'http://localhost:5000/api'}/auth/facebook`;
-    } catch (err) {
-      toast.error('Error connecting with Facebook');
-    }
+    window.location.href = `${API_BASE}/auth/facebook`;
   };
 
   const loginWithGitHub = async () => {
-    try {
-      // Redirect to GitHub OAuth
-      window.location.href = `${process.env.REACT_APP_API_URL || 'http://localhost:5000/api'}/auth/github`;
-    } catch (err) {
-      toast.error('Error connecting with GitHub');
-    }
+    window.location.href = `${API_BASE}/auth/github`;
   };
 
   const register = async (name, email, password, role = 'user') => {
@@ -135,12 +126,12 @@ export function AuthProvider({ children }) {
       setUser(response.data.user);
       setError(null);
       
-      toast.success('Registration successful! Please check your email for verification.');
+      toast.success('Conta criada com sucesso!');
       navigate('/dashboard');
       
       return response.data;
     } catch (err) {
-      const errorMessage = err.response?.data?.error || 'Registration failed';
+      const errorMessage = err.response?.data?.error || 'Falha ao criar a conta';
       setError(errorMessage);
       toast.error(errorMessage);
       throw err;
@@ -160,7 +151,7 @@ export function AuthProvider({ children }) {
       localStorage.removeItem('refreshToken');
       setUser(null);
       setError(null);
-      toast.success('Logged out successfully');
+      toast.success('Sessão terminada');
       navigate('/login');
     }
   };
@@ -192,13 +183,14 @@ export function AuthProvider({ children }) {
 
   const updateTheme = (newTheme) => {
     setTheme(newTheme);
+    applyCssTheme(newTheme); // aplica no <html> via ThemeContext
     localStorage.setItem('theme', newTheme);
-    
+
     // Update user settings if logged in
     if (user) {
-      axios.put('/auth/settings', { 
-        settings: { theme: newTheme } 
-      }).catch(err => console.error('Error updating theme:', err));
+      axios.put('/auth/settings', {
+        settings: { theme: newTheme }
+      }).catch(err => console.error('Erro ao actualizar o tema:', err));
     }
   };
 

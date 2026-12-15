@@ -55,39 +55,34 @@ axios.interceptors.request.use((config) => {
   return Promise.reject(error);
 });
 
-// Response interceptor for token refresh
+// Response interceptor for token refresh (cookie httpOnly refreshToken)
 axios.interceptors.response.use(
   (response) => response,
   async (error) => {
     const originalRequest = error.config;
-    
+
     if (error.response?.status === 401 && !originalRequest._retry) {
       originalRequest._retry = true;
-      
+
       try {
-        const refreshToken = localStorage.getItem('refreshToken');
-        if (refreshToken) {
-          const response = await axios.post('/auth/refresh', {}, {
-            headers: {
-              Authorization: `Bearer ${refreshToken}`
-            }
-          });
-          
-          const newToken = response.data.token;
-          localStorage.setItem('token', newToken);
-          
+        // O cookie httpOnly 'refreshToken' é enviado automaticamente (mesmo origin)
+        const response = await axios.post('/auth/refresh', {});
+        const newToken = response.data.token;
+
+        if (newToken) {
+          localStorage.setItem('token', newToken); // guarda novo access token
           originalRequest.headers.Authorization = `Bearer ${newToken}`;
           return axios(originalRequest);
         }
+        throw new Error('Sem token novo');
       } catch (err) {
-        // Token refresh failed, redirect to login
+        // Refresh falhou → limpar e ir para o login
         localStorage.removeItem('token');
-        localStorage.removeItem('refreshToken');
         window.location.href = '/login';
         return Promise.reject(err);
       }
     }
-    
+
     return Promise.reject(error);
   }
 );

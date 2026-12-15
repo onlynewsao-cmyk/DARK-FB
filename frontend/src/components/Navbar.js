@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Bell, Search, Facebook, ChevronDown, Menu } from 'lucide-react';
 import axios from 'axios';
 import toast from 'react-hot-toast';
+import { useAuth } from '../context/AuthContext';
 
 function Navbar({ onMenu }) {
   const [notifications, setNotifications] = useState([]);
@@ -11,10 +12,13 @@ function Navbar({ onMenu }) {
   const [showNotifications, setShowNotifications] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const location = useLocation();
+  const navigate = useNavigate();
+  const { user } = useAuth();
 
   const pageTitles = {
     '/dashboard': 'Dashboard',
     '/posts': 'Publicações',
+    '/posts/create': 'Nova Publicação',
     '/scheduled': 'Agendados',
     '/messages': 'Mensagens',
     '/analytics': 'Análises',
@@ -23,7 +27,10 @@ function Navbar({ onMenu }) {
     '/connect-facebook': 'Conectar Facebook'
   };
 
-  const currentTitle = pageTitles[location.pathname] || 'DARK-FB';
+  const currentTitle = pageTitles[location.pathname]
+    || (location.pathname.startsWith('/posts/') ? 'Publicação'
+      : location.pathname.startsWith('/messages/') ? 'Conversa'
+        : 'DARK-FB');
 
   useEffect(() => {
     fetchNotifications();
@@ -71,10 +78,10 @@ function Navbar({ onMenu }) {
 
   const handleSearch = (e) => {
     e.preventDefault();
-    if (searchQuery.trim()) {
-      // Implement search functionality
-      toast.info(`Searching for: ${searchQuery}`);
-    }
+    const q = searchQuery.trim();
+    if (!q) return;
+    // Pesquisa real: navega para Publicações com o filtro ?q=
+    navigate(`/posts?q=${encodeURIComponent(q)}`);
   };
 
   return (
@@ -169,8 +176,8 @@ function Navbar({ onMenu }) {
           >
             <Link to="/settings">
               <img
-                src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32'><rect width='32' height='32' rx='16' fill='%23e5484d'/><text x='16' y='21' font-size='14' fill='white' text-anchor='middle' font-family='sans-serif'>D</text></svg>"
-                alt="User"
+                src={`data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32'><rect width='32' height='32' rx='16' fill='%23e5484d'/><text x='16' y='21' font-size='14' fill='white' text-anchor='middle' font-family='sans-serif'>${encodeURIComponent((user?.name || 'U').charAt(0).toUpperCase())}</text></svg>`}
+                alt={user?.name || 'Utilizador'}
                 className="user-avatar"
               />
               <ChevronDown size={16} />

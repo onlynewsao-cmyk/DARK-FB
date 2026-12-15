@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { FileText, MessageSquare, Calendar, Users, TrendingUp, Clock, Plus, Facebook, AlertTriangle } from 'lucide-react';
+import { FileText, MessageSquare, Calendar, Users, Clock, Plus, Facebook, AlertTriangle } from 'lucide-react';
 import axios from 'axios';
 import { Bar, Line, Doughnut } from 'react-chartjs-2';
 import { Chart as ChartJS, CategoryScale, LinearScale, BarElement, LineElement, PointElement, ArcElement, Title, Tooltip, Legend } from 'chart.js';
@@ -24,6 +24,7 @@ ChartJS.register(
 
 function DashboardPage() {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const socket = useSocket();
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -33,12 +34,10 @@ function DashboardPage() {
   const [facebookPages, setFacebookPages] = useState([]);
 
   useEffect(() => {
-    fetchDashboardData();
-    
     // Listen for new messages
     if (socket) {
       socket.on('new-message', (data) => {
-        toast.info(`Nova mensagem de ${data.senderId}`);
+        toast.success(`Nova mensagem de ${data.senderId}`);
         fetchDashboardData();
       });
     }
@@ -50,34 +49,37 @@ function DashboardPage() {
     };
   }, [socket]);
 
-  const fetchDashboardData = async () => {
+  const fetchDashboardData = async (initial = false) => {
     try {
-      setLoading(true);
-      
+      if (initial) setLoading(true);
+      setError(null);
+
       // Fetch analytics overview
       const overviewResponse = await axios.get('/analytics/overview?days=7');
       setStats(overviewResponse.data);
-      
+
       // Fetch recent posts
       const postsResponse = await axios.get('/posts?limit=5');
-      setRecentPosts(postsResponse.data.posts);
-      
+      setRecentPosts(postsResponse.data.posts || []);
+
       // Fetch recent messages
       const messagesResponse = await axios.get('/messages?limit=5');
-      setRecentMessages(messagesResponse.data.messages);
-      
+      setRecentMessages(messagesResponse.data.messages || []);
+
       // Get user's Facebook pages
       if (user?.facebookAccounts) {
         setFacebookPages(user.facebookAccounts);
       }
     } catch (err) {
       console.error('Error fetching dashboard data:', err);
-      setError(err.response?.data?.error || 'Error loading dashboard');
-      toast.error('Error loading dashboard data');
+      setError(err.response?.data?.error || 'Erro ao carregar o dashboard');
+      if (!initial) toast.error('Erro ao carregar os dados');
     } finally {
       setLoading(false);
     }
   };
+
+  useEffect(() => { fetchDashboardData(true); }, []);
 
   if (loading) {
     return (
@@ -174,6 +176,7 @@ function DashboardPage() {
               className="btn btn-primary"
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.95 }}
+              onClick={() => navigate('/posts/create')}
             >
               <Plus size={18} />
               Nova Publicação
@@ -194,9 +197,9 @@ function DashboardPage() {
               <h3>{stats?.metrics?.totalPosts || 0}</h3>
               <p>Total Publicações</p>
             </div>
-            <div className="stat-trend positive">
-              <TrendingUp size={16} />
-              <span>+12%</span>
+            <div className="stat-trend">
+              <Clock size={16} />
+              <span>7 dias</span>
             </div>
           </motion.div>
 
@@ -211,9 +214,9 @@ function DashboardPage() {
               <h3>{stats?.metrics?.totalMessages || 0}</h3>
               <p>Total Mensagens</p>
             </div>
-            <div className="stat-trend positive">
-              <TrendingUp size={16} />
-              <span>+8%</span>
+            <div className="stat-trend">
+              <Clock size={16} />
+              <span>7 dias</span>
             </div>
           </motion.div>
 
@@ -387,12 +390,12 @@ function DashboardPage() {
                     </div>
                     <div className="activity-content">
                       <p className="activity-text">
-                        {post.content.substring(0, 50)}{post.content.length > 50 ? '...' : ''}
+                        {(post.content || '').substring(0, 50)}{(post.content || '').length > 50 ? '...' : ''}
                       </p>
                       <div className="activity-meta">
                         <span className="activity-status">{post.status}</span>
                         <span className="activity-time">
-                          {new Date(post.createdAt).toLocaleDateString('pt-BR')}
+                          {new Date(post.createdAt).toLocaleDateString('pt-PT')}
                         </span>
                       </div>
                     </div>
@@ -435,14 +438,14 @@ function DashboardPage() {
                     </div>
                     <div className="activity-content">
                       <p className="activity-text">
-                        {message.content.substring(0, 50)}{message.content.length > 50 ? '...' : ''}
+                        {(message.content || '').substring(0, 50)}{(message.content || '').length > 50 ? '...' : ''}
                       </p>
                       <div className="activity-meta">
                         <span className={`activity-status ${message.isRead ? 'read' : 'unread'}`}>
                           {message.isRead ? 'Lida' : 'Não lida'}
                         </span>
                         <span className="activity-time">
-                          {new Date(message.createdAt).toLocaleDateString('pt-BR')}
+                          {new Date(message.createdAt).toLocaleDateString('pt-PT')}
                         </span>
                       </div>
                     </div>
@@ -467,8 +470,8 @@ function DashboardPage() {
             transition={{ delay: 0.8 }}
           >
             <div className="quick-actions-header">
-              <h3>Comece agora</h3>
-              <p>Conecte sua página do Facebook para começar a usar o bot</p>
+              <h3>Começa agora</h3>
+              <p>Liga a tua página do Facebook para começar a usar o bot</p>
             </div>
             <div className="quick-actions-grid">
               <Link to="/connect-facebook" className="quick-action-card">
@@ -477,7 +480,7 @@ function DashboardPage() {
                 </div>
                 <div className="quick-action-content">
                   <h4>Conectar Facebook</h4>
-                  <p>Conecte sua página do Facebook</p>
+                  <p>Liga a tua página do Facebook</p>
                 </div>
               </Link>
               <Link to="/posts/create" className="quick-action-card">

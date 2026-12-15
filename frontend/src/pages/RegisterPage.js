@@ -21,17 +21,17 @@ function RegisterPage() {
     e.preventDefault();
     
     if (!name || !email || !password || !confirmPassword) {
-      toast.error('Por favor, preencha todos os campos');
+      toast.error('Por favor, preenche todos os campos');
       return;
     }
 
     if (password !== confirmPassword) {
-      toast.error('As senhas não coincidem');
+      toast.error('As passwords não coincidem');
       return;
     }
 
     if (password.length < 8) {
-      toast.error('A senha deve ter pelo menos 8 caracteres');
+      toast.error('A password deve ter pelo menos 8 caracteres');
       return;
     }
 
@@ -73,7 +73,7 @@ function RegisterPage() {
               id="name"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Seu nome completo"
+              placeholder="O teu nome completo"
               required
             />
           </div>
