@@ -111,60 +111,67 @@ function decide(S) {
 // ── ÚNICA acção automática testada: TURNO ──
 async function execTurno(page, log) {
   const say = log || ((s) => console.log('[turno] ' + s));
-  const ok = await page.evaluate(() => {
+  const tem = async (t) => page.evaluate((t) => document.body.innerText.includes(t), t);
+  const jsClick = (t) => page.evaluate((t) => {
+    const norm = (s) => (s || '').replace(/\s+/g, ' ').trim();
     const all = [...document.querySelectorAll('button, a, [role=button], div, span')].filter((e) => e.offsetParent !== null);
-    const b = all.find((e) => ((e.innerText || '').trim()).startsWith('Trabalhar'));
-    if (b) { b.click(); return true; }
-    return false;
-  });
-  if (!ok) return { ok: false, motivo: 'botão Trabalhar não encontrado' };
+    let best = null;
+    for (const e of all) if (norm(e.innerText) === t) best = e;
+    if (!best) for (const e of all) { const x = norm(e.innerText); if (x.startsWith(t) && x.length <= t.length + 70) best = e; }
+    if (best) { best.click(); return true; } return false;
+  }, t);
+  const voltar = async () => { await page.evaluate(() => { const b = document.querySelector('.fechaSheet'); if (b) b.click(); }); await sleep(1000); };
+  const lerTurno = () => page.evaluate(() => (typeof J !== 'undefined' && J && J.turno_em_curso) ? J.turno_em_curso.fim : null);
+  const lerKumbu = () => page.evaluate(() => (typeof J !== 'undefined' && J) ? J.kumbu : null);
+
+  // ── fluxo PROVADO (vida-auto turnoEmprego): Telemóvel → Vagas → Trabalhar → caminhar → Sim ──
+  await voltar(); // sai de folhas antigas
+  if (await tem('Fechar o telemóvel')) { await jsClick('Fechar o telemóvel'); await sleep(1500); } // fecha o telemóvel (Perfil etc.)
+  if (!await tem('Vagas')) { await jsClick('Telemóvel'); await sleep(2000); } // abre a grelha de apps
+  if (!await jsClick('Vagas')) return { ok: false, motivo: 'app Vagas não encontrada' };
+  await sleep(3000);
+  if (!await tem('Trabalhas aqui')) return { ok: false, motivo: 'Vagas não abriu (sem Trabalhas aqui)' };
+  const kumbuA = await lerKumbu();
+  if (!await jsClick('Trabalhar')) return { ok: false, motivo: 'botão Trabalhar não encontrado em Vagas' };
+  say('turno: Trabalhar clicado — a caminhar até ao emprego…');
+
+  // a caminhada demora → espera 'Começar um turno?' (Sim) e/ou j.turno activo até240s
+  let fimTurno = null;
+  const iniDeadline = Date.now() + 240000;
+  while (Date.now() < iniDeadline && !fimTurno) {
+    if (await tem('Começar um turno')) { await jsClick('Sim'); await sleep(1500); }
+    fimTurno = await lerTurno();
+    if (!fimTurno) await sleep(2500);
+  }
+  if (!fimTurno) { await voltar(); return { ok: false, motivo: 'turno não iniciou em240s (caminhada/dialogo)' }; }
+  say('turno: INICIADO (fim ' + fimTurno + ')');
+
+  // espera o turno terminar
+  const espera = Math.max(0, Date.parse(fimTurno) - Date.now()) + 10000;
+  await sleep(Math.min(espera, 155000));
+
+  // receber: 'Receber turno'/'Receber'/'Concluir' ou já sem turno
+  let rec = null;
+  const recDeadline = Date.now() + 60000;
+  while (Date.now() < recDeadline && !rec) {
+    for (const x of ['Receber turno', 'Receber', 'Concluir']) {
+      if (await tem(x)) { await jsClick(x); rec = x; break; }
+    }
+    if (!rec) {
+      const ainda = await lerTurno();
+      if (!ainda) { rec = 'ja-recebido'; break; }
+      await sleep(2000);
+    }
+  }
+  if (!rec) { await voltar(); return { ok: false, motivo: 'sem Receber turno em60s' }; }
+  await sleep(3500);
+  for (const x of ['Sim', 'Confirmar']) { if (await tem(x)) { await jsClick(x); await sleep(2500); break; } }
   await sleep(2000);
-
-  // o diálogo pode demorar a aparecer — espera 'Sim' (ou fim directo) até12s
-  let sim = false;
-  const simDeadline = Date.now() + 12000;
-  while (Date.now() < simDeadline) {
-    const r = await page.evaluate(() => {
-      const t = document.body.innerText;
-      if (/Recolher|Receber turno/.test(t)) return 'fim';
-      const all = [...document.querySelectorAll('button, a, [role=button]')].filter((e) => e.offsetParent !== null);
-      const sims = all.filter((e) => ((e.innerText || '').trim()) === 'Sim');
-      if (sims.length) { sims[sims.length - 1].click(); return 'sim'; }
-      return null;
-    });
-    if (r === 'sim') { sim = true; break; }
-    if (r === 'fim') break; // já directo ao fim (sem Sim)
-    await sleep(1500);
-  }
-  if (sim) say('turno: confirmado (Sim) — espera o jogo terminar…');
-  else say('turno: sem Sim — segue para leitura do fim (Recolher/Receber)');
-
-  // O fim pode mostrar 'Recolher' (caixa do dia) e/ou 'Receber turno' (emprego) → Sim. N-m6: aceita ambos.
-  const deadline = Date.now() + 240000; // até4 min (turno do dono ~125s + margem)
-  while (Date.now() < deadline) {
-    await sleep(5000);
-    const done = await page.evaluate(() => {
-      const t = document.body.innerText;
-      if (/Recolher/.test(t)) return 'recolher';
-      if (/Receber turno/.test(t)) return 'receber';
-      return null;
-    });
-    if (done === 'recolher') {
-      await jsClick(page)('Recolher');
-      await sleep(3000);
-      const caiu = await page.evaluate(() => (typeof J !== 'undefined' && J && J.carteira != null) ? Math.round(J.carteira) : null);
-      return { ok: true, motivo: 'turno concluído e recolhido', caiu };
-    }
-    if (done === 'receber') {
-      if (!await jsClick(page)('Sim')) await jsClick(page)('Receber turno');
-      await sleep(3000);
-      if (await page.evaluate(() => /Recolher/.test(document.body.innerText))) await jsClick(page)('Recolher');
-      await sleep(2500);
-      const caiu = await page.evaluate(() => (typeof J !== 'undefined' && J && J.carteira != null) ? Math.round(J.carteira) : null);
-      return { ok: true, motivo: 'turno recebido (Receber turno→Sim)', caiu };
-    }
-  }
-  return { ok: false, motivo: 'timeout 240s sem Recolher/Receber turno' };
+  const kumbuF = await lerKumbu();
+  await voltar();
+  const delta = (kumbuF != null && kumbuA != null) ? Math.round(kumbuF - kumbuA) : null;
+  say(`turno: RECEBEU (${rec}) kumbu ${kumbuA}→${kumbuF}${delta != null ? ' (Δ' + delta + ')' : ''}`);
+  return { ok: true, motivo: 'turno recebido (' + rec + ')', caiu: kumbuF, delta };
 }
 
 // ── Ciclo principal ──
