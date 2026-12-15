@@ -1716,3 +1716,39 @@ code, pre { font-family: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, mono
   /* listas: botões das acções não espremam o texto */
   .activity-item { flex-wrap: wrap; }
 }
+
+/* ===== Inputs claros por omissão do browser → tema escuro ===== */
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+select,
+textarea {
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-family: inherit;
+  font-size: 14px;
+  transition: border-color 0.15s ease;
+}
+
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus,
+select:focus,
+textarea:focus {
+  outline: none;
+  border-color: var(--primary-color);
+  box-shadow: 0 0 0 3px var(--primary-light);
+}
+
+::placeholder { color: var(--text-muted); opacity: 1; }
+
+select {
+  appearance: auto;
+  cursor: pointer;
+}
+
+/* cartões de lista (páginas FB) continuam em linha */
+.pages-grid .page-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
