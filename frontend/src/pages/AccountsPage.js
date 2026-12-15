@@ -143,7 +143,7 @@ function AccountsPage() {
       {showForm && (
         <motion.form className="page-card" onSubmit={addAccount} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} style={{ marginBottom: 16 }}>
           <h3 style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 12 }}><Gamepad2 size={18} /> Nova conta</h3>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 210px), 1fr))', gap: 12 }}>
             <div className="form-group">
               <label>Nome *</label>
               <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Conta-02" autoFocus />

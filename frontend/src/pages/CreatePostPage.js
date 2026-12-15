@@ -75,7 +75,7 @@ function CreatePostPage() {
           />
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14, marginBottom: 16 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 210px), 1fr))', gap: 14, marginBottom: 16 }}>
           <div>
             <label style={label}>Tipo de destino</label>
             <select style={input} value={targetType} onChange={(e) => setTargetType(e.target.value)}>
