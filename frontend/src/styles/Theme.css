@@ -1752,3 +1752,54 @@ select {
   align-items: center;
   gap: 12px;
 }
+
+/* ===== MODO CLARO — anula as cores fixas do bloco escuro ===== */
+.light body,
+[data-theme="light"] body { background-color: var(--bg-secondary); }
+
+.light ::-webkit-scrollbar-track { background: var(--bg-secondary); }
+.light ::-webkit-scrollbar-thumb { background: #cbd5e1; }
+.light ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+.light .page-card, .light .card, .light .stat-card,
+.light .auth-card, .light .chart-card {
+  background: var(--card-bg);
+  border-color: var(--card-border);
+  box-shadow: var(--shadow-sm);
+}
+
+.light .sidebar { background: var(--sidebar-bg); border-color: var(--border-color); }
+.light .navbar { background: var(--navbar-bg); border-color: var(--border-color); }
+.light .nav-link { color: var(--sidebar-text); }
+.light .nav-link:hover { background: var(--sidebar-hover); color: var(--text-primary); }
+.light .nav-link.active { background: var(--sidebar-active-bg); color: var(--sidebar-active); }
+.light .menu-btn { color: var(--text-secondary); }
+.light .menu-btn:hover { background: var(--sidebar-hover); color: var(--text-primary); }
+
+.light .btn-secondary { border-color: var(--border-color); color: var(--text-primary); }
+.light .btn-secondary:hover { background: var(--bg-hover); border-color: var(--text-muted); color: var(--text-primary); }
+
+.light .main-content { background-color: var(--bg-secondary); }
+.light .main-content::before {
+  background: radial-gradient(50% 42% at 78% 0%, rgba(229, 72, 77, 0.07), transparent 70%);
+}
+
+.light .auth-page, .light .auth-container {
+  background-color: var(--bg-secondary);
+  background-image: none;
+}
+.light .auth-card { box-shadow: var(--shadow-lg); }
+.light .auth-header h1 {
+  background: none;
+  color: var(--text-primary);
+  -webkit-background-clip: border-box;
+  background-clip: border-box;
+}
+
+.light .table th { background: var(--bg-tertiary); color: var(--text-secondary); border-color: var(--border-color); }
+.light .table td { border-color: var(--border-color); }
+.light .table tr:hover td { background: var(--bg-hover); }
+
+.light .stat-info p, .light .sidebar-section { color: var(--text-muted); }
+.light .form-group label { color: var(--text-secondary); }
+.light ::selection { background: rgba(229, 72, 77, 0.2); color: var(--text-primary); }
