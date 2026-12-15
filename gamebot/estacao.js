@@ -124,23 +124,39 @@ async function execTurno(page, log) {
   const lerTurno = () => page.evaluate(() => (typeof J !== 'undefined' && J && J.turno_em_curso) ? J.turno_em_curso.fim : null);
   const lerKumbu = () => page.evaluate(() => (typeof J !== 'undefined' && J) ? J.kumbu : null);
 
-  // ── fluxo PROVADO (vida-auto turnoEmprego): Telemóvel → Vagas → Trabalhar → caminhar → Sim ──
-  await voltar(); // sai de folhas antigas
-  if (await tem('Fechar o telemóvel')) { await jsClick('Fechar o telemóvel'); await sleep(1500); } // fecha o telemóvel (Perfil etc.)
-  if (await tem('demasiada fome para trabalhar')) return { ok: false, motivo: 'fome — come primeiro' }; // overlay do jogo
-  if (!await tem('Vagas')) {
-    await jsClick('Telemóvel');
-    // a grelha pode demorar a renderizar — espera 'Vagas' até10s (antes:2s fixos = falhava no servidor)
-    let grelha = false;
-    for (let i = 0; i < 10; i++) { if (await tem('Vagas')) { grelha = true; break; } await sleep(1000); }
-    if (!grelha) return { ok: false, motivo: 'grelha do telemóvel sem Vagas em10s' };
-  }
-  if (!await jsClick('Vagas')) return { ok: false, motivo: 'app Vagas não encontrada' };
-  await sleep(3000);
-  if (!await tem('Trabalhas aqui')) return { ok: false, motivo: 'Vagas não abriu (sem Trabalhas aqui)' };
   const kumbuA = await lerKumbu();
-  if (!await jsClick('Trabalhar')) return { ok: false, motivo: 'botão Trabalhar não encontrado em Vagas' };
-  say('turno: Trabalhar clicado — a caminhar até ao emprego…');
+
+  // ── ENTRADA1: Perfil (o readState deixa o Perfil aberto) → 'Trabalhar' directo — sem grelha ──
+  await sleep(400);
+  let iniciou = false;
+  if (await tem('Desempenho') && await tem('Trabalhar')) {
+    iniciou = await jsClick('Trabalhar');
+    if (iniciou) say('turno: Trabalhar (Perfil) clicado — a caminhar…');
+  }
+
+  // ── ENTRADA2 (fallback): Telemóvel → Vagas → Trabalhar (fluxo vida-auto) ──
+  if (!iniciou) {
+    await voltar(); // sai de folhas antigas
+    if (await tem('Fechar o telemóvel')) { await jsClick('Fechar o telemóvel'); await sleep(1500); }
+    if (await tem('demasiada fome para trabalhar')) return { ok: false, motivo: 'fome — come primeiro' };
+    if (!await tem('Vagas')) {
+      await jsClick('Telemóvel');
+      // a grelha pode demorar — espera 'Vagas' até10s; se não, o telemóvel reabriu na última app → fecha e reabre
+      let grelha = false;
+      for (let i = 0; i < 10; i++) { if (await tem('Vagas')) { grelha = true; break; } await sleep(1000); }
+      if (!grelha) {
+        if (await tem('Fechar o telemóvel')) { await jsClick('Fechar o telemóvel'); await sleep(1200); }
+        await jsClick('Telemóvel');
+        for (let i = 0; i < 8; i++) { if (await tem('Vagas')) { grelha = true; break; } await sleep(1000); }
+      }
+      if (!grelha) return { ok: false, motivo: 'grelha do telemóvel sem Vagas (2 tentativas)' };
+    }
+    if (!await jsClick('Vagas')) return { ok: false, motivo: 'app Vagas não encontrada' };
+    await sleep(3000);
+    if (!await tem('Trabalhas aqui')) return { ok: false, motivo: 'Vagas não abriu (sem Trabalhas aqui)' };
+    if (!await jsClick('Trabalhar')) return { ok: false, motivo: 'botão Trabalhar não encontrado em Vagas' };
+    say('turno: Trabalhar (Vagas) clicado — a caminhar até ao emprego…');
+  }
 
   // a caminhada demora → espera 'Começar um turno?' (Sim) e/ou j.turno activo até240s
   let fimTurno = null;
