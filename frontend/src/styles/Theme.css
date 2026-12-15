@@ -1,6 +1,6 @@
 /* ===== Theme Variables ===== */
 :root {
-  /* ZONE dark theme (ref: zone.api.br) */
+  /* Dark theme da marca (zinc + vermelho) */
   --bg-primary: #09090b;
   --bg-secondary: #09090b;
   --bg-tertiary: #111114;
@@ -1400,7 +1400,7 @@ a:hover {
   }
 }
 
-/* ===== ZONE dark UI (ref: zone.api.br) ===== */
+/* ===== Dark UI da marca ===== */
 body { background-color: #09090b; }
 
 ::-webkit-scrollbar { width: 10px; height: 10px; }
@@ -1462,7 +1462,7 @@ h1, h2, h3, h4 { letter-spacing: -0.02em; }
 code, pre { font-family: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace; }
 .page-title { letter-spacing: -0.02em; }
 
-/* ===== ZONE ADVANCED MAPPING — mapeamento avançado (docs/ui/MAPEAMENTO.md) =====
+/* ===== Mapeamento avançado de UI (docs/ui/MAPEAMENTO.md) ===== */
    Mesma tecnologia (CSS + variáveis), estrutura própria do dashboard. */
 
 :root {

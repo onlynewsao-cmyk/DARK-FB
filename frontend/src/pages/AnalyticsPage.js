@@ -39,7 +39,7 @@ function AnalyticsPage() {
       const url = URL.createObjectURL(res.data);
       const a = document.createElement('a');
       a.href = url;
-      a.download = 'analises-zone.csv';
+      a.download = 'analises-dark-fb.csv';
       a.click();
       URL.revokeObjectURL(url);
       toast.success('Exportado!');
@@ -52,7 +52,7 @@ function AnalyticsPage() {
     return (
       <div className="loading-screen">
         <motion.div className="loading-spinner" animate={{ rotate: 360 }} transition={{ duration: 1, repeat: Infinity, ease: 'linear' }} />
-        <p>Carregando análises...</p>
+        <p>A carregar análises...</p>
       </div>
     );
   }

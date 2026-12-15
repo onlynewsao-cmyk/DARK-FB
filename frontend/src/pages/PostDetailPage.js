@@ -71,7 +71,7 @@ function PostDetailPage() {
     return (
       <div className="loading-screen">
         <motion.div className="loading-spinner" animate={{ rotate: 360 }} transition={{ duration: 1, repeat: Infinity, ease: 'linear' }} />
-        <p>Carregando publicação...</p>
+        <p>A carregar publicação...</p>
       </div>
     );
   }

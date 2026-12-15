@@ -213,7 +213,8 @@ app.get('/api/health', (req, res) => {
       antiBan: process.env.ANTI_BAN_ENABLED === 'true',
       realtime: process.env.REALTIME_NOTIFICATIONS === 'true',
       analytics: process.env.ANALYTICS_ENABLED === 'true',
-      scheduling: process.env.SCHEDULED_POSTS === 'true'
+      scheduling: process.env.SCHEDULED_POSTS === 'true',
+      facebookOAuth: !!process.env.FACEBOOK_APP_ID
     }
   });
 });

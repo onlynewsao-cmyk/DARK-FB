@@ -10,6 +10,7 @@ function FacebookConnectPage() {
   const [error, setError] = useState(null);
   const [token, setToken] = useState('');
   const [connecting, setConnecting] = useState(false);
+  const [fbOAuth, setFbOAuth] = useState(false);
 
   const fetchAccounts = async () => {
     try {
@@ -24,7 +25,13 @@ function FacebookConnectPage() {
     }
   };
 
-  useEffect(() => { fetchAccounts(); }, []);
+  useEffect(() => {
+    fetchAccounts();
+    // OAuth só existe se o backend tiver a app Facebook configurada
+    axios.get('/health')
+      .then((r) => setFbOAuth(!!r.data?.features?.facebookOAuth))
+      .catch(() => setFbOAuth(false));
+  }, []);
 
   const connectOAuth = () => {
     const base = (axios.defaults.baseURL || 'http://localhost:5000/api').replace(/\/api\/?$/, '');
@@ -72,7 +79,7 @@ function FacebookConnectPage() {
     return (
       <div className="loading-screen">
         <motion.div className="loading-spinner" animate={{ rotate: 360 }} transition={{ duration: 1, repeat: Infinity, ease: 'linear' }} />
-        <p>Carregando contas...</p>
+        <p>A carregar contas...</p>
       </div>
     );
   }
@@ -97,6 +104,7 @@ function FacebookConnectPage() {
         </div>
       </div>
 
+      {fbOAuth && (
       <motion.div className="page-card" initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} style={{ marginBottom: 16 }}>
         <h3 style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}><Facebook size={18} color="#1877f2" /> Conexão rápida (OAuth)</h3>
         <p style={{ opacity: 0.7, marginBottom: 14 }}>Vais ao Facebook autorizar e voltas automaticamente para o dashboard.</p>
@@ -107,6 +115,14 @@ function FacebookConnectPage() {
           <button className="btn btn-secondary" onClick={fetchAccounts}><RefreshCw size={15} /> Atualizar lista</button>
         </div>
       </motion.div>
+      )}
+      {!fbOAuth && (
+        <motion.div className="page-card" initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} style={{ marginBottom: 16, display: 'flex', alignItems: 'center', gap: 10 }}>
+          <RefreshCw size={16} />
+          <span style={{ opacity: 0.75, fontSize: 14 }}>Ligação OAuth indisponível — usa o access token abaixo.</span>
+          <button className="btn btn-secondary" style={{ marginLeft: 'auto' }} onClick={fetchAccounts}><RefreshCw size={15} /> Atualizar lista</button>
+        </motion.div>
+      )}
 
       <motion.form className="page-card" onSubmit={connectToken} initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.08 }} style={{ marginBottom: 16 }}>
         <h3 style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}><Plus size={18} /> Conectar por access token</h3>

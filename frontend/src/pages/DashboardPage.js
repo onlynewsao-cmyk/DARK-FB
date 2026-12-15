@@ -89,7 +89,7 @@ function DashboardPage() {
           animate={{ rotate: 360 }}
           transition={{ duration: 1, repeat: Infinity, ease: 'linear' }}
         />
-        <p>Carregando dados...</p>
+        <p>A carregar dados...</p>
       </div>
     );
   }

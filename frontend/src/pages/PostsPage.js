@@ -59,7 +59,7 @@ function PostsPage() {
     return (
       <div className="loading-screen">
         <motion.div className="loading-spinner" animate={{ rotate: 360 }} transition={{ duration: 1, repeat: Infinity, ease: 'linear' }} />
-        <p>Carregando publicações...</p>
+        <p>A carregar publicações...</p>
       </div>
     );
   }

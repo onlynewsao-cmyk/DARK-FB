@@ -50,7 +50,7 @@ function ScheduledPostsPage() {
     return (
       <div className="loading-screen">
         <motion.div className="loading-spinner" animate={{ rotate: 360 }} transition={{ duration: 1, repeat: Infinity, ease: 'linear' }} />
-        <p>Carregando agendados...</p>
+        <p>A carregar agendados...</p>
       </div>
     );
   }
