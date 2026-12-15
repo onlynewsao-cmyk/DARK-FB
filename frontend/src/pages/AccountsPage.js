@@ -1,8 +1,22 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { motion } from 'framer-motion';
-import { Users, Plus, Trash2, Play, RefreshCw, AlertTriangle, Gamepad2, CheckCircle2, XCircle, Power } from 'lucide-react';
+import {
+  Users, Plus, Trash2, Play, RefreshCw, AlertTriangle, Gamepad2, CheckCircle2, XCircle, Power,
+  KeyRound, Mail, Globe, Rocket, Square, Send, Loader2, Clock, Activity, ChevronDown, ChevronUp
+} from 'lucide-react';
 import axios from 'axios';
 import toast from 'react-hot-toast';
+
+const MODOS = [
+  { id: 'trabalhar', label: 'Trabalhar', icon: '💼', desc: 'turno→recuperar→turno, sem parar' },
+  { id: 'minijogos', label: 'Minijogos', icon: '🎮', desc: 'passadeira e jogos (gasta energia)' },
+  { id: 'evoluir', label: 'Evoluir', icon: '🎓', desc: 'estudar módulos na universidade' },
+  { id: 'bilionario', label: 'Bilionário', icon: '💰', desc: 'turnos + investir o excedente' }
+];
+const DURACOES = [
+  { min: 30, label: '30 min' }, { min: 60, label: '1 hora' },
+  { min: 120, label: '2 horas' }, { min: 240, label: '4 horas' }
+];
 
 function AccountsPage() {
   const [accounts, setAccounts] = useState([]);
@@ -11,11 +25,19 @@ function AccountsPage() {
   const [error, setError] = useState(null);
   const [showForm, setShowForm] = useState(false);
   const [running, setRunning] = useState(false);
-  const [form, setForm] = useState({ name: '', email: '', notes: '', state: '' });
 
-  const fetchAll = async () => {
+  // ── wizard OTP ──
+  const [otp, setOtp] = useState({ step: 1, email: '', code: '', name: '', proxy: '', notes: '', sending: false, confirming: false });
+  const [showManual, setShowManual] = useState(false);
+  const [form, setForm] = useState({ name: '', email: '', notes: '', state: '', proxy: '' });
+
+  // ── planos (controlo por conta) ──
+  const [planoSel, setPlanoSel] = useState({}); // accId → {modo, duracaoMin}
+  const [guardando, setGuardando] = useState({}); // accId → true
+
+  const fetchAll = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
-      setLoading(true);
       const [acc, st] = await Promise.all([
         axios.get('/game/accounts'),
         axios.get('/game/status').catch(() => ({ data: { status: null } }))
@@ -24,14 +46,60 @@ function AccountsPage() {
       setStatus(st.data.status);
       setError(null);
     } catch (err) {
-      setError(err.response?.data?.error || 'Erro ao carregar contas');
+      if (!silent) setError(err.response?.data?.error || 'Erro ao carregar contas');
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { fetchAll(); }, [fetchAll]);
+
+  // status live: actualiza silenciosamente a cada 10s
+  useEffect(() => {
+    const t = setInterval(() => fetchAll(true), 10000);
+    return () => clearInterval(t);
+  }, [fetchAll]);
+
+  // ── OTP: pedir código ──
+  const pedirCodigo = async (e) => {
+    e?.preventDefault();
+    const email = otp.email.trim().toLowerCase();
+    if (!/^\S+@\S+\.\S+$/.test(email)) return toast.error('Email inválido');
+    setOtp(o => ({ ...o, sending: true }));
+    try {
+      const r = await axios.post('/game/accounts/request-code', { email }, { timeout: 60000 });
+      toast.success(r.data.msg || 'Código enviado!');
+      setOtp(o => ({ ...o, step: 2, sending: false }));
+    } catch (err) {
+      setOtp(o => ({ ...o, sending: false }));
+      toast.error(err.response?.data?.error || 'Falha ao pedir código');
     }
   };
 
-  useEffect(() => { fetchAll(); }, []);
+  // ── OTP: confirmar código → cria conta ──
+  const confirmarCodigo = async (e) => {
+    e?.preventDefault();
+    if (otp.code.replace(/\D/g, '').length < 4) return toast.error('Código inválido (4+ dígitos)');
+    setOtp(o => ({ ...o, confirming: true }));
+    try {
+      const r = await axios.post('/game/accounts/confirm-code', {
+        email: otp.email.trim().toLowerCase(),
+        code: otp.code,
+        name: otp.name,
+        proxy: otp.proxy,
+        notes: otp.notes
+      }, { timeout: 180000 });
+      toast.success(r.data.msg || 'Conta criada com login ✓');
+      setOtp({ step: 1, email: '', code: '', name: '', proxy: '', notes: '', sending: false, confirming: false });
+      setShowForm(false);
+      fetchAll();
+    } catch (err) {
+      setOtp(o => ({ ...o, confirming: false }));
+      toast.error(err.response?.data?.error || 'Falha ao confirmar código');
+    }
+  };
 
+  // ── conta manual (state JSON) — modo avançado ──
   const addAccount = async (e) => {
     e.preventDefault();
     if (!form.name.trim()) return toast.error('Escreve o nome da conta');
@@ -41,9 +109,9 @@ function AccountsPage() {
       catch { return toast.error('JSON do state inválido (colá-lo completo)'); }
     }
     try {
-      await axios.post('/game/accounts', { name: form.name, email: form.email, notes: form.notes, state });
+      await axios.post('/game/accounts', { name: form.name, email: form.email, notes: form.notes, proxy: form.proxy, state });
       toast.success('Conta adicionada!');
-      setForm({ name: '', email: '', notes: '', state: '' });
+      setForm({ name: '', email: '', notes: '', state: '', proxy: '' });
       setShowForm(false);
       fetchAll();
     } catch (err) {
@@ -52,36 +120,60 @@ function AccountsPage() {
   };
 
   const toggle = async (acc) => {
-    try {
-      await axios.put(`/game/accounts/${acc._id}`, { enabled: !acc.enabled });
-      fetchAll();
-    } catch (err) {
-      toast.error('Erro ao alterar estado');
-    }
+    try { await axios.put(`/game/accounts/${acc._id}`, { enabled: !acc.enabled }); fetchAll(true); }
+    catch { toast.error('Erro ao alterar estado'); }
   };
 
   const remove = async (acc) => {
     if (!window.confirm(`Apagar a conta "${acc.name}"?`)) return;
+    try { await axios.delete(`/game/accounts/${acc._id}`); toast.success('Apagada'); fetchAll(); }
+    catch { toast.error('Erro ao apagar'); }
+  };
+
+  // ── IP próprio por conta (guarda ao sair do campo) ──
+  const salvarProxy = async (acc, valor) => {
+    if ((acc.proxy || '') === valor.trim()) return;
+    setGuardando(g => ({ ...g, [acc._id]: true }));
     try {
-      await axios.delete(`/game/accounts/${acc._id}`);
-      toast.success('Apagada');
-      fetchAll();
-    } catch (err) {
-      toast.error('Erro ao apagar');
-    }
+      await axios.put(`/game/accounts/${acc._id}`, { proxy: valor.trim() });
+      toast.success(valor.trim() ? `IP guardado para ${acc.name}` : `IP removido de ${acc.name}`);
+      fetchAll(true);
+    } catch { toast.error('Erro ao guardar IP'); }
+    finally { setGuardando(g => ({ ...g, [acc._id]: false })); }
+  };
+
+  // ── plano: iniciar / parar ──
+  const iniciarPlano = async (acc) => {
+    const sel = planoSel[acc._id] || { modo: 'trabalhar', duracaoMin: 60 };
+    if (!sel.modo) return toast.error('Escolhe uma actividade');
+    setGuardando(g => ({ ...g, [acc._id]: true }));
+    try {
+      const r = await axios.put(`/game/accounts/${acc._id}/plano`, { modo: sel.modo, duracaoMin: sel.duracaoMin });
+      const m = MODOS.find(x => x.id === sel.modo);
+      toast.success(`Plano "${m.label}" ${sel.duracaoMin}min iniciado para ${acc.name} ✓`);
+      fetchAll(true);
+    } catch (err) { toast.error(err.response?.data?.error || 'Erro ao iniciar plano'); }
+    finally { setGuardando(g => ({ ...g, [acc._id]: false })); }
+  };
+
+  const pararPlano = async (acc) => {
+    setGuardando(g => ({ ...g, [acc._id]: true }));
+    try {
+      await axios.put(`/game/accounts/${acc._id}/plano`, { modo: '' });
+      toast.success(`Plano de ${acc.name} parado`);
+      fetchAll(true);
+    } catch (err) { toast.error(err.response?.data?.error || 'Erro ao parar plano'); }
+    finally { setGuardando(g => ({ ...g, [acc._id]: false })); }
   };
 
   const runNow = async () => {
     setRunning(true);
     try {
       await axios.post('/game/run');
-      toast.success('Ciclo iniciado! Atualiza o estado dentro de 1-2 min.');
-      setTimeout(fetchAll, 60000);
-    } catch (err) {
-      toast.error(err.response?.data?.error || 'Erro ao iniciar ciclo');
-    } finally {
-      setRunning(false);
-    }
+      toast.success('Ciclo iniciado! O status actualiza sozinho.');
+      setTimeout(() => fetchAll(true), 8000);
+    } catch (err) { toast.error(err.response?.data?.error || 'Erro ao iniciar ciclo'); }
+    finally { setRunning(false); }
   };
 
   if (loading) {
@@ -99,23 +191,32 @@ function AccountsPage() {
         <AlertTriangle size={48} color="#ef4444" />
         <h3>Erro</h3>
         <p>{error}</p>
-        <button className="btn btn-primary" onClick={fetchAll}>Tentar novamente</button>
+        <button className="btn btn-primary" onClick={() => fetchAll()}>Tentar novamente</button>
       </div>
     );
   }
 
   const withState = accounts.filter(a => a.state).length;
   const slots = status?.slots || [];
+  const planosActivos = accounts.filter(a => a.plano?.estado === 'activo' && a.plano?.fim && new Date(a.plano.fim) > new Date()).length;
+
+  const planoRestante = (acc) => {
+    if (!acc.plano?.fim) return null;
+    const ms = new Date(acc.plano.fim) - new Date();
+    if (ms <= 0) return 'concluído';
+    const min = Math.round(ms / 60000);
+    return min >= 60 ? `${Math.floor(min / 60)}h${String(min % 60).padStart(2, '0')}` : `${min}min`;
+  };
 
   return (
     <div className="page accounts-page">
       <div className="page-header">
         <div className="page-info">
           <h1 className="page-title">Contas do jogo</h1>
-          <p>Slots da estação — configura aqui dentro (nome + login/state, ativar, correr)</p>
+          <p>Adicionar com código por email · IP próprio por conta · planos automáticos · status ao vivo</p>
         </div>
         <div className="page-actions">
-          <button className="btn btn-secondary" onClick={fetchAll}><RefreshCw size={16} /> Atualizar</button>
+          <button className="btn btn-secondary" onClick={() => fetchAll()}><RefreshCw size={16} /> Atualizar</button>
           <button className="btn btn-secondary" onClick={runNow} disabled={running}>
             <Play size={16} /> {running ? 'A correr...' : 'Correr agora'}
           </button>
@@ -125,90 +226,231 @@ function AccountsPage() {
         </div>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 14, marginBottom: 16 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%,160px), 1fr))', gap: 14, marginBottom: 16 }}>
         {[
           { label: 'Contas', value: accounts.length },
           { label: 'Com login', value: withState },
-          { label: 'Ativas', value: accounts.filter(a => a.enabled).length },
-          { label: 'Último ciclo', value: status?.quando ? new Date(status.quando).toLocaleTimeString('pt-PT') : '—' }
+          { label: 'Planos activos', value: planosActivos, destaque: planosActivos > 0 },
+          { label: 'Status ao vivo', value: status?.quando ? new Date(status.quando).toLocaleTimeString('pt-PT') : '—' }
         ].map((c, i) => (
           <motion.div key={i} className="page-card" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05 }}
-            style={{ padding: 16 }}>
-            <div style={{ fontSize: 24, fontWeight: 800 }}>{c.value}</div>
+            style={{ padding: 16, ...(c.destaque ? { borderColor: 'rgba(62,207,142,0.5)' } : {}) }}>
+            <div style={{ fontSize: 24, fontWeight: 800, ...(c.destaque ? { color: '#3ecf8e' } : {}) }}>{c.value}</div>
             <small style={{ opacity: 0.65 }}>{c.label}</small>
           </motion.div>
         ))}
       </div>
 
       {showForm && (
-        <motion.form className="page-card" onSubmit={addAccount} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} style={{ marginBottom: 16 }}>
-          <h3 style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 12 }}><Gamepad2 size={18} /> Nova conta</h3>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 210px), 1fr))', gap: 12 }}>
-            <div className="form-group">
-              <label>Nome *</label>
-              <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Conta-02" autoFocus />
+        <motion.form className="page-card" onSubmit={otp.step === 1 ? pedirCodigo : confirmarCodigo} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} style={{ marginBottom: 16 }}>
+          <h3 style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 4 }}>
+            <KeyRound size={18} /> {otp.step === 1 ? 'Nova conta — pedir código' : `Código enviado para ${otp.email}`}
+          </h3>
+          <p style={{ fontSize: 13, opacity: 0.65, marginBottom: 12 }}>
+            {otp.step === 1
+              ? 'Escreve o email da conta do jogo — enviamos o código oficial por email e criamos a conta aqui.'
+              : 'Vai ao email, copia o código e confirma. A conta fica com login guardado automaticamente.'}
+          </p>
+
+          {otp.step === 1 ? (
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: 12 }}>
+              <div className="form-group">
+                <label><Mail size={13} style={{ marginRight: 5 }} />Email da conta *</label>
+                <input type="email" value={otp.email} onChange={(e) => setOtp({ ...otp, email: e.target.value })}
+                  placeholder="exemplo@gmail.com" autoFocus disabled={otp.sending} />
+              </div>
+              <div className="form-group">
+                <label><Globe size={13} style={{ marginRight: 5 }} />IP próprio (opcional)</label>
+                <input value={otp.proxy} onChange={(e) => setOtp({ ...otp, proxy: e.target.value })}
+                  placeholder="http://user:pass@host:port" disabled={otp.sending} />
+              </div>
+              <div className="form-group">
+                <label>Nome (opcional)</label>
+                <input value={otp.name} onChange={(e) => setOtp({ ...otp, name: e.target.value })}
+                  placeholder="Conta-02" disabled={otp.sending} />
+              </div>
             </div>
-            <div className="form-group">
-              <label>Email (opcional)</label>
-              <input value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="email da conta" />
+          ) : (
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: 12 }}>
+              <div className="form-group">
+                <label><KeyRound size={13} style={{ marginRight: 5 }} />Código do email *</label>
+                <input value={otp.code} onChange={(e) => setOtp({ ...otp, code: e.target.value })}
+                  placeholder="123456" inputMode="numeric" maxLength={8} autoFocus
+                  style={{ letterSpacing: 6, fontSize: 20, fontWeight: 700, textAlign: 'center' }} disabled={otp.confirming} />
+              </div>
+              <div className="form-group">
+                <label>Nome</label>
+                <input value={otp.name} onChange={(e) => setOtp({ ...otp, name: e.target.value })}
+                  placeholder="Conta-02" disabled={otp.confirming} />
+              </div>
+              <div className="form-group">
+                <label>IP próprio (opcional)</label>
+                <input value={otp.proxy} onChange={(e) => setOtp({ ...otp, proxy: e.target.value })}
+                  placeholder="http://user:pass@host:port" disabled={otp.confirming} />
+              </div>
             </div>
+          )}
+
+          <div style={{ display: 'flex', gap: 10, marginTop: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+            <button type="submit" className="btn btn-primary" disabled={otp.sending || otp.confirming}>
+              {(otp.sending || otp.confirming)
+                ? <><Loader2 size={15} className="spin" /> {otp.sending ? 'A enviar pedido…' : 'A confirmar (até 90s)…'}</>
+                : <>{otp.step === 1 ? <><Send size={15} /> Pedir código</> : <><CheckCircle2 size={15} /> Confirmar e criar</>}</>}
+            </button>
+            {otp.step === 2 && (
+              <button type="button" className="btn btn-secondary" onClick={() => setOtp({ ...otp, step: 1, code: '' })} disabled={otp.confirming}>
+                ← Voltar
+              </button>
+            )}
+            <button type="button" className="btn btn-secondary" onClick={() => setShowForm(false)} disabled={otp.sending || otp.confirming}>
+              Cancelar
+            </button>
+            <button type="button" className="btn btn-secondary" onClick={() => setShowManual(!showManual)} style={{ marginLeft: 'auto' }}>
+              <ChevronDown size={14} /> Modo avançado (colar state)
+            </button>
           </div>
-          <div className="form-group">
-            <label>State de login (JSON do Playwright — colar completo)</label>
-            <textarea
-              value={form.state}
-              onChange={(e) => setForm({ ...form, state: e.target.value })}
-              placeholder='{"cookies":[...],"origins":[...]}'
-              rows={5}
-              style={{ width: '100%', padding: '10px 14px', borderRadius: 10, border: '1px solid var(--border-color)', background: 'var(--bg-hover)', color: 'inherit', fontFamily: 'monospace', fontSize: 13, resize: 'vertical' }}
-            />
-          </div>
-          <div className="form-group">
-            <label>Notas</label>
-            <input value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} placeholder="opcional" />
-          </div>
-          <div style={{ display: 'flex', gap: 10 }}>
-            <button type="submit" className="btn btn-primary"><Plus size={15} /> Adicionar</button>
-            <button type="button" className="btn btn-secondary" onClick={() => setShowForm(false)}>Cancelar</button>
-          </div>
+
+          {showManual && (
+            <div style={{ marginTop: 14, paddingTop: 14, borderTop: '1px solid var(--border-color)' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 210px), 1fr))', gap: 12 }}>
+                <div className="form-group">
+                  <label>Nome *</label>
+                  <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Conta-02" />
+                </div>
+                <div className="form-group">
+                  <label>Email</label>
+                  <input value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="email da conta" />
+                </div>
+                <div className="form-group">
+                  <label>IP próprio</label>
+                  <input value={form.proxy} onChange={(e) => setForm({ ...form, proxy: e.target.value })} placeholder="http://user:pass@host:port" />
+                </div>
+              </div>
+              <div className="form-group">
+                <label>State de login (JSON do Playwright)</label>
+                <textarea value={form.state} onChange={(e) => setForm({ ...form, state: e.target.value })}
+                  placeholder='{"cookies":[...],"origins":[...]}' rows={4}
+                  style={{ width: '100%', padding: '10px 14px', borderRadius: 10, border: '1px solid var(--border-color)', background: 'var(--bg-hover)', color: 'inherit', fontFamily: 'monospace', fontSize: 13, resize: 'vertical' }} />
+              </div>
+              <button type="button" className="btn btn-primary" onClick={addAccount}><Plus size={15} /> Adicionar manualmente</button>
+            </div>
+          )}
         </motion.form>
       )}
 
       <motion.div className="page-card" initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.08 }} style={{ marginBottom: 16 }}>
-        <h3 style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 14 }}><Users size={18} /> Slots ({accounts.length})</h3>
+        <h3 style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 14 }}>
+          <Users size={18} /> Contas ({accounts.length})
+          <span style={{ marginLeft: 'auto', fontSize: 12, opacity: 0.5, fontWeight: 400 }}>actualiza a cada 10s</span>
+        </h3>
         {accounts.length === 0 ? (
           <div className="empty-state">
             <Users size={48} />
             <h3>Sem contas</h3>
-            <p>Adiciona a primeira conta com o botão "Nova conta".</p>
+            <p>Clica em "Nova conta" e usa o código por email.</p>
           </div>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             {accounts.map((acc) => {
               const last = slots.find(s => s.slot === acc.name) || acc.lastRun;
+              const planoActivo = acc.plano?.estado === 'activo' && acc.plano?.fim && new Date(acc.plano.fim) > new Date();
+              const prog = acc.plano?.progresso;
+              const sel = planoSel[acc._id] || { modo: 'trabalhar', duracaoMin: 60 };
+              const estado = last?.estado;
               return (
                 <div key={acc._id}
                   style={{
-                    display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', borderRadius: 12,
-                    border: '1px solid var(--border-color)',
-                    background: acc.enabled ? 'rgba(62,207,142,0.05)' : 'rgba(255,255,255,0.02)',
-                    opacity: acc.enabled ? 1 : 0.6
+                    padding: '14px 16px', borderRadius: 14,
+                    border: `1px solid ${planoActivo ? 'rgba(62,207,142,0.55)' : 'var(--border-color)'}`,
+                    background: planoActivo ? 'rgba(62,207,142,0.06)' : (acc.enabled ? 'rgba(255,255,255,0.015)' : 'rgba(255,255,255,0.02)'),
+                    opacity: acc.enabled ? 1 : 0.65,
+                    display: 'flex', flexDirection: 'column', gap: 10
                   }}>
-                  <Gamepad2 size={18} color={acc.enabled ? '#3ecf8e' : '#71717a'} />
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <strong>{acc.name}</strong>
-                    {acc.email && <small style={{ opacity: 0.6, marginLeft: 8 }}>{acc.email}</small>}
-                    <div style={{ fontSize: 12, opacity: 0.65 }}>
-                      {acc.state ? '✓ login' : '✗ sem login'}
-                      {last?.recomendacao ? ` · ${last.recomendacao}` : ''}
-                      {last?.execucao?.motivo ? ` → ${last.execucao.motivo}` : ''}
+                  {/* linha 1 — identidade + acções */}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+                    <Gamepad2 size={18} color={acc.enabled ? '#3ecf8e' : '#71717a'} />
+                    <div style={{ flex: 1, minWidth: 140 }}>
+                      <strong>{acc.name}</strong>
+                      {acc.email && <small style={{ opacity: 0.6, marginLeft: 8 }}>{acc.email}</small>}
                     </div>
+                    <span className={`status-badge ${acc.enabled ? 'connected' : 'disconnected'}`}>
+                      {acc.enabled ? 'Ativa' : 'Pausa'}
+                    </span>
+                    <button className="btn btn-secondary" title="ativar/pausar" onClick={() => toggle(acc)}><Power size={14} /></button>
+                    <button className="btn btn-danger" title="apagar" onClick={() => remove(acc)}><Trash2 size={14} /></button>
                   </div>
-                  <span className={`status-badge ${acc.enabled ? 'connected' : 'disconnected'}`}>
-                    {acc.enabled ? 'Ativa' : 'Pausa'}
-                  </span>
-                  <button className="btn btn-secondary" title="ativar/pausar" onClick={() => toggle(acc)}><Power size={14} /></button>
-                  <button className="btn btn-danger" title="apagar" onClick={() => remove(acc)}><Trash2 size={14} /></button>
+
+                  {/* linha 2 — IP próprio */}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13 }}>
+                    <Globe size={14} style={{ opacity: 0.6, flexShrink: 0 }} />
+                    <input
+                      defaultValue={acc.proxy || ''}
+                      placeholder="IP próprio: http://user:pass@host:port (vazio = IP do servidor)"
+                      onBlur={(e) => salvarProxy(acc, e.target.value)}
+                      disabled={guardando[acc._id]}
+                      style={{ flex: 1, minWidth: 0, padding: '6px 10px', borderRadius: 8, border: '1px solid var(--border-color)', background: 'var(--bg-hover)', color: 'inherit', fontSize: 12.5, fontFamily: 'monospace' }}
+                    />
+                    {guardando[acc._id] && <Loader2 size={14} className="spin" />}
+                  </div>
+
+                  {/* linha 3 — plano (actividade automática) */}
+                  <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                    <Rocket size={14} style={{ color: planoActivo ? '#3ecf8e' : 'rgba(120,120,130,0.9)', flexShrink: 0 }} />
+                    {planoActivo ? (
+                      <>
+                        <span style={{ fontSize: 13, fontWeight: 700, color: '#3ecf8e' }}>
+                          {MODOS.find(m => m.id === acc.plano.modo)?.icon} {MODOS.find(m => m.id === acc.plano.modo)?.label || acc.plano.modo}
+                        </span>
+                        <span style={{ fontSize: 12, opacity: 0.75 }}>· termina em {planoRestante(acc)}</span>
+                        <button className="btn btn-danger" style={{ padding: '5px 12px', fontSize: 12 }}
+                          onClick={() => pararPlano(acc)} disabled={guardando[acc._id]}>
+                          <Square size={12} /> Parar
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <select value={sel.modo} onChange={(e) => setPlanoSel({ ...planoSel, [acc._id]: { ...sel, modo: e.target.value } })}
+                          style={{ padding: '6px 8px', borderRadius: 8, border: '1px solid var(--border-color)', background: 'var(--bg-hover)', color: 'inherit', fontSize: 13 }}>
+                          <option value="">— actividade —</option>
+                          {MODOS.map(m => <option key={m.id} value={m.id}>{m.icon} {m.label}</option>)}
+                        </select>
+                        <select value={sel.duracaoMin} onChange={(e) => setPlanoSel({ ...planoSel, [acc._id]: { ...sel, duracaoMin: +e.target.value } })}
+                          style={{ padding: '6px 8px', borderRadius: 8, border: '1px solid var(--border-color)', background: 'var(--bg-hover)', color: 'inherit', fontSize: 13 }}>
+                          {DURACOES.map(d => <option key={d.min} value={d.min}>{d.label}</option>)}
+                        </select>
+                        <button className="btn btn-primary" style={{ padding: '6px 14px', fontSize: 13 }}
+                          onClick={() => iniciarPlano(acc)} disabled={guardando[acc._id] || !sel.modo}>
+                          {guardando[acc._id] ? <Loader2 size={13} className="spin" /> : <Rocket size={13} />} Iniciar
+                        </button>
+                        {sel.modo && <small style={{ opacity: 0.6, fontSize: 12 }}>{MODOS.find(m => m.id === sel.modo)?.desc}</small>}
+                      </>
+                    )}
+                  </div>
+
+                  {/* linha 4 — progresso vivo do plano + último resultado */}
+                  {(planoActivo || prog) && (
+                    <div style={{ fontSize: 12.5, opacity: 0.8, background: 'var(--bg-hover)', borderRadius: 8, padding: '7px 10px', display: 'flex', gap: 14, flexWrap: 'wrap' }}>
+                      <span><Activity size={12} style={{ verticalAlign: -2, marginRight: 4 }} />{prog?.ultimo || 'à espera do primeiro ciclo…'}</span>
+                      {prog?.turnos > 0 && <span>💼 {prog.turnos} turnos</span>}
+                      {prog?.passos > 0 && <span>🎯 {prog.passos} passos</span>}
+                    </div>
+                  )}
+                  {!planoActivo && !prog && last?.recomendacao && (
+                    <div style={{ fontSize: 12, opacity: 0.6 }}>
+                      último ciclo: {last.recomendacao}{last?.execucao?.motivo ? ` → ${last.execucao.motivo}` : ''}
+                    </div>
+                  )}
+
+                  {/* linha 5 — estado live (barras do jogo) */}
+                  {estado && (estado.kb || estado.energia != null) && (
+                    <div style={{ display: 'flex', gap: 12, fontSize: 12, flexWrap: 'wrap', opacity: 0.85 }}>
+                      <span>🪙 {estado.kb || '?'}</span>
+                      {estado.energia != null && <span>⚡ {estado.energia}/100</span>}
+                      {estado.turnos && <span>🔁 {estado.turnos}</span>}
+                      {estado.hoje && <span>📋 {estado.hoje}</span>}
+                      {estado.fome && <span style={{ color: '#fbbf24' }}>🍽 com fome</span>}
+                    </div>
+                  )}
                 </div>
               );
             })}
@@ -218,8 +460,11 @@ function AccountsPage() {
 
       <motion.div className="page-card" initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.16 }}>
         <h3 style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 12 }}>
-          <RefreshCw size={18} /> Último ciclo da estação
+          <RefreshCw size={18} /> Status ao vivo da estação
           {status?.dry && <span style={{ fontSize: 12, background: 'rgba(229,72,77,0.15)', color: '#e5484d', padding: '3px 10px', borderRadius: 20 }}>DRY-RUN</span>}
+          <span style={{ marginLeft: 'auto', fontSize: 12, opacity: 0.5, fontWeight: 400, display: 'flex', alignItems: 'center', gap: 6 }}>
+            <span style={{ width: 8, height: 8, borderRadius: 8, background: '#3ecf8e', display: 'inline-block' }} /> auto 10s
+          </span>
         </h3>
         {!status ? (
           <p style={{ opacity: 0.6 }}>Ainda sem ciclos. Usa "Correr agora" ou espera do loop (1/h).</p>
@@ -227,10 +472,15 @@ function AccountsPage() {
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 14 }}>
             <small style={{ opacity: 0.6 }}>{new Date(status.quando).toLocaleString('pt-PT')}</small>
             {(status.slots || []).map((s, i) => (
-              <div key={i} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '8px 10px', background: 'var(--bg-hover)', borderRadius: 8 }}>
+              <div key={i} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '8px 10px', background: 'var(--bg-hover)', borderRadius: 8, flexWrap: 'wrap' }}>
                 {s.execucao?.ok === true ? <CheckCircle2 size={15} color="#3ecf8e" /> : s.erro ? <XCircle size={15} color="#e5484d" /> : <AlertTriangle size={15} color="#fbbf24" />}
                 <strong>{s.slot}</strong>
                 <span style={{ opacity: 0.8 }}>{s.recomendacao || '—'}</span>
+                {s.plano && (
+                  <span style={{ fontSize: 12, color: '#3ecf8e' }}>
+                    {s.plano.turnos > 0 ? `💼${s.plano.turnos}` : ''}{s.plano.passos > 0 ? ` 🎯${s.plano.passos}` : ''} {s.plano.ultimo}
+                  </span>
+                )}
                 <span style={{ marginLeft: 'auto', opacity: 0.6, fontSize: 12 }}>{s.erro || s.execucao?.motivo || ''}</span>
               </div>
             ))}

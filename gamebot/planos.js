@@ -1,0 +1,384 @@
+// planos.js — rotinas de actividade por PLANO do dashboard (N-m6)
+// modos: trabalhar | minijogos | evoluir | bilionario
+// Cada rotina corre DENTRO de um ciclo da estação (browser aberto) até plano.fim.
+// Fail-soft: cada passo reporta 'ultimo' em vez de rebentar o ciclo.
+const { sleep } = require('./lib-fast');
+
+// ── leitura do estado do jogo (J global) ──
+async function lerJ(page) {
+  return page.evaluate(() => {
+    if (typeof J === 'undefined' || !J) return null;
+    const k = (x) => (typeof x === 'number' ? Math.round(x * 10) / 10 : x);
+    return {
+      fome: k(J.fome), humor: k(J.felicidade), energia: k(J.energia), saude: k(J.saude),
+      solidao: k(J.solidao), forma: k(J.forma), stress: k(J.stress), sujidade: k(J.sujidade),
+      bairro: J.bairro, kumbu: k(J.kumbu), turnos: J.turnos,
+      turno: J.turno_em_curso ? { fim: J.turno_em_curso.fim } : null,
+      emprego: J.emprego || null, cena: (typeof cena !== 'undefined' && cena) ? cena.tipo : null
+    };
+  });
+}
+
+const txt = async (page) => (await page.evaluate(() => document.body.innerText)).replace(/\n{2,}/g, '\n').trim();
+const tem = async (page, t) => (await txt(page)).includes(t);
+const poll = async (fn, ms, passo = 1500) => {
+  const fim = Date.now() + ms;
+  while (Date.now() < fim) { try { const v = await fn(); if (v) return v; } catch (e) {} await sleep(passo); }
+  return null;
+};
+
+// ── comida (port de vida-auto passoComer + comida-auto escolher) ──
+const ENERGIA_MEDIDA = { 'Café angolano': 6, 'Café': 6, 'Café com leite': 5 };
+function energiaEst(nome, humor) {
+  if (ENERGIA_MEDIDA[nome] != null) return ENERGIA_MEDIDA[nome];
+  if (humor >= 5) return 3;
+  if (humor >= 4) return 2;
+  return 1;
+}
+function parseMenu(texto) {
+  const itens = [];
+  const t = (texto || '').replace(/\r/g, '');
+  const re = /([^\n]+)\n\s*Barriga \+(\d+)\s*·\s*Humor \+(\d+)\s*\n\s*([\d.,]+)\s*Kb/g;
+  let m;
+  while ((m = re.exec(t))) {
+    const nome = m[1].trim();
+    if (/Barriga|Humor|Kb|opções|queres/.test(nome)) continue;
+    itens.push({ nome, barriga: +m[2], humor: +m[3], preco: +m[4].replace(/\./g, '') });
+  }
+  return itens;
+}
+function escolher(menu, estado) {
+  const { fome, humor, energia } = estado;
+  const limiar = 10;
+  if (fome < limiar) {
+    const falta = limiar - fome;
+    const cand = menu.filter(p => p.barriga >= falta);
+    if (cand.length) {
+      cand.sort((a, b) => a.preco - b.preco);
+      return { ...cand[0], motivo: `gate: fome ${fome} +${cand[0].barriga} ≥10, o mais barato` };
+    }
+    const best = [...menu].sort((a, b) => (b.barriga / b.preco) - (a.barriga / a.preco))[0];
+    return { ...best, motivo: 'gate: máximo barriga/Kb' };
+  }
+  if (energia != null && energia < 45) {
+    const cafe = menu.find(p => /caf[ée]/i.test(p.nome));
+    if (cafe) return { ...cafe, motivo: `energia ${energia} <45: café +${energiaEst(cafe.nome, cafe.humor)}` };
+  }
+  const scored = menu.map(p => {
+    const e = energiaEst(p.nome, p.humor);
+    const util = p.humor * 2 + e * 2 + p.barriga * 1;
+    const utilReal = humor >= 100 ? (e * 2 + p.barriga * 1) : util;
+    return { ...p, energiaEst: e, util, ratio: utilReal / p.preco };
+  }).sort((a, b) => b.ratio - a.ratio);
+  return { ...scored[0], motivo: 'máx utilidade/Kb' };
+}
+
+async function comer(page, log) {
+  const J = await lerJ(page);
+  if (!J || J.fome >= 35) return null;
+  const ab = await page.evaluate(async () => {
+    if (typeof cena === 'undefined' || typeof abrirLugar !== 'function') return 'sem-fn';
+    const o = cena.objetos.find(x => x.spec && x.spec.nome === 'Café da Baixa')
+           || cena.objetos.find(x => x.spec && x.spec.acao && x.spec.acao.some(a => a.t === 'comer'));
+    if (!o) return 'sem-cafe-cena';
+    try { await abrirLugar(o); return 'ok'; } catch (e) { return 'erro'; }
+  });
+  if (ab !== 'ok') { log('comer: falhou abrir (' + ab + ')'); return null; }
+  await poll(async () => (await tem(page, 'O que queres fazer?')), 8000, 1200);
+  if (!(await tem(page, 'Barriga +'))) {
+    await page.evaluate(() => {
+      const norm = (s) => (s || '').replace(/\s+/g, ' ').trim();
+      const el = [...document.querySelectorAll('button, a, [role=button], div')].filter(e => e.offsetParent !== null && /Comer e beber/i.test(norm(e.innerText)) && norm(e.innerText).length < 60)[0];
+      if (el) el.click();
+    });
+    await sleep(3000);
+  }
+  const menu = parseMenu(await txt(page));
+  if (!menu.length) { log('comer: menu vazio'); return null; }
+  const escolha = escolher(menu, { fome: J.fome, humor: J.humor, energia: J.energia });
+  log(`COMER: ${escolha.nome} (${escolha.preco} Kb) — ${escolha.motivo}`);
+  const ok = await page.evaluate((nome) => {
+    const norm = (s) => (s || '').replace(/\s+/g, ' ').trim();
+    const rows = [...document.querySelectorAll('.row, li, div')].filter(e => e.offsetParent !== null && (e.innerText || '').includes(nome) && /\d[\d.]*\s*Kb/.test(e.innerText || '') && norm(e.innerText).length < 220);
+    rows.sort((a, b) => norm(a.innerText).length - norm(b.innerText).length);
+    const row = rows[0]; if (!row) return false;
+    const btn = [...row.querySelectorAll('button, a, [role=button]')].find(b => /\d[\d.]*\s*Kb/.test(b.innerText || ''));
+    if (!btn) return false; btn.click(); return true;
+  }, escolha.nome);
+  if (!ok) { log('comer: clique falhou'); return null; }
+  await sleep(4000);
+  for (const x of ['Comer', 'Confirmar', 'Sim', 'Pagar', 'Pedir']) {
+    if (await tem(page, x)) { await page.evaluate((t) => { const n = (s) => (s || '').replace(/\s+/g, ' ').trim(); const el = [...document.querySelectorAll('button, a, [role=button]')].filter(e => e.offsetParent !== null && n(e.innerText) === t)[0]; if (el) el.click(); }, x); await sleep(3000); break; }
+  }
+  const j2 = await poll(async () => { const j = await lerJ(page); return j && j.kumbu < J.kumbu ? j : null; }, 20000, 1500);
+  log('comer: ' + (j2 ? `ok fome→${j2.fome}` : 'sem confirmação'));
+  await page.evaluate(() => { const b = document.querySelector('.fechaSheet'); if (b) b.click(); });
+  await sleep(1000);
+  return escolha;
+}
+
+async function dormir(page, log) {
+  const J = await lerJ(page);
+  if (!J || J.energia >= 35) return null;
+  await page.evaluate(() => {
+    const n = (s) => (s || '').replace(/\s+/g, ' ').trim();
+    const el = [...document.querySelectorAll('button, a, [role=button], div')].filter(e => e.offsetParent !== null && n(e.innerText) === 'Casa' && n(e.innerText).length < 30)[0];
+    if (el) el.click();
+  });
+  await sleep(2500);
+  const temDormir = await poll(async () => await tem(page, 'Dormir'), 8000, 1200);
+  if (temDormir) {
+    await page.evaluate(() => {
+      const n = (s) => (s || '').replace(/\s+/g, ' ').trim();
+      for (const t of ['Dormir em casa da família', 'Dormir na pensão', 'Dormir']) {
+        const el = [...document.querySelectorAll('button, a, [role=button], div')].filter(e => e.offsetParent !== null && n(e.innerText) === t)[0];
+        if (el) { el.click(); return; }
+      }
+    });
+    await sleep(3000);
+    for (const x of ['Sim', 'Confirmar']) {
+      if (await tem(page, x)) { await page.evaluate((t) => { const n = (s) => (s || '').replace(/\s+/g, ' ').trim(); const el = [...document.querySelectorAll('button, a, [role=button]')].filter(e => e.offsetParent !== null && n(e.innerText) === t)[0]; if (el) el.click(); }, x); await sleep(3000); break; }
+    }
+    const j2 = await poll(async () => { const j = await lerJ(page); return j && j.energia > J.energia + 10 ? j : null; }, 60000, 2500);
+    log('DORMIR: ' + (j2 ? `energia ${J.energia}→${j2.energia}` : 'sem efeito'));
+    await page.evaluate(() => { const b = document.querySelector('.fechaSheet'); if (b) b.click(); });
+    await sleep(800);
+    return j2;
+  }
+  log('dormir: folha não abriu');
+  await page.evaluate(() => { const b = document.querySelector('.fechaSheet'); if (b) b.click(); });
+  return null;
+}
+
+// ── passadeira (minijogo provado — correr em Fortaleza) ──
+async function passadeira(page, log) {
+  const J = await lerJ(page);
+  if (!J) return null;
+  await page.evaluate(() => { window.__tilesAuto = true; });
+  const r = await page.evaluate(async () => {
+    if (typeof cena === 'undefined' || typeof abrirLugar !== 'function') return 'sem-fn';
+    const o = cena.objetos.find(x => x.spec && x.spec.nome === 'Fortaleza de São Miguel');
+    if (!o) return 'sem-fortaleza';
+    try { await abrirLugar(o); return 'ok'; } catch (e) { return 'erro'; }
+  });
+  if (r !== 'ok') { log('passadeira: ' + r); return null; }
+  const folha = await poll(async () => (await txt(page)).includes('Correr'), 12000, 1200);
+  if (!folha) { log('passadeira: sem folha'); await page.evaluate(() => { const b = document.querySelector('.fechaSheet'); if (b) b.click(); }); return null; }
+  await page.evaluate(() => {
+    const n = (s) => (s || '').replace(/\s+/g, ' ').trim();
+    const el = [...document.querySelectorAll('button, a, [role=button], div')].filter(e => e.offsetParent !== null && n(e.innerText) === 'Correr' && n(e.innerText).length < 30)[0];
+    if (el) el.click();
+  });
+  await sleep(2500);
+  const btn = await page.evaluate(() => {
+    const b = [...document.querySelectorAll('button')].filter(x => x.offsetParent !== null && ['Grátis', '1.500 Kb'].includes((x.innerText || '').trim()));
+    if (b.length) { b[0].click(); return (b[0].innerText || '').trim(); }
+    return null;
+  });
+  if (!btn) { log('passadeira: sem botão jogar'); await page.evaluate(() => { const b = document.querySelector('.fechaSheet'); if (b) b.click(); }); return null; }
+  const temCome = await poll(async () => await tem(page, 'Toca para começar'), 12000, 1200);
+  if (temCome) {
+    await page.evaluate(() => { const c = document.querySelector('.mj-come'); if (c) c.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); });
+    await sleep(1500);
+    const j2 = await poll(async () => { const j = await lerJ(page); return j && (j.forma > J.forma || j.humor > J.humor) ? j : null; }, 150000, 3000) || await lerJ(page);
+    log(`PASSADEIRA: forma ${J.forma}→${j2.forma} humor ${J.humor}→${j2.humor}`);
+    await page.evaluate(() => { const b = document.querySelector('.fechaSheet'); if (b) b.click(); });
+    return { antes: J, depois: j2 };
+  }
+  log('passadeira: modal não abriu');
+  await page.evaluate(() => { const b = document.querySelector('.fechaSheet'); if (b) b.click(); });
+  return null;
+}
+
+// ── universidade (evoluir: módulo com propina) ──
+async function estudar(page, log) {
+  const J = await lerJ(page);
+  if (!J) return null;
+  if (J.energia < 35) { log('evoluir: energia <35 (espera)'); return null; }
+  // Telemóvel → Universidade
+  const abriu = await page.evaluate(() => {
+    const n = (s) => (s || '').replace(/\s+/g, ' ').trim();
+    // abrir Telemóvel (menu do mundo) se preciso
+    const tel = [...document.querySelectorAll('button, a, [role=button], div')].filter(e => e.offsetParent !== null && ['Telemóvel', 'Celular'].includes(n(e.innerText)))[0];
+    if (tel) { tel.click(); return 'abriu-menu'; }
+    return 'menu-ja-aberto?';
+  });
+  await sleep(2000);
+  const uni = await page.evaluate(() => {
+    const n = (s) => (s || '').replace(/\s+/g, ' ').trim();
+    const el = [...document.querySelectorAll('button, a, [role=button], div, span')].filter(e => e.offsetParent !== null && /Universidade/i.test(n(e.innerText)) && n(e.innerText).length < 60)[0];
+    if (el) { el.click(); return true; }
+    return false;
+  });
+  if (!uni) { log('evoluir: app Universidade não encontrada'); return null; }
+  await sleep(3500);
+  // procurar acção de estudo
+  const acao = await page.evaluate(() => {
+    const n = (s) => (s || '').replace(/\s+/g, ' ').trim();
+    const cands = [...document.querySelectorAll('button, a, [role=button], div')].filter(e => e.offsetParent !== null && /Frequentar|Estudar|módulo|Aulas|Cursar/i.test(n(e.innerText)) && n(e.innerText).length < 80);
+    if (cands.length) { cands[0].click(); return n(cands[0].innerText).slice(0, 60); }
+    return null;
+  });
+  if (!acao) { log('evoluir: acção de estudo não encontrada (folha: ' + (await txt(page)).slice(0, 120).replace(/\n/g, ' | ') + ')'); await page.evaluate(() => { const b = document.querySelector('.fechaSheet'); if (b) b.click(); }); return null; }
+  await sleep(3000);
+  for (const x of ['Sim', 'Confirmar', 'Pagar']) {
+    if (await tem(page, x)) { await page.evaluate((t) => { const n = (s) => (s || '').replace(/\s+/g, ' ').trim(); const el = [...document.querySelectorAll('button, a, [role=button]')].filter(e => e.offsetParent !== null && n(e.innerText) === t)[0]; if (el) el.click(); }, x); await sleep(4000); break; }
+  }
+  const j2 = await poll(async () => { const j = await lerJ(page); return j && j.kumbu < J.kumbu ? j : null; }, 25000, 1500) || await lerJ(page);
+  log(`EVOLUIR: ${acao} — kumbu ${J.kumbu}→${j2.kumbu} energia ${J.energia}→${j2.energia}`);
+  await page.evaluate(() => { const b = document.querySelector('.fechaSheet'); if (b) b.click(); });
+  await sleep(800);
+  return { acao, antes: J, depois: j2 };
+}
+
+// ── empresas: investir o excedente (bilionario) ──
+async function investir(page, log) {
+  const J = await lerJ(page);
+  if (!J || J.kumbu < 50000) return null; // reserva mínima — só excedente
+  await page.evaluate(() => {
+    const n = (s) => (s || '').replace(/\s+/g, ' ').trim();
+    const tel = [...document.querySelectorAll('button, a, [role=button], div')].filter(e => e.offsetParent !== null && ['Telemóvel', 'Celular'].includes(n(e.innerText)))[0];
+    if (tel) tel.click();
+  });
+  await sleep(2000);
+  const ok = await page.evaluate(() => {
+    const n = (s) => (s || '').replace(/\s+/g, ' ').trim();
+    const el = [...document.querySelectorAll('button, a, [role=button], div, span')].filter(e => e.offsetParent !== null && /^Empresas$/i.test(n(e.innerText)))[0];
+    if (el) { el.click(); return true; }
+    return false;
+  });
+  if (!ok) { log('investir: app Empresas não achada'); return null; }
+  await sleep(3000);
+  // procurar lista de empresas com investimento disponível
+  const r = await page.evaluate(() => {
+    const n = (s) => (s || '').replace(/\s+/g, ' ').trim();
+    const btns = [...document.querySelectorAll('button, a, [role=button]')].filter(e => e.offsetParent !== null && /Investir/i.test(n(e.innerText)) && n(e.innerText).length < 60);
+    if (btns.length) { btns[0].click(); return n(btns[0].innerText).slice(0, 50); }
+    return null;
+  });
+  if (!r) { log('investir: sem botão Investir visível'); await page.evaluate(() => { const b = document.querySelector('.fechaSheet'); if (b) b.click(); }); return null; }
+  await sleep(2500);
+  for (const x of ['Confirmar', 'Sim', 'Investir']) {
+    if (await tem(page, x)) { await page.evaluate((t) => { const n = (s) => (s || '').replace(/\s+/g, ' ').trim(); const el = [...document.querySelectorAll('button, a, [role=button]')].filter(e => e.offsetParent !== null && n(e.innerText) === t)[0]; if (el) el.click(); }, x); await sleep(3500); break; }
+  }
+  const j2 = await lerJ(page);
+  log(`INVESTIR: ${r} — kumbu ${J.kumbu}→${j2 ? j2.kumbu : '?'}`);
+  await page.evaluate(() => { const b = document.querySelector('.fechaSheet'); if (b) b.click(); });
+  return { r, antes: J, depois: j2 };
+}
+
+// ═══ PRINCIPAL ═══
+// H = { log, writeProgress, execTurno } — injetados pela estação
+async function executarPlano(page, plano, H) {
+  const { log, writeProgress, execTurno } = H;
+  const fim = new Date(plano.fim).getTime();
+  const prog = {
+    modo: plano.modo, comecou: new Date().toISOString(), fim: plano.fim,
+    turnos: 0, passos: 0, ultimo: 'iniciar…', historico: []
+  };
+  const anota = (s) => {
+    prog.ultimo = `${new Date().toTimeString().slice(0, 8)} · ${s}`;
+    prog.historico.push(prog.ultimo);
+    if (prog.historico.length > 40) prog.historico.shift();
+    log(`[plano:${plano.modo}] ${s}`);
+    writeProgress(prog);
+  };
+  anota('plano iniciado (duração ' + plano.duracaoMin + ' min)');
+  let espera = 0;
+
+  while (Date.now() < fim) {
+    try {
+      const J = await lerJ(page);
+      if (!J) { anota('J não lido (sessão?) — espera 30s'); await sleep(30000); continue; }
+
+      // fim antecipado: sem energia e sem conseguir dormir
+      if (plano.modo === 'trabalhar' || plano.modo === 'bilionario') {
+        // ── turno em curso → espera terminar ──
+        if (J.turno) {
+          anota(`turno em curso — espera (${J.turno.fim})`);
+          await poll(async () => { const j = await lerJ(page); return j && !j.turno; }, 180000, 5000);
+          continue;
+        }
+        // ── gate fome <10 → come ──
+        if (J.fome < 10) {
+          const c = await comer(page, log);
+          anota(c ? `comeu: ${c.nome}` : 'fome bloqueia — tenta de novo em 45s');
+          if (!c) { await sleep(45000); continue; }
+          continue;
+        }
+        // ── energia <30 → dorme ──
+        if (J.energia < 30) {
+          const d = await dormir(page, log);
+          anota(d ? `dormiu: energia→${d.energia}` : 'energia baixa — espera regeneração (60s)');
+          if (!d) { await sleep(60000); espera++; if (espera >= 20) { anota('energia não recupera — plano suspenso'); break; } continue; }
+          continue;
+        }
+        espera = 0;
+
+        // ── executa turno (trabalhar) ──
+        if (plano.modo === 'trabalhar') {
+          const rt = await execTurno(page, log);
+          if (rt && rt.ok) { prog.turnos++; anota(`turno ok (${prog.turnos} no plano) — caixa ${rt.caiu}`); }
+          else anota('turno: ' + (rt && rt.motivo ? rt.motivo : 'falhou') + ' — retry em 90s');
+          if (!rt || !rt.ok) await sleep(90000);
+          continue;
+        }
+
+        // ── bilionario: turno + investir excedente ──
+        if (plano.modo === 'bilionario') {
+          const rt = await execTurno(page, log);
+          if (rt && rt.ok) { prog.turnos++; anota(`turno ok (${prog.turnos}) — caixa ${rt.caiu}`); }
+          else anota('turno: ' + (rt && rt.motivo ? rt.motivo : 'falhou'));
+          if (Math.random() < 0.5) {
+            const inv = await investir(page, log);
+            if (inv) anota(`investiu: ${inv.r} — kumbu ${inv.antes.kumbu}→${inv.depois ? inv.depois.kumbu : '?'}`);
+          }
+          await sleep(60000);
+          continue;
+        }
+      }
+
+      if (plano.modo === 'minijogos') {
+        if (J.energia < 40) {
+          anota('energia <40 para jogar — espera (60s)');
+          await sleep(60000); espera++;
+          if (espera >= 20) { anota('energia esgotada — plano suspenso'); break; }
+          continue;
+        }
+        espera = 0;
+        const r = await passadeira(page, log);
+        prog.passos++;
+        anota(r ? `passadeira ok (${prog.passos}) — forma ${r.antes.forma}→${r.depois.forma}` : 'passadeira indisponível — retry 60s');
+        await sleep(30000);
+        continue;
+      }
+
+      if (plano.modo === 'evoluir') {
+        if (J.energia < 35) {
+          anota('energia <35 para estudar — espera (60s)');
+          await sleep(60000); espera++;
+          if (espera >= 30) { anota('energia esgotada — plano suspenso'); break; }
+          continue;
+        }
+        espera = 0;
+        const r = await estudar(page, log);
+        prog.passos++;
+        anota(r ? `estudou: ${r.acao} (${prog.passos})` : 'estudo indisponível — retry 90s');
+        await sleep(90000);
+        continue;
+      }
+
+      anota('modo desconhecido: ' + plano.modo);
+      break;
+    } catch (e) {
+      anota('erro de passo: ' + (e && e.message ? e.message.slice(0, 120) : e));
+      await sleep(30000);
+    }
+  }
+
+  prog.ultimo = 'plano concluído: ' + prog.modo + ' · turnos=' + prog.turnos + ' · passos=' + prog.passos;
+  writeProgress(prog);
+  return prog;
+}
+
+module.exports = { executarPlano };

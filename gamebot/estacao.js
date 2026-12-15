@@ -29,7 +29,12 @@ async function getAccounts() {
     if (mongoose.connection.readyState === 1) {
       const GameAccount = require('../backend/models/GameAccount');
       const docs = await GameAccount.find({ enabled: true }).sort({ createdAt: 1 });
-      if (docs.length) return docs.map((d) => ({ id: String(d._id), name: d.name, state: d.state }));
+      if (docs.length) return docs.map((d) => ({
+        id: String(d._id), name: d.name, state: d.state,
+        proxy: d.proxy || '',      // IP próprio da conta (N-m6) — ctxOpts.proxy
+        email: d.email || '',
+        plano: d.plano || null     // plano activo do dashboard {modo, duracaoMin, fim, ...}
+      }));
     }
   } catch (e) { /* sem mongo → fallback */ }
   const slotsPath = path.join(__dirname, 'slots.json');
@@ -104,7 +109,8 @@ function decide(S) {
 }
 
 // ── ÚNICA acção automática testada: TURNO ──
-async function execTurno(page) {
+async function execTurno(page, log) {
+  const say = log || ((s) => console.log('[turno] ' + s));
   const ok = await page.evaluate(() => {
     const all = [...document.querySelectorAll('button, a, [role=button], div, span')].filter((e) => e.offsetParent !== null);
     const b = all.find((e) => ((e.innerText || '').trim()).startsWith('Trabalhar'));
@@ -121,18 +127,34 @@ async function execTurno(page) {
     return false;
   });
   if (!sim) return { ok: false, motivo: 'diálogo de turno não confirmado' };
+  say('turno: confirmado (Sim) — espera o jogo terminar…');
 
-  const deadline = Date.now() + 150000;
+  // O fim pode mostrar 'Recolher' (caixa do dia) e/ou 'Receber turno' (emprego) → Sim. N-m6: aceita ambos.
+  const deadline = Date.now() + 240000; // até4 min (turno do dono ~125s + margem)
   while (Date.now() < deadline) {
     await sleep(5000);
-    const done = await page.evaluate(() => /Recolher/.test(document.body.innerText));
-    if (done) {
+    const done = await page.evaluate(() => {
+      const t = document.body.innerText;
+      if (/Recolher/.test(t)) return 'recolher';
+      if (/Receber turno/.test(t)) return 'receber';
+      return null;
+    });
+    if (done === 'recolher') {
       await jsClick(page)('Recolher');
       await sleep(3000);
-      return { ok: true, motivo: 'turno concluído e recolhido' };
+      const caiu = await page.evaluate(() => (typeof J !== 'undefined' && J && J.carteira != null) ? Math.round(J.carteira) : null);
+      return { ok: true, motivo: 'turno concluído e recolhido', caiu };
+    }
+    if (done === 'receber') {
+      if (!await jsClick(page)('Sim')) await jsClick(page)('Receber turno');
+      await sleep(3000);
+      if (await page.evaluate(() => /Recolher/.test(document.body.innerText))) await jsClick(page)('Recolher');
+      await sleep(2500);
+      const caiu = await page.evaluate(() => (typeof J !== 'undefined' && J && J.carteira != null) ? Math.round(J.carteira) : null);
+      return { ok: true, motivo: 'turno recebido (Receber turno→Sim)', caiu };
     }
   }
-  return { ok: false, motivo: 'timeout 150s sem Recolher' };
+  return { ok: false, motivo: 'timeout 240s sem Recolher/Receber turno' };
 }
 
 // ── Ciclo principal ──
@@ -171,13 +193,39 @@ async function runCycle() {
         await sleep(2500);
 
         const S = await readState(page);
-        const d = decide(S);
         entry.estado = S;
-        entry.recomendacao = d.acao;
-        entry.execucao = (d.exec && !DRY)
-          ? await execTurno(page)
-          : { ok: null, motivo: DRY ? 'dry-run' : 'acção não executável' };
-        console.log(`[${acc.name}] ${d.acao} → ${entry.execucao.motivo}`);
+
+        // ── N-m6: se a conta tem PLANO activo do dashboard → rotina dedicada (em vez de1 turno) ──
+        const planoActivo = acc.plano && acc.plano.modo && acc.plano.fim && new Date(acc.plano.fim).getTime() > Date.now();
+        if (planoActivo && !DRY) {
+          entry.recomendacao = `PLANO · ${acc.plano.modo} até ${new Date(acc.plano.fim).toTimeString().slice(0, 5)}`;
+          const { executarPlano } = require('./planos');
+          const writeProgress = (prog) => {
+            entry.plano = prog;
+            try { writeStatus([...relatorio, entry]); } catch {}
+            saveLastRun(acc.id, entry);
+            try {
+              const mongoose = require('mongoose');
+              if (mongoose.connection.readyState === 1 && acc.id && acc.id.length === 24) {
+                require('../backend/models/GameAccount')
+                  .findByIdAndUpdate(acc.id, { 'plano.progresso': prog }).exec().catch(() => {});
+              }
+            } catch {}
+          };
+          entry.execucao = await executarPlano(page, acc.plano, {
+            log: (m) => console.log(`[${acc.name}] ${m}`),
+            writeProgress,
+            execTurno: (p, l) => execTurno(p, l)
+          });
+          console.log(`[${acc.name}] PLANO ${acc.plano.modo} → ${entry.execucao.ultimo || 'ok'}`);
+        } else {
+          const d = decide(S);
+          entry.recomendacao = d.acao;
+          entry.execucao = (d.exec && !DRY)
+            ? await execTurno(page)
+            : { ok: null, motivo: DRY ? 'dry-run' : 'acção não executável' };
+          console.log(`[${acc.name}] ${d.acao} → ${entry.execucao.motivo}`);
+        }
       } catch (e) {
         entry.erro = String(e).slice(0, 300);
         console.error(`[${acc.name}] ERRO: ${entry.erro}`);

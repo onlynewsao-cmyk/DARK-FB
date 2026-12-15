@@ -40,7 +40,7 @@ router.post('/accounts', async (req, res) => {
 router.put('/accounts/:id', async (req, res) => {
   try {
     const upd = {};
-    for (const k of ['name', 'email', 'state', 'notes', 'enabled']) {
+    for (const k of ['name', 'email', 'state', 'notes', 'enabled', 'proxy', 'vida']) {
       if (req.body[k] !== undefined) upd[k] = req.body[k];
     }
     const acc = await GameAccount.findByIdAndUpdate(req.params.id, upd, { new: true });
@@ -48,6 +48,168 @@ router.put('/accounts/:id', async (req, res) => {
     res.json({ account: acc });
   } catch (e) {
     res.status(500).json({ error: 'Erro ao atualizar conta' });
+  }
+});
+
+// ═══ N-m6 — PLANOS de actividade (trabalhar|minijogos|evoluir|bilionario) ═══
+// PUT /accounts/:id/plano { modo, duracaoMin } · modo:'' = parar
+router.put('/accounts/:id/plano', async (req, res) => {
+  try {
+    const { modo, duracaoMin } = req.body;
+    const permitidos = ['', 'trabalhar', 'minijogos', 'evoluir', 'bilionario'];
+    if (modo !== undefined && !permitidos.includes(modo)) {
+      return res.status(400).json({ error: 'Modo inválido — usa: ' + permitidos.filter(Boolean).join('|') });
+    }
+    const upd = {};
+    if (modo) {
+      const dur = Math.max(5, Math.min(720, parseInt(duracaoMin, 10) || 60));
+      upd['plano.modo'] = modo;
+      upd['plano.duracaoMin'] = dur;
+      upd['plano.inicio'] = new Date();
+      upd['plano.fim'] = new Date(Date.now() + dur * 60000);
+      upd['plano.estado'] = 'activo';
+      upd['plano.progresso'] = null;
+    } else {
+      upd['plano.estado'] = 'parado';
+      upd['plano.fim'] = new Date(0); // fim no passado → inactivo no estacao.js
+    }
+    const acc = await GameAccount.findByIdAndUpdate(req.params.id, upd, { new: true });
+    if (!acc) return res.status(404).json({ error: 'Conta não encontrada' });
+    res.json({ account: acc });
+  } catch (e) {
+    res.status(500).json({ error: 'Erro ao definir plano: ' + e.message });
+  }
+});
+
+// ═══ N-m6 — ADICIONAR CONTA A PARTIR DO DASHBOARD (OTP oficial por email) ═══
+const pendingLogins = new Map(); // email → { browser, quando }
+const { chromium, devices } = require('playwright');
+
+function jsClickOn(page) {
+  return (t) => page.evaluate((t) => {
+    const norm = (s) => (s || '').replace(/\s+/g, ' ').trim();
+    const all = [...document.querySelectorAll('button, a, [role=button], div, span')].filter((e) => e.offsetParent !== null);
+    let best = null;
+    for (const e of all) if (norm(e.innerText) === t) best = e;
+    if (!best) for (const e of all) { const x = norm(e.innerText); if (x.startsWith(t) && x.length <= t.length + 70) best = e; }
+    if (best) { best.click(); return true; } return false;
+  }, t);
+}
+
+async function limparPendentes() {
+  const agora = Date.now();
+  for (const [k, v] of pendingLogins.entries()) {
+    if (agora - v.quando > 15 * 60 * 1000) {
+      try { await v.browser.close(); } catch {}
+      pendingLogins.delete(k);
+    }
+  }
+}
+
+// 1) pedir código — abre o ecrã de OTP e mantém o browser à espera
+router.post('/accounts/request-code', async (req, res) => {
+  const { email } = req.body || {};
+  if (!email || !/^\S+@\S+\.\S+$/.test(String(email).trim())) {
+    return res.status(400).json({ error: 'Email inválido' });
+  }
+  const mail = String(email).trim().toLowerCase();
+  try {
+    await limparPendentes();
+    if (pendingLogins.has(mail)) {
+      try { await pendingLogins.get(mail).browser.close(); } catch {}
+      pendingLogins.delete(mail);
+    }
+    const browser = await chromium.launch({ headless: true });
+    const ctx = await browser.newContext({ ...devices['Pixel 7'], locale: 'pt-PT', hasTouch: true });
+    const page = await ctx.newPage();
+    await page.route('**/*', (route) => {
+      const t = route.request().resourceType();
+      if (t === 'font' || t === 'media') return route.abort();
+      route.continue();
+    });
+    page.setDefaultTimeout(15000);
+    const jsClick = jsClickOn(page);
+
+    await page.goto('https://vidanabanda.com/', { waitUntil: 'domcontentloaded' });
+    await page.waitForTimeout(5000);
+    await jsClick('Entrar / Criar conta'); await page.waitForTimeout(2500);
+    await jsClick('Entrar com código por email'); await page.waitForTimeout(2000);
+    await page.locator('input[type="email"]:visible').first().fill(mail);
+    await jsClick('Enviar código por email'); await page.waitForTimeout(4000);
+    const temInput = await page.evaluate(() => !!document.querySelector('input[autocomplete="one-time-code"], input[inputmode="numeric"]'));
+    if (!temInput) {
+      await browser.close().catch(() => {});
+      return res.status(502).json({ error: 'Ecrã de código não apareceu — tenta outra vez' });
+    }
+    pendingLogins.set(mail, { browser, quando: Date.now() });
+    res.json({ ok: true, msg: `Código enviado para ${mail} — escreve-o abaixo (15 min para confirmar)` });
+  } catch (e) {
+    res.status(500).json({ error: 'Falha ao pedir código: ' + String(e).slice(0, 200) });
+  }
+});
+
+// 2) confirmar código → cria a conta com storageState
+router.post('/accounts/confirm-code', async (req, res) => {
+  const { email, code, name, proxy, notes } = req.body || {};
+  const mail = String(email || '').trim().toLowerCase();
+  const cod = String(code || '').replace(/\D/g, '');
+  if (!mail || cod.length < 4) return res.status(400).json({ error: 'Email + código (4+ dígitos) obrigatórios' });
+  const pend = pendingLogins.get(mail);
+  if (!pend) return res.status(400).json({ error: 'Pedido expirado — volta a pedir o código' });
+  const { browser } = pend;
+  try {
+    const pages = browser.contexts()[0]?.pages() || [];
+    const page = pages[0];
+    if (!page) throw new Error('browser sem página');
+
+    let filled = false;
+    for (const sel of ['input[autocomplete="one-time-code"]', 'input[inputmode="numeric"]', 'input[type="number"]']) {
+      try {
+        const i = page.locator(sel + ':visible').first();
+        if (await i.isVisible({ timeout: 2000 })) { await i.fill(cod); filled = true; break; }
+      } catch {}
+    }
+    if (!filled) {
+      const inputs = page.locator('input:visible');
+      const n = await inputs.count();
+      for (let i = 0; i < n; i++) {
+        const t = await inputs.nth(i).getAttribute('type');
+        if (t !== 'email' && t !== 'checkbox' && t !== 'password') { await inputs.nth(i).fill(cod); filled = true; break; }
+      }
+    }
+    if (!filled) throw new Error('input do código não encontrado');
+    await page.waitForTimeout(800);
+    const conf = page.locator('button:text-is("Confirmar")').first();
+    await conf.tap({ timeout: 8000 });
+
+    // espera o mundo carregar (Kb) até3×30s
+    let mundo = false;
+    for (let i = 0; i < 3 && !mundo; i++) {
+      try {
+        await page.waitForFunction(() => /Kb/.test(document.body.innerText), null, { timeout: 30000 });
+        mundo = true;
+      } catch {}
+    }
+    if (!mundo) throw new Error('mundo não carregou em90s (código errado/expirado?)');
+    await page.waitForTimeout(4000);
+
+    const state = await browser.contexts()[0].storageState();
+    const nome = String(name || '').trim() || (mail.split('@')[0] || 'Conta');
+    const acc = await GameAccount.create({
+      name: nome.slice(0, 60),
+      email: mail,
+      state,
+      proxy: String(proxy || '').trim(),
+      notes: String(notes || ''),
+      enabled: true
+    });
+    await browser.close().catch(() => {});
+    pendingLogins.delete(mail);
+    res.status(201).json({ account: acc, msg: `Conta "${acc.name}" criada com login ✓ (state: ${state.cookies.length} cookies)` });
+  } catch (e) {
+    try { await browser.close().catch(() => {}); } catch {}
+    pendingLogins.delete(mail);
+    res.status(500).json({ error: 'Falha ao confirmar: ' + String(e).slice(0, 200) });
   }
 });
 
