@@ -76,15 +76,81 @@ function escolher(menu, estado) {
 async function comer(page, log) {
   const J = await lerJ(page);
   if (!J || J.fome >= 35) return null;
-  const ab = await page.evaluate(async () => {
-    if (typeof cena === 'undefined' || typeof abrirLugar !== 'function') return 'sem-fn';
-    const o = cena.objetos.find(x => x.spec && x.spec.nome === 'Café da Baixa')
-           || cena.objetos.find(x => x.spec && x.spec.acao && x.spec.acao.some(a => a.t === 'comer'));
-    if (!o) return 'sem-cafe-cena';
-    try { await abrirLugar(o); return 'ok'; } catch (e) { return 'erro'; }
-  });
-  if (ab !== 'ok') { log('comer: falhou abrir (' + ab + ')'); return null; }
-  await poll(async () => (await tem(page, 'O que queres fazer?')), 8000, 1200);
+
+  // ── diálogo directo do jogo ("Vai comer!" com Comer/Aqui perto) — aparece quando fome bloqueia ──
+  const temFomeDialog = (await txt(page)).includes('demasiada fome') || (await txt(page)).includes('Vai comer');
+  if (temFomeDialog) {
+    log('comer: overlay de fome — usa o atalho do jogo');
+    await page.evaluate(() => {
+      const n = (s) => (s || '').replace(/\s+/g, ' ').trim();
+      const el = [...document.querySelectorAll('button, a, [role=button], div')].filter(e => e.offsetParent !== null && ['Comer', 'Aqui perto'].includes(n(e.innerText)))[0];
+      if (el) el.click();
+    });
+    await sleep(3000);
+    // pode abrir escolha de lugar perto → escolhe o primeiro de comida
+    const t2 = await txt(page);
+    if (!t2.includes('O que queres fazer?')) {
+      await page.evaluate(() => {
+        const n = (s) => (s || '').replace(/\s+/g, ' ').trim();
+        const el = [...document.querySelectorAll('button, a, [role=button], div, span')]
+          .filter(e => e.offsetParent !== null && /Café|Cantina|Quiosque|Padaria|Restaurante/i.test(n(e.innerText)) && n(e.innerText).length < 60)[0];
+        if (el) el.click();
+      });
+      await sleep(3000);
+    }
+    // a partir daqui o fluxo comum (O que queres fazer? → Comer e beber → menu → escolher → pagar)
+  }
+
+  // já na folha de comida (veio do overlay do jogo)? → senão abre o café da cena → senão Mapa
+  let naFolha = (await txt(page)).includes('O que queres fazer?') || (await txt(page)).includes('Barriga +');
+  if (!naFolha) {
+    const ab = await page.evaluate(async () => {
+      if (typeof cena === 'undefined' || typeof abrirLugar !== 'function') return 'sem-fn';
+      const o = cena.objetos.find(x => x.spec && x.spec.nome === 'Café da Baixa')
+             || cena.objetos.find(x => x.spec && x.spec.acao && x.spec.acao.some(a => a.t === 'comer'));
+      if (!o) return 'sem-cafe-cena';
+      try { await abrirLugar(o); return 'ok'; } catch (e) { return 'erro'; }
+    });
+    if (ab === 'ok') {
+      await poll(async () => (await tem(page, 'O que queres fazer?')), 8000, 1200);
+      naFolha = true;
+    } else {
+      // ── fallback: Mapa → lugar de comida → Ir a pé → espera chegar (funciona em qualquer bairro) ──
+      log('comer: sem café na cena (' + ab + ') — vai pelo Mapa');
+      await page.evaluate(() => { const b = document.querySelector('.fechaSheet'); if (b) b.click(); });
+      await sleep(800);
+      const temMapa = await page.evaluate(() => {
+        const n = (s) => (s || '').replace(/\s+/g, ' ').trim();
+        const el = [...document.querySelectorAll('button, a, [role=button], div, span')].filter(e => e.offsetParent !== null && n(e.innerText) === 'Mapa' && n(e.innerText).length < 20)[0];
+        if (el) { el.click(); return true; }
+        return false;
+      });
+      if (!temMapa) { log('comer: botão Mapa não encontrado'); return null; }
+      await sleep(3000);
+      const lugar = await page.evaluate(() => {
+        const n = (s) => (s || '').replace(/\s+/g, ' ').trim();
+        const cands = [...document.querySelectorAll('button, a, [role=button], div, span')]
+          .filter(e => e.offsetParent !== null && /Café|Cantina|Quiosque|Padaria|Restaurante|Mercado|Tenda/i.test(n(e.innerText)) && n(e.innerText).length < 70);
+        cands.sort((a, b) => n(a.innerText).length - n(b.innerText).length);
+        if (cands.length) { cands[0].click(); return n(cands[0].innerText).slice(0, 40); }
+        return null;
+      });
+      if (!lugar) { log('comer: sem lugar de comida no Mapa'); await page.evaluate(() => { const b = document.querySelector('.fechaSheet'); if (b) b.click(); }); return null; }
+      log('comer: mapa → ' + lugar + ' — a ir a pé…');
+      await sleep(2500);
+      if (await tem(page, 'Ir a pé')) {
+        await page.evaluate(() => {
+          const n = (s) => (s || '').replace(/\s+/g, ' ').trim();
+          const el = [...document.querySelectorAll('button, a, [role=button], div')].filter(e => e.offsetParent !== null && n(e.innerText) === 'Ir a pé')[0];
+          if (el) el.click();
+        });
+      }
+      // caminhada até ao destino — abre a folha do lugar automaticamente
+      const chegou = await poll(async () => (await tem(page, 'O que queres fazer?')), 150000, 3000);
+      if (!chegou) { log('comer: não chegou ao lugar em150s'); await page.evaluate(() => { const b = document.querySelector('.fechaSheet'); if (b) b.click(); }); return null; }
+      naFolha = true;
+    }
+  }
   if (!(await tem(page, 'Barriga +'))) {
     await page.evaluate(() => {
       const norm = (s) => (s || '').replace(/\s+/g, ' ').trim();
@@ -299,8 +365,8 @@ async function executarPlano(page, plano, H) {
           await poll(async () => { const j = await lerJ(page); return j && !j.turno; }, 180000, 5000);
           continue;
         }
-        // ── gate fome <10 → come ──
-        if (J.fome < 10) {
+        // ── gate fome <15 → come (turno bloqueia perto de10 — margem) ──
+        if (J.fome < 15) {
           const c = await comer(page, log);
           anota(c ? `comeu: ${c.nome}` : 'fome bloqueia — tenta de novo em 45s');
           if (!c) { await sleep(45000); continue; }

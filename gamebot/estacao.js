@@ -127,7 +127,14 @@ async function execTurno(page, log) {
   // ── fluxo PROVADO (vida-auto turnoEmprego): Telemóvel → Vagas → Trabalhar → caminhar → Sim ──
   await voltar(); // sai de folhas antigas
   if (await tem('Fechar o telemóvel')) { await jsClick('Fechar o telemóvel'); await sleep(1500); } // fecha o telemóvel (Perfil etc.)
-  if (!await tem('Vagas')) { await jsClick('Telemóvel'); await sleep(2000); } // abre a grelha de apps
+  if (await tem('demasiada fome para trabalhar')) return { ok: false, motivo: 'fome — come primeiro' }; // overlay do jogo
+  if (!await tem('Vagas')) {
+    await jsClick('Telemóvel');
+    // a grelha pode demorar a renderizar — espera 'Vagas' até10s (antes:2s fixos = falhava no servidor)
+    let grelha = false;
+    for (let i = 0; i < 10; i++) { if (await tem('Vagas')) { grelha = true; break; } await sleep(1000); }
+    if (!grelha) return { ok: false, motivo: 'grelha do telemóvel sem Vagas em10s' };
+  }
   if (!await jsClick('Vagas')) return { ok: false, motivo: 'app Vagas não encontrada' };
   await sleep(3000);
   if (!await tem('Trabalhas aqui')) return { ok: false, motivo: 'Vagas não abriu (sem Trabalhas aqui)' };
@@ -139,6 +146,7 @@ async function execTurno(page, log) {
   let fimTurno = null;
   const iniDeadline = Date.now() + 240000;
   while (Date.now() < iniDeadline && !fimTurno) {
+    if (await tem('demasiada fome para trabalhar')) { await voltar(); return { ok: false, motivo: 'fome — bloqueou a caminhada' }; }
     if (await tem('Começar um turno')) { await jsClick('Sim'); await sleep(1500); }
     fimTurno = await lerTurno();
     if (!fimTurno) await sleep(2500);
@@ -150,12 +158,21 @@ async function execTurno(page, log) {
   const espera = Math.max(0, Date.parse(fimTurno) - Date.now()) + 10000;
   await sleep(Math.min(espera, 155000));
 
-  // receber: 'Receber turno'/'Receber'/'Concluir' ou já sem turno
+  // receber: 'Receber turno'/'Receber'/'Concluir' ou já sem turno — clique com verificação
+  // (o card real mostra "Turno concluído / Receber turno" → exact-match não serve; usa includes)
+  const clicarBtn = (x) => page.evaluate((x) => {
+    const norm = (s) => (s || '').replace(/\s+/g, ' ').trim();
+    const cands = [...document.querySelectorAll('button, a, [role=button], div, span')]
+      .filter(e => e.offsetParent !== null && norm(e.innerText).includes(x) && norm(e.innerText).length <= x.length + 60);
+    cands.sort((a, b) => norm(a.innerText).length - norm(b.innerText).length);
+    if (cands.length) { cands[0].click(); return true; }
+    return false;
+  }, x);
   let rec = null;
   const recDeadline = Date.now() + 60000;
   while (Date.now() < recDeadline && !rec) {
     for (const x of ['Receber turno', 'Receber', 'Concluir']) {
-      if (await tem(x)) { await jsClick(x); rec = x; break; }
+      if (await tem(x) && await clicarBtn(x)) { rec = x; break; }
     }
     if (!rec) {
       const ainda = await lerTurno();
@@ -165,12 +182,25 @@ async function execTurno(page, log) {
   }
   if (!rec) { await voltar(); return { ok: false, motivo: 'sem Receber turno em60s' }; }
   await sleep(3500);
-  for (const x of ['Sim', 'Confirmar']) { if (await tem(x)) { await jsClick(x); await sleep(2500); break; } }
+  for (const x of ['Sim', 'Confirmar']) { if (await tem(x)) { await clicarBtn(x); await sleep(2500); break; } }
   await sleep(2000);
+  // se o card "Turno concluído / Receber turno" ainda lá está → o clique falhou; repete até3×
+  for (let i = 0; i < 3; i++) {
+    const kumbuNow = await lerKumbu();
+    if (kumbuNow != null && kumbuA != null && kumbuNow > kumbuA) break;
+    if (!await tem('Receber turno') && !await tem('Turno concluído')) break;
+    say('turno: card ainda visível — repete receber (' + (i + 1) + ')');
+    await clicarBtn('Receber turno');
+    await sleep(3000);
+    for (const x of ['Sim', 'Confirmar']) { if (await tem(x)) { await clicarBtn(x); await sleep(2500); break; } }
+    await sleep(1500);
+  }
   const kumbuF = await lerKumbu();
   await voltar();
   const delta = (kumbuF != null && kumbuA != null) ? Math.round(kumbuF - kumbuA) : null;
+  const okDinheiro = delta != null && delta > 0;
   say(`turno: RECEBEU (${rec}) kumbu ${kumbuA}→${kumbuF}${delta != null ? ' (Δ' + delta + ')' : ''}`);
+  if (!okDinheiro && delta === 0) return { ok: false, motivo: 'recebido mas Δ0 (card não confirmou) — retry' };
   return { ok: true, motivo: 'turno recebido (' + rec + ')', caiu: kumbuF, delta };
 }
 
@@ -190,12 +220,12 @@ async function runCycle() {
         relatorio.push(entry); writeStatus(relatorio);
         continue;
       }
-      let browser;
+      let browser; let ctx;
       try {
         browser = await chromium.launch(launchOpts);
         const ctxOpts = { ...devices['Pixel 7'], locale: 'pt-PT', storageState: acc.state };
         if (acc.proxy) ctxOpts.proxy = { server: acc.proxy }; // IP dedicado por conta
-        const ctx = await browser.newContext(ctxOpts);
+        ctx = await browser.newContext(ctxOpts);
         const page = await ctx.newPage();
         await page.route('**/*', (route) => {
           const t = route.request().resourceType();
@@ -247,6 +277,16 @@ async function runCycle() {
         entry.erro = String(e).slice(0, 300);
         console.error(`[${acc.name}] ERRO: ${entry.erro}`);
       } finally {
+        // N-m6: persiste a sessão actualizada (cookies renovados) de volta à conta — sessão não envelhece
+        try {
+          if (ctx && acc.id && String(acc.id).length === 24) {
+            const st = await ctx.storageState();
+            const mongoose = require('mongoose');
+            if (mongoose.connection.readyState === 1) {
+              require('../backend/models/GameAccount').findByIdAndUpdate(acc.id, { state: st }).exec().catch(() => {});
+            }
+          }
+        } catch {}
         if (browser) await browser.close().catch(() => {});
       }
       relatorio.push(entry);
@@ -267,7 +307,7 @@ function startLoop() {
   setInterval(() => runCycle().catch(() => {}), INTERVAL_MS);
 }
 
-module.exports = { runCycle, startLoop, getAccounts };
+module.exports = { runCycle, startLoop, getAccounts, execTurno };
 
 if (require.main === module) {
   if (process.env.LOOP === '1') startLoop();
