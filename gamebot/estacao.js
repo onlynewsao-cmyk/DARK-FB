@@ -120,14 +120,24 @@ async function execTurno(page, log) {
   if (!ok) return { ok: false, motivo: 'botão Trabalhar não encontrado' };
   await sleep(2000);
 
-  const sim = await page.evaluate(() => {
-    const all = [...document.querySelectorAll('button, a, [role=button]')].filter((e) => e.offsetParent !== null);
-    const sims = all.filter((e) => ((e.innerText || '').trim()) === 'Sim');
-    if (sims.length) { sims[sims.length - 1].click(); return true; }
-    return false;
-  });
-  if (!sim) return { ok: false, motivo: 'diálogo de turno não confirmado' };
-  say('turno: confirmado (Sim) — espera o jogo terminar…');
+  // o diálogo pode demorar a aparecer — espera 'Sim' (ou fim directo) até12s
+  let sim = false;
+  const simDeadline = Date.now() + 12000;
+  while (Date.now() < simDeadline) {
+    const r = await page.evaluate(() => {
+      const t = document.body.innerText;
+      if (/Recolher|Receber turno/.test(t)) return 'fim';
+      const all = [...document.querySelectorAll('button, a, [role=button]')].filter((e) => e.offsetParent !== null);
+      const sims = all.filter((e) => ((e.innerText || '').trim()) === 'Sim');
+      if (sims.length) { sims[sims.length - 1].click(); return 'sim'; }
+      return null;
+    });
+    if (r === 'sim') { sim = true; break; }
+    if (r === 'fim') break; // já directo ao fim (sem Sim)
+    await sleep(1500);
+  }
+  if (sim) say('turno: confirmado (Sim) — espera o jogo terminar…');
+  else say('turno: sem Sim — segue para leitura do fim (Recolher/Receber)');
 
   // O fim pode mostrar 'Recolher' (caixa do dia) e/ou 'Receber turno' (emprego) → Sim. N-m6: aceita ambos.
   const deadline = Date.now() + 240000; // até4 min (turno do dono ~125s + margem)
