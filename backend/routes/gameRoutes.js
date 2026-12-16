@@ -233,6 +233,21 @@ router.get('/status', (req, res) => {
   }
 });
 
+// ── N-m7: screenshot do ecrã do jogo ao vivo (visualizar o que se passa) ──
+router.get('/shot', (req, res) => {
+  try {
+    const slot = String(req.query.slot || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 40);
+    if (!slot) return res.status(400).json({ error: 'slot?' });
+    const f = path.join(__dirname, '..', '..', 'gamebot', `ao-vivo-${slot}.jpg`);
+    if (!fs.existsSync(f)) return res.status(404).json({ error: 'sem imagem ainda' });
+    res.set('Content-Type', 'image/jpeg');
+    res.set('Cache-Control', 'no-store');
+    res.send(fs.readFileSync(f));
+  } catch (e) {
+    res.status(500).json({ error: 'erro ao ler imagem' });
+  }
+});
+
 // ── Correr um ciclo agora ──
 router.post('/run', async (req, res) => {
   try {

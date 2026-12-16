@@ -443,8 +443,9 @@ async function executarPlano(page, plano, H) {
   }
 
   prog.ultimo = 'plano concluído: ' + prog.modo + ' · turnos=' + prog.turnos + ' · passos=' + prog.passos;
+  log(prog.ultimo); // N-m7: vai para o feed do dashboard
   writeProgress(prog);
   return prog;
 }
 
-module.exports = { executarPlano };
+module.exports = { executarPlano, lerJ };

@@ -35,6 +35,10 @@ function AccountsPage() {
   const [planoSel, setPlanoSel] = useState({}); // accId → {modo, duracaoMin}
   const [guardando, setGuardando] = useState({}); // accId → true
 
+  // ── N-m7: monitor ao vivo (imagem do jogo + cronómetros) ──
+  const [agora, setAgora] = useState(() => Date.now());
+  const [shot, setShot] = useState(null); // blob URL do screenshot do jogo
+
   const fetchAll = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
     try {
@@ -59,6 +63,34 @@ function AccountsPage() {
     const t = setInterval(() => fetchAll(true), 10000);
     return () => clearInterval(t);
   }, [fetchAll]);
+
+  // relógio1s (contagens decrescentes: turno + plano)
+  useEffect(() => {
+    const t = setInterval(() => setAgora(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+
+  // ── alvo do monitor: primeira conta com login ──
+  const mon = accounts.find(a => a.state && a.enabled) || accounts.find(a => a.state) || accounts[0] || null;
+  const monSlot = mon ? (status?.slots || []).find(s => s.slot === mon.name) || mon.lastRun : null;
+
+  // screenshot do ecrã do jogo — busca a cada10s (auth via interceptor axios)
+  useEffect(() => {
+    if (!mon) return;
+    let vivo = true;
+    const ir = async () => {
+      try {
+        const r = await axios.get(`/game/shot?slot=${encodeURIComponent(mon.name)}`, { responseType: 'blob' });
+        if (!vivo) return;
+        const url = URL.createObjectURL(r.data);
+        setShot((prev) => { if (prev) URL.revokeObjectURL(prev); return url; });
+      } catch {}
+    };
+    ir();
+    const t = setInterval(ir, 10000);
+    return () => { vivo = false; clearInterval(t); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mon?._id]);
 
   // ── OTP: pedir código ──
   const pedirCodigo = async (e) => {
@@ -240,6 +272,156 @@ function AccountsPage() {
           </motion.div>
         ))}
       </div>
+
+      {/* ═══ N-m7 — MONITOR AO VIVO (visualizar o que se passa) ═══ */}
+      {mon && (
+        <motion.div className="page-card" initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.06 }} style={{ marginBottom: 16 }}>
+          <h3 style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 14, flexWrap: 'wrap' }}>
+            <Activity size={18} /> Ao vivo — {mon.name}
+            <span style={{ fontSize: 12, opacity: 0.5, fontWeight: 400 }}>ecrã do jogo + todas as barras · actualiza 10s</span>
+            <span className="status-badge connected" style={{ marginLeft: 'auto' }}>
+              {mon.plano?.estado === 'activo' && mon.plano?.fim && new Date(mon.plano.fim) > agora ? '⚙ plano' : '▶ estação'}
+            </span>
+          </h3>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: 16 }}>
+            {/* imagem real do ecrã do jogo */}
+            <div style={{ position: 'relative' }}>
+              {shot ? (
+                <img src={shot} alt="ecrã do jogo ao vivo"
+                  style={{ width: '100%', display: 'block', borderRadius: 12, border: '1px solid var(--border-color)', background: '#000' }} />
+              ) : (
+                <div style={{ minHeight: 200, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--bg-hover)', borderRadius: 12, border: '1px dashed var(--border-color)', opacity: 0.7, fontSize: 13, textAlign: 'center', padding: 16 }}>
+                  sem imagem ainda — "Correr agora" gera a primeira
+                </div>
+              )}
+              {shot && (
+                <span style={{ position: 'absolute', top: 8, left: 8, background: 'rgba(0,0,0,0.65)', color: '#3ecf8e', fontSize: 11, fontWeight: 700, padding: '3px 9px', borderRadius: 20, display: 'flex', gap: 6, alignItems: 'center' }}>
+                  <span style={{ width: 7, height: 7, borderRadius: 7, background: '#3ecf8e' }} /> AO VIVO
+                </span>
+              )}
+            </div>
+
+            {/* TODOS os parâmetros do jogo */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {(() => {
+                const j = monSlot?.jogo;
+                const BARRAS = [
+                  ['fome', 'Fome', '🍽', true], ['humor', 'Humor', '😄', true], ['energia', 'Energia', '⚡', true],
+                  ['saude', 'Saúde', '❤️', true], ['forma', 'Forma', '🏃', true],
+                  ['solidao', 'Solidão', '🧍', false], ['stress', 'Stress', '😰', false], ['sujidade', 'Sujidade', '🧼', false]
+                ];
+                if (!j) return <small style={{ opacity: 0.6 }}>sem snapshot do jogo — espera do próximo ciclo (ou "Correr agora").</small>;
+                return BARRAS.map(([k, label, ic, positiva]) => {
+                  const v = typeof j[k] === 'number' ? j[k] : null;
+                  if (v == null) return null;
+                  const bom = positiva ? v >= 60 : v <= 35;
+                  const mau = positiva ? v < 35 : v > 60;
+                  const cor = bom ? '#3ecf8e' : mau ? '#e5484d' : '#fbbf24';
+                  return (
+                    <div key={k} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13 }}>
+                      <span style={{ width: 96, opacity: 0.85, flexShrink: 0 }}>{ic} {label}</span>
+                      <div style={{ flex: 1, height: 9, background: 'var(--bg-hover)', borderRadius: 9, overflow: 'hidden' }}>
+                        <div style={{ width: `${Math.max(0, Math.min(100, v))}%`, height: '100%', background: cor, borderRadius: 9, transition: 'width .6s' }} />
+                      </div>
+                      <span style={{ width: 38, textAlign: 'right', fontVariantNumeric: 'tabular-nums', color: cor, fontWeight: 700 }}>{Math.round(v)}</span>
+                    </div>
+                  );
+                });
+              })()}
+
+              {(() => {
+                const j = monSlot?.jogo; const e = monSlot?.estado;
+                if (!j) return null;
+                const chips = [];
+                if (j.kumbu != null) chips.push(`🪙 ${j.kumbu} Kb`);
+                if (j.bairro) chips.push(`🏘 ${j.bairro}`);
+                if (j.cena) chips.push(`🎬 ${j.cena}`);
+                if (j.emprego) chips.push(`💼 ${typeof j.emprego === 'string' ? j.emprego : (j.emprego.nome || j.emprego.cargo || 'emprego')}`);
+                if (e?.turnos) chips.push(`🔁 turnos ${e.turnos}`);
+                if (e?.hoje) chips.push(`📋 ${e.hoje}`);
+                if (e?.premios) chips.push(`🎁 ${e.premios} prémios`);
+                if (e?.desempenho && e.desempenho !== '?') chips.push(`⭐ desempenho ${e.desempenho}`);
+                if (e?.promoPronta) chips.push('📈 promoção pronta!');
+                return (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 4 }}>
+                    {chips.map((c, i) => (
+                      <span key={i} style={{ fontSize: 12, background: 'var(--bg-hover)', border: '1px solid var(--border-color)', padding: '4px 9px', borderRadius: 20 }}>{c}</span>
+                    ))}
+                  </div>
+                );
+              })()}
+            </div>
+          </div>
+
+          {/* cronómetros: turno a decorrer + tempo do plano (o tempo CONTAGEM) */}
+          {(() => {
+            const j = monSlot?.jogo;
+            const pl = mon.plano;
+            const plActivo = pl?.estado === 'activo' && pl?.fim && new Date(pl.fim) > agora;
+            const turnoFim = j?.turno?.fim ? new Date(j.turno.fim).getTime() : null;
+            const turnoMs = turnoFim ? turnoFim - agora : null;
+            if (!plActivo && turnoMs == null) return null;
+            return (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 14 }}>
+                {turnoMs != null && (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, background: 'rgba(251,191,36,0.08)', border: '1px solid rgba(251,191,36,0.35)', padding: '8px 12px', borderRadius: 10, flexWrap: 'wrap' }}>
+                    <Clock size={15} color="#fbbf24" />
+                    <strong>Turno a decorrer</strong> — termina em{' '}
+                    <strong style={{ color: '#fbbf24', fontVariantNumeric: 'tabular-nums' }}>
+                      {turnoMs > 0
+                        ? `${String(Math.floor(turnoMs / 60000)).padStart(2, '0')}:${String(Math.floor((turnoMs % 60000) / 1000)).padStart(2, '0')}`
+                        : 'qualquer momento'}
+                    </strong>
+                  </div>
+                )}
+                {plActivo && (() => {
+                  const inicio = new Date(pl.inicio).getTime();
+                  const fim = new Date(pl.fim).getTime();
+                  const total = Math.max(1, fim - inicio);
+                  const decorrido = Math.max(0, agora - inicio);
+                  const pct = Math.min(100, (decorrido / total) * 100);
+                  const falta = Math.max(0, fim - agora);
+                  const fmt = (ms) => ms >= 3600000
+                    ? `${Math.floor(ms / 3600000)}h${String(Math.floor((ms % 3600000) / 60000)).padStart(2, '0')}`
+                    : `${Math.floor(ms / 60000)}min`;
+                  const m = MODOS.find(x => x.id === pl.modo);
+                  return (
+                    <div style={{ fontSize: 13, background: 'rgba(62,207,142,0.07)', border: '1px solid rgba(62,207,142,0.35)', padding: '8px 12px', borderRadius: 10 }}>
+                      <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 6, flexWrap: 'wrap' }}>
+                        <Rocket size={15} color="#3ecf8e" />
+                        <strong>Plano {m?.icon} {m?.label}</strong>
+                        <span style={{ opacity: 0.75 }}>— {fmt(decorrido)} de {fmt(total)} · <strong style={{ color: '#3ecf8e' }}>faltam {fmt(falta)}</strong></span>
+                        <span style={{ marginLeft: 'auto', fontVariantNumeric: 'tabular-nums', fontWeight: 800 }}>{pct.toFixed(0)}%</span>
+                      </div>
+                      <div style={{ height: 8, background: 'var(--bg-hover)', borderRadius: 8, overflow: 'hidden' }}>
+                        <div style={{ width: `${pct}%`, height: '100%', background: 'linear-gradient(90deg,#3ecf8e,#2eb67d)', transition: 'width 1s linear' }} />
+                      </div>
+                    </div>
+                  );
+                })()}
+              </div>
+            );
+          })()}
+
+          {/* feed: o que está a acontecer, minuto a minuto */}
+          <div style={{ marginTop: 14 }}>
+            <div style={{ fontSize: 12, fontWeight: 700, opacity: 0.7, marginBottom: 6, textTransform: 'uppercase', letterSpacing: 1 }}>O que está a acontecer</div>
+            {(status?.feed || []).length === 0 ? (
+              <small style={{ opacity: 0.55 }}>Sem eventos ainda — os próximos ciclos aparecem aqui.</small>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 3, maxHeight: 200, overflowY: 'auto' }}>
+                {status.feed.slice(0, 16).map((f, i) => (
+                  <div key={i} style={{ display: 'flex', gap: 10, fontSize: 12.5, opacity: i === 0 ? 1 : Math.max(0.4, 1 - i * 0.05), padding: '3px 6px', borderRadius: 6, background: i === 0 ? 'rgba(62,207,142,0.08)' : 'transparent' }}>
+                    <span style={{ fontVariantNumeric: 'tabular-nums', opacity: 0.6, flexShrink: 0 }}>{f.t}</span>
+                    <span>{f.s}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </motion.div>
+      )}
 
       {showForm && (
         <motion.form className="page-card" onSubmit={otp.step === 1 ? pedirCodigo : confirmarCodigo} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} style={{ marginBottom: 16 }}>

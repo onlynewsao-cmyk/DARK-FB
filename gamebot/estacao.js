@@ -13,11 +13,33 @@ const fs = require('fs');
 const path = require('path');
 const { chromium, devices } = require('playwright');
 const { sleep, jsClick } = require('./lib-fast');
+const { executarPlano, lerJ } = require('./planos'); // N-m7: snapshot completo + rotinas de plano
 
 const INTERVAL_MS = parseInt(process.env.INTERVAL_MS || String(60 * 60 * 1000), 10);
 const STATUS_FILE = path.join(__dirname, 'status.json');
 const DRY = process.env.GAMEBOT_DRY === '1';
 let running = false;
+
+// ── N-m7: FEED de eventos ao vivo + SCREENSHOT do ecrã do jogo (visualizar o que se passa) ──
+const feedArr = [];
+function pushFeed(s) {
+  try {
+    const txt = String(s).slice(0, 160);
+    if (feedArr[0] && feedArr[0].s === txt) return; // dedupe consecutivo
+    feedArr.unshift({ t: new Date().toTimeString().slice(0, 8), s: txt });
+    if (feedArr.length > 60) feedArr.pop();
+  } catch {}
+}
+const lastShotAt = {};
+async function shotAoVivo(page, slot) {
+  try {
+    const agora = Date.now();
+    if (agora - (lastShotAt[slot] || 0) < 25000) return; // throttle25s
+    lastShotAt[slot] = agora;
+    const san = String(slot).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 40) || 'conta';
+    await page.screenshot({ path: path.join(__dirname, `ao-vivo-${san}.jpg`), type: 'jpeg', quality: 40 });
+  } catch {}
+}
 
 const launchOpts = { headless: true };
 if (process.env.CHROMIUM_PATH) launchOpts.executablePath = process.env.CHROMIUM_PATH;
@@ -52,7 +74,7 @@ async function getAccounts() {
 }
 
 function writeStatus(all) {
-  try { fs.writeFileSync(STATUS_FILE, JSON.stringify({ quando: new Date().toISOString(), dry: DRY, slots: all }, null, 1)); } catch {}
+  try { fs.writeFileSync(STATUS_FILE, JSON.stringify({ quando: new Date().toISOString(), dry: DRY, feed: feedArr, slots: all }, null, 1)); } catch {}
 }
 
 async function saveLastRun(id, entry) {
@@ -257,14 +279,17 @@ async function runCycle() {
 
         const S = await readState(page);
         entry.estado = S;
+        // N-m7: snapshot COMPLETO do J (todas as barras/parâmetros) + screenshot do ecrã
+        try { entry.jogo = await lerJ(page); } catch {}
+        await shotAoVivo(page, acc.name);
 
         // ── N-m6: se a conta tem PLANO activo do dashboard → rotina dedicada (em vez de1 turno) ──
         const planoActivo = acc.plano && acc.plano.modo && acc.plano.fim && new Date(acc.plano.fim).getTime() > Date.now();
         if (planoActivo && !DRY) {
           entry.recomendacao = `PLANO · ${acc.plano.modo} até ${new Date(acc.plano.fim).toTimeString().slice(0, 5)}`;
-          const { executarPlano } = require('./planos');
           const writeProgress = (prog) => {
             entry.plano = prog;
+            shotAoVivo(page, acc.name); // ecrã actualizado a cada passo (throttle25s)
             try { writeStatus([...relatorio, entry]); } catch {}
             saveLastRun(acc.id, entry);
             try {
@@ -276,17 +301,20 @@ async function runCycle() {
             } catch {}
           };
           entry.execucao = await executarPlano(page, acc.plano, {
-            log: (m) => console.log(`[${acc.name}] ${m}`),
+            log: (m) => { console.log(`[${acc.name}] ${m}`); pushFeed(`${acc.name} · ${m}`); },
             writeProgress,
             execTurno: (p, l) => execTurno(p, l)
           });
+          pushFeed(`${acc.name} · ${entry.execucao.ultimo || 'plano terminado'}`);
           console.log(`[${acc.name}] PLANO ${acc.plano.modo} → ${entry.execucao.ultimo || 'ok'}`);
         } else {
           const d = decide(S);
           entry.recomendacao = d.acao;
+          pushFeed(`${acc.name} · ${d.acao}`);
           entry.execucao = (d.exec && !DRY)
             ? await execTurno(page)
             : { ok: null, motivo: DRY ? 'dry-run' : 'acção não executável' };
+          if (entry.execucao && entry.execucao.motivo) pushFeed(`${acc.name} · ${entry.execucao.motivo}`);
           console.log(`[${acc.name}] ${d.acao} → ${entry.execucao.motivo}`);
         }
       } catch (e) {
