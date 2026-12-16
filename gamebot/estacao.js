@@ -212,6 +212,8 @@ async function lerEmpresas(page) {
 
   // ── ABRIR UM NEGÓCIO: os10 tipos criáveis + preços (não mostram lucro) ──
   const tipos = [];
+  const diagTipos = {};
+  diagTipos.naListaAntes = (await t0()).includes('Abrir um negócio');
   const abriuAbrir = await page.evaluate(() => {
     const n = (s) => (s || '').replace(/\s+/g, ' ').trim();
     const el = [...document.querySelectorAll('button, a, [role=button], div, span')].filter(e => e.offsetParent !== null && n(e.innerText) === 'Abrir um negócio' && n(e.innerText).length < 30)[0];
@@ -232,9 +234,10 @@ async function lerEmpresas(page) {
     await page.evaluate(() => { const b = document.querySelector('.fechaSheet'); if (b) b.click(); });
     await sleep(900);
   }
+  diagTipos.abriu = abriuAbrir;
 
   await fechar();
-  return { negocios, tipos, quando: new Date().toISOString() };
+  return { negocios, tipos, diag: diagTipos, quando: new Date().toISOString() };
 }
 
 // ── ÚNICA acção automática testada: TURNO ──
@@ -426,7 +429,7 @@ async function runCycle() {
             const emp = await lerEmpresas(page);
             if (emp && emp.negocios && emp.negocios.length) {
               entry.empresas = emp;
-              pushFeed(`${acc.name} · negócio: ${emp.negocios[0].titulo} · Caixa ${emp.negocios[0].caixa} Kb · tipos ${emp.tipos ? emp.tipos.length : 0}`);
+              pushFeed(`${acc.name} · negócio: ${emp.negocios[0].titulo} · Caixa ${emp.negocios[0].caixa} Kb · tipos ${emp.tipos ? emp.tipos.length : 0} · diag ${JSON.stringify(emp.diag || {})}`);
               try { writeStatus([...relatorio, entry]); } catch {}
             } else if (emp && emp.bloqueado) pushFeed(`${acc.name} · Empresas: noutro aparelho`);
             else pushFeed(`${acc.name} · empresas: ${emp ? (emp.erro || 'sem negócios') : 'null'}`);
