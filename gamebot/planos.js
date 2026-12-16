@@ -705,10 +705,14 @@ async function jogarNegocio(page, log, minutos, alvoNome) {
     if (!await click('Telemóvel')) return 'sem-telemovel';
     await sleep(2000);
     if (!await click('Empresas')) return 'sem-empresas';
-    for (let i = 0; i < 7; i++) {
-      await sleep(1200);
+    for (let i = 0; i < 12; i++) {
+      await sleep(1500);
       const t = await page.evaluate(() => document.body.innerText).catch(() => '');
       if (t.includes('OS TEUS NEGÓCIOS')) return 'ok';
+      if (i === 11) {
+        const snip = String(t).replace(/\s+/g, ' ').slice(0, 140);
+        return 'sem-lista[' + snip + ']';
+      }
     }
     return 'sem-lista';
   };
