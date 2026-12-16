@@ -189,8 +189,9 @@ async function comer(page, log) {
     if (!t2.includes('O que queres fazer?')) {
       await page.evaluate(() => {
         const n = (s) => (s || '').replace(/\s+/g, ' ').trim();
-        const el = [...document.querySelectorAll('button, a, [role=button], div, span')]
-          .filter(e => e.offsetParent !== null && /Café|Cantina|Quiosque|Padaria|Restaurante/i.test(n(e.innerText)) && n(e.innerText).length < 60)[0];
+        const cands = [...document.querySelectorAll('button, a, [role=button], div, span')]
+          .filter(e => e.offsetParent !== null && /Paragem|candongueiro|Café|Cantina|Quiosque|Padaria|Restaurante/i.test(n(e.innerText)) && n(e.innerText).length < 60);
+        const el = cands.find(c => /Paragem|candongueiro/i.test(n(c.innerText))) || cands[0]; // paragem primeiro
         if (el) el.click();
       });
       await sleep(3000);
@@ -255,7 +256,9 @@ async function comer(page, log) {
         lugar = await page.evaluate(() => {
           const n = (s) => (s || '').replace(/\s+/g, ' ').trim();
           const cands = [...document.querySelectorAll('button, a, [role=button], div, span')]
-            .filter(e => e.offsetParent !== null && /Café|Cantina|Quiosque|Padaria|Restaurante|Mercado|Tenda/i.test(n(e.innerText)) && n(e.innerText).length < 70);
+            .filter(e => e.offsetParent !== null && /Paragem|candongueiro|Café|Cantina|Quiosque|Padaria|Restaurante|Mercado|Tenda/i.test(n(e.innerText)) && n(e.innerText).length < 70);
+          const pref = cands.find(c => /Paragem|candongueiro/i.test(n(c.innerText)));
+          if (pref) { pref.click(); return n(pref.innerText).slice(0, 40); } // paragem primeiro
           cands.sort((a, b) => n(a.innerText).length - n(b.innerText).length);
           if (cands.length) { cands[0].click(); return n(cands[0].innerText).slice(0, 40); }
           return null;
