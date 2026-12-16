@@ -21,6 +21,51 @@ async function lerJ(page) {
 
 const txt = async (page) => (await page.evaluate(() => document.body.innerText)).replace(/\n{2,}/g, '\n').trim();
 const tem = async (page, t) => (await txt(page)).includes(t);
+
+// fecha telefone/folhas/banner até o HUD do mundo ('Mapa') estar acessível
+async function fecharTudo(page) {
+  for (let i = 0; i < 5; i++) {
+    // banner de cookies — aceita (não bloqueia nada, mas limpa)
+    if (await tem(page, 'Usamos cookies')) {
+      await page.evaluate(() => {
+        const n = (s) => (s || '').replace(/\s+/g, ' ').trim();
+        const el = [...document.querySelectorAll('button, a, [role=button]')].filter(e => e.offsetParent !== null && n(e.innerText) === 'Aceitar')[0];
+        if (el) el.click();
+      });
+      await sleep(600);
+    }
+    // já no mundo com botão Mapa?
+    const mapaOk = await page.evaluate(() => {
+      const n = (s) => (s || '').replace(/\s+/g, ' ').trim();
+      return [...document.querySelectorAll('button, a, [role=button], div, span')].some(e => e.offsetParent !== null && n(e.innerText) === 'Mapa' && n(e.innerText).length < 20);
+    });
+    if (mapaOk) return true;
+    //1) fechaSheet (folhas)
+    const fechouSheet = await page.evaluate(() => { const b = document.querySelector('.fechaSheet'); if (b) { b.click(); return true; } return false; });
+    if (fechouSheet) { await sleep(1200); continue; }
+    //2) 'Fechar o telemóvel'
+    const fechouTel = await page.evaluate(() => {
+      const n = (s) => (s || '').replace(/\s+/g, ' ').trim();
+      const el = [...document.querySelectorAll('button, a, [role=button], div, span')].filter(e => e.offsetParent !== null && n(e.innerText) === 'Fechar o telemóvel')[0];
+      if (el) { el.click(); return true; }
+      return false;
+    });
+    if (fechouTel) { await sleep(1200); continue; }
+    //3) seta '‹' / voltar no canto superior esquerdo (zona fixa do telemóvel)
+    const back = await page.evaluate(() => {
+      const els = [...document.querySelectorAll('button, a, [role=button], svg, span, div')].filter(e => {
+        if (e.offsetParent === null) return false;
+        const r = e.getBoundingClientRect();
+        return r.width > 18 && r.width < 100 && r.height > 18 && r.height < 100 && r.left < 140 && r.top > 50 && r.top < 280;
+      });
+      if (els.length) { els[els.length - 1].click(); return true; }
+      return false;
+    });
+    if (back) { await sleep(1200); continue; }
+    return false; // nada para fechar
+  }
+  return false;
+}
 const poll = async (fn, ms, passo = 1500) => {
   const fim = Date.now() + ms;
   while (Date.now() < fim) { try { const v = await fn(); if (v) return v; } catch (e) {} await sleep(passo); }
@@ -76,6 +121,11 @@ function escolher(menu, estado) {
 async function comer(page, log) {
   const J = await lerJ(page);
   if (!J || J.fome >= 35) return null;
+
+  // sai de telefone/folhas PRIMEIRO — HUD/Mapa só existem no mundo (estava preso no Perfil!)
+  if (!((await txt(page)).includes('O que queres fazer?') || (await txt(page)).includes('Barriga +'))) {
+    await fecharTudo(page);
+  }
 
   // ── diálogo directo do jogo ("Vai comer!" com Comer/Aqui perto) — aparece quando fome bloqueia ──
   const temFomeDialog = (await txt(page)).includes('demasiada fome') || (await txt(page)).includes('Vai comer');
@@ -220,9 +270,8 @@ async function dormir(page, log) {
 async function passadeira(page, log) {
   const J = await lerJ(page);
   if (!J) return null;
-  // sai de folhas/interiores PRIMEIRO — Fortaleza só existe na cena de rua
-  await page.evaluate(() => { const b = document.querySelector('.fechaSheet'); if (b) b.click(); });
-  await sleep(1200);
+  // sai de telefone/folhas/interiores PRIMEIRO — Fortaleza só existe na cena de rua
+  await fecharTudo(page);
   await page.evaluate(() => { window.__tilesAuto = true; });
   let r = await page.evaluate(async () => {
     if (typeof cena === 'undefined' || typeof abrirLugar !== 'function') return 'sem-fn';

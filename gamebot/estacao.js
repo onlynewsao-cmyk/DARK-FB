@@ -152,6 +152,24 @@ async function execTurno(page, log) {
   await sleep(400);
   let iniciou = false;
   if (await tem('Desempenho') && await tem('Trabalhar')) {
+    // N-k: promoção pronta? (Perfil mostra "Chega para pedir") → pedir ANTES do turno
+    if (await tem('Chega para pedir')) {
+      const pediu = await page.evaluate(() => {
+        const n = (s) => (s || '').replace(/\s+/g, ' ').trim();
+        const alvos = [...document.querySelectorAll('button, a, [role=button]')]
+          .filter(e => e.offsetParent !== null && /Pedir (promoção|novo cargo|cargo|Júnior)/i.test(n(e.innerText)) && n(e.innerText).length < 60);
+        if (alvos.length) { alvos[0].click(); return n(alvos[0].innerText).slice(0, 40); }
+        return null;
+      });
+      if (pediu) {
+        say('promoção: botão "' + pediu + '" clicado');
+        await sleep(3000);
+        for (const x of ['Sim', 'Confirmar']) { if (await tem(x)) { await jsClick(x); await sleep(2500); break; } }
+        say('promoção: pedida — confirmar no Perfil no próximo ciclo');
+      } else {
+        say('promoção: "Chega para pedir" visível mas botão não encontrado');
+      }
+    }
     iniciou = await jsClick('Trabalhar');
     if (iniciou) say('turno: Trabalhar (Perfil) clicado — a caminhar…');
   }
