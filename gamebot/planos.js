@@ -761,4 +761,4 @@ async function jogarNegocio(page, log, minutos) {
   return { ok: true, minutos, recolheus, aindaAberto, tycoon: tycoonFim || tycoonIni };
 }
 
-module.exports = { executarPlano, lerJ, jogarNegocio };
+module.exports = { executarPlano, lerJ, jogarNegocio, fecharTudo };

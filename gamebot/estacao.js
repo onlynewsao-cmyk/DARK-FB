@@ -13,7 +13,7 @@ const fs = require('fs');
 const path = require('path');
 const { chromium, devices } = require('playwright');
 const { sleep, jsClick } = require('./lib-fast');
-const { executarPlano, lerJ, jogarNegocio } = require('./planos'); // N-m7: snapshot + rotinas; N-m9: jogar negócio
+const { executarPlano, lerJ, jogarNegocio, fecharTudo } = require('./planos'); // N-m7: snapshot + rotinas; N-m9: jogar negócio
 
 const INTERVAL_MS = parseInt(process.env.INTERVAL_MS || String(60 * 60 * 1000), 10);
 const STATUS_FILE = path.join(__dirname, 'status.json');
@@ -144,13 +144,10 @@ function decide(S) {
 async function lerEmpresas(page) {
   const click = jsClick(page);
   const t0 = async () => (await page.evaluate(() => document.body.innerText)).replace(/\n{2,}/g, '\n').trim();
-  const fechar = async () => { await page.evaluate(() => { const b = document.querySelector('.fechaSheet'); if (b) b.click(); }); await sleep(700); };
-  await fechar(); // o readState deixa Perfil aberto POR CIMA do telefone → fecha e reaproveita
-  // modais de consentimento/ads podem cobrir o HUD
-  for (const c of ['Aceitar todos', 'Aceitar', 'Continuar']) { if (await click(c)) { await sleep(900); break; } }
-  const telAberto = (await t0()).includes('Fechar o telemóvel'); // telefone já aberto (readState)
-  if (!telAberto && !await click('Telemóvel')) return { erro: 'sem-telemovel', t: (await t0()).slice(0, 140) };
-  await sleep(telAberto ? 800 : 2000);
+  const fechar = async () => { await fecharTudo(page); }; // até ver 'Mapa' = mundo
+  await fecharTudo(page); // o readState deixa Perfil/telefone abertos → volta ao mundo primeiro
+  if (!await click('Telemóvel')) return { erro: 'sem-telemovel', t: (await t0()).slice(0, 140) };
+  await sleep(2000);
   if (!await click('Empresas')) { await click('Fechar o telemóvel'); return { erro: 'sem-empresas' }; }
   await sleep(2500);
   const t = await t0();
