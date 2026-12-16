@@ -74,6 +74,31 @@ async function fecharTudo(page) {
       });
       await sleep(600);
     }
+    // erro transitório do jogo ("Não foi possível ler o progresso guardado…")
+    // — modal com "Tentar novamente" que bloqueia o ecrã; ele próprio reconhece
+    const temErroJogo = await page.evaluate(() => {
+      const t = document.body.innerText || '';
+      return t.includes('Não foi possível ler o progresso') || t.includes('Não foi possível abrir o negócio');
+    }).catch(() => false);
+    if (temErroJogo) {
+      const tentou = await page.evaluate(() => {
+        const n = (s) => (s || '').replace(/\s+/g, ' ').trim();
+        const el = [...document.querySelectorAll('button, a, [role=button]')].filter(e => e.offsetParent !== null && ['Tentar novamente', 'Tentar de novo'].includes(n(e.innerText)))[0];
+        if (el) { el.click(); return true; } return false;
+      }).catch(() => false);
+      await sleep(2500);
+      if (tentou) continue;
+      const rec = await page.evaluate(() => {
+        const n = (s) => (s || '').replace(/\s+/g, ' ').trim();
+        const el = [...document.querySelectorAll('button, a, [role=button]')].filter(e => e.offsetParent !== null && n(e.innerText) === 'Recarregar o jogo')[0];
+        if (el) { el.click(); return true; } return false;
+      }).catch(() => false);
+      if (rec) {
+        try { await page.waitForFunction(() => /Kb/.test(document.body.innerText), null, { timeout: 30000 }); } catch {}
+        await sleep(2000);
+      }
+      continue;
+    }
     // já no mundo com botão Mapa?
     const mapaOk = await page.evaluate(() => {
       const n = (s) => (s || '').replace(/\s+/g, ' ').trim();
@@ -776,6 +801,17 @@ async function jogarNegocio(page, log, minutos, alvoNome) {
     new Promise((r) => setTimeout(r, 9000)),
   ]);
   const preDeadline = Date.now() + 90000; //90s para o minigame abrir (GL lento)
+  // o jogo pode ter aberto o modal "Não foi possível ler o progresso guardado…"
+  // no próprio clique Jogar ("tenta novamente antes de jogar") — limpa e segue
+  const errAqui = await safeEv(() => {
+    const t = document.body.innerText || '';
+    return t.includes('Não foi possível ler o progresso') || t.includes('Não foi possível abrir o negócio');
+  }, 5000);
+  if (errAqui === true) {
+    say('jogar: erro do jogo ao abrir o negócio — tenta novamente');
+    await safeClick('Tentar novamente', 6000);
+    await sleep(3000);
+  }
   for (const lbl of ['Entrar na cantina', 'Entrar na discoteca', 'Entrar no salão', 'Entrar na loja', 'Entrar e gerir']) {
     if (Date.now() > preDeadline) break;
     if (await safeClick(lbl)) break;
