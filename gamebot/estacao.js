@@ -41,7 +41,7 @@ async function shotAoVivo(page, slot) {
   } catch {}
 }
 
-const launchOpts = { headless: true };
+const launchOpts = { headless: true, args: ['--disable-dev-shm-usage', '--no-sandbox', '--disable-setuid-sandbox', '--disable-gpu-sandbox'] };
 if (process.env.CHROMIUM_PATH) launchOpts.executablePath = process.env.CHROMIUM_PATH;
 
 // ── Fonte das contas: Mongo (dashboard) → fallback slots.json ──
