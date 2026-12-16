@@ -45,12 +45,15 @@ const launchOpts = { headless: true };
 if (process.env.CHROMIUM_PATH) launchOpts.executablePath = process.env.CHROMIUM_PATH;
 
 // ── Fonte das contas: Mongo (dashboard) → fallback slots.json ──
+let diagGet = ''; // diagnóstico visível no status (não temos consola do servidor)
 async function getAccounts() {
   try {
     const mongoose = require('mongoose');
+    diagGet = 'readyState=' + mongoose.connection.readyState;
     if (mongoose.connection.readyState === 1) {
       const GameAccount = require('../backend/models/GameAccount');
       const docs = await GameAccount.find({ enabled: true }).sort({ createdAt: 1 });
+      diagGet += ' docs=' + docs.length;
       if (docs.length) return docs.map((d) => ({
         id: String(d._id), name: d.name, state: d.state,
         proxy: d.proxy || '',      // IP próprio da conta (N-m6) — ctxOpts.proxy
@@ -58,7 +61,7 @@ async function getAccounts() {
         plano: d.plano || null     // plano activo do dashboard {modo, duracaoMin, fim, ...}
       }));
     }
-  } catch (e) { /* sem mongo → fallback */ }
+  } catch (e) { diagGet += ' ERRO=' + String(e && e.message || e).slice(0, 140); }
   const slotsPath = path.join(__dirname, 'slots.json');
   if (fs.existsSync(slotsPath)) {
     const cfg = JSON.parse(fs.readFileSync(slotsPath, 'utf8'));
@@ -268,6 +271,7 @@ async function runCycle() {
   try {
     const accounts = await getAccounts();
     console.log(`[estacao] ciclo: ${accounts.length} conta(s)${DRY ? ' (DRY)' : ''}`);
+    if (!accounts.length) { pushFeed(`[estacao]0 contas no ciclo · ${diagGet}`); writeStatus(relatorio); }
     for (const acc of accounts) {
       const entry = { slot: acc.name, quando: new Date().toISOString() };
       if (!acc.state) {
