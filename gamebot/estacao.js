@@ -73,6 +73,7 @@ async function renovarSessao(acc) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', apikey: SB_KEY },
       body: JSON.stringify({ refresh_token: info.val.refresh_token }),
+      signal: AbortSignal.timeout(12000), // NUNCA pendurar o ciclo à espera do Supabase
     });
     if (!res.ok) {
       const txt = await res.text().catch(() => '');
