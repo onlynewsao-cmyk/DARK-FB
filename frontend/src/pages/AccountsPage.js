@@ -33,6 +33,7 @@ function AccountsPage() {
 
   // ── planos (controlo por conta) ──
   const [planoSel, setPlanoSel] = useState({}); // accId → {modo, duracaoMin}
+  const [monId, setMonId] = useState(''); // N-m9: conta mostrada no "Ao vivo" (selector)
   const [guardando, setGuardando] = useState({}); // accId → true
 
   // ── N-m7: monitor ao vivo (imagem do jogo + cronómetros) ──
@@ -70,8 +71,9 @@ function AccountsPage() {
     return () => clearInterval(t);
   }, []);
 
-  // ── alvo do monitor: primeira conta com login ──
-  const mon = accounts.find(a => a.state && a.enabled) || accounts.find(a => a.state) || accounts[0] || null;
+  // ── alvo do monitor: conta escolhida no selector (ou a primeira com login) ──
+  const mon = (monId && accounts.find(a => a._id === monId && a.state))
+    || accounts.find(a => a.state && a.enabled) || accounts.find(a => a.state) || accounts[0] || null;
   const monSlot = mon ? (status?.slots || []).find(s => s.slot === mon.name) || mon.lastRun : null;
 
   // screenshot do ecrã do jogo — busca a cada10s (auth via interceptor axios)
@@ -292,7 +294,13 @@ function AccountsPage() {
           <h3 style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 14, flexWrap: 'wrap' }}>
             <Activity size={18} /> Ao vivo — {mon.name}
             <span style={{ fontSize: 12, opacity: 0.5, fontWeight: 400 }}>ecrã do jogo + todas as barras · actualiza 10s</span>
-            <span className="status-badge connected" style={{ marginLeft: 'auto' }}>
+            <select value={mon?._id || ''} onChange={(e) => setMonId(e.target.value)}
+              style={{ marginLeft: 'auto', background: 'var(--bg-hover)', color: 'inherit', border: '1px solid var(--border-color)', borderRadius: 8, padding: '4px 8px', fontSize: 12.5, cursor: 'pointer' }}>
+              {accounts.filter(a => a.state).map(a => (
+                <option key={a._id} value={a._id}>{a.name}</option>
+              ))}
+            </select>
+            <span className="status-badge connected">
               {mon.plano?.estado === 'activo' && mon.plano?.fim && new Date(mon.plano.fim) > agora ? '⚙ plano' : '▶ estação'}
             </span>
           </h3>
