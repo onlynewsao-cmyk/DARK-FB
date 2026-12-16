@@ -146,9 +146,11 @@ async function lerEmpresas(page) {
   const t0 = async () => (await page.evaluate(() => document.body.innerText)).replace(/\n{2,}/g, '\n').trim();
   const fechar = async () => { await page.evaluate(() => { const b = document.querySelector('.fechaSheet'); if (b) b.click(); }); await sleep(700); };
   await fechar();
-  if (!await click('Telemóvel')) return null;
+  // modais de consentimento/ads podem cobrir o HUD
+  for (const c of ['Aceitar todos', 'Aceitar', 'Continuar']) { if (await click(c)) { await sleep(900); break; } }
+  if (!await click('Telemóvel')) return { erro: 'sem-telemovel', t: (await t0()).slice(0, 120) };
   await sleep(2000);
-  if (!await click('Empresas')) { await click('Fechar o telemóvel'); return null; }
+  if (!await click('Empresas')) { await click('Fechar o telemóvel'); return { erro: 'sem-empresas' }; }
   await sleep(2500);
   const t = await t0();
   if (/noutro aparelho/.test(t)) { await fechar(); return { bloqueado: true, negocios: [] }; }
@@ -416,9 +418,10 @@ async function runCycle() {
             const emp = await lerEmpresas(page);
             if (emp && emp.negocios && emp.negocios.length) {
               entry.empresas = emp;
-              pushFeed(`${acc.name} · negócio: ${emp.negocios[0].titulo} · Caixa ${emp.negocios[0].caixa} Kb`);
+              pushFeed(`${acc.name} · negócio: ${emp.negocios[0].titulo} · Caixa ${emp.negocios[0].caixa} Kb · tipos ${emp.tipos ? emp.tipos.length : 0}`);
               try { writeStatus([...relatorio, entry]); } catch {}
             } else if (emp && emp.bloqueado) pushFeed(`${acc.name} · Empresas: noutro aparelho`);
+            else pushFeed(`${acc.name} · empresas: ${emp ? (emp.erro || 'sem negócios') : 'null'}`);
           } catch (e) { console.log(`[${acc.name}] empresas: ${String(e).slice(0, 80)}`); }
         }
         if (planoActivo && !DRY) {
