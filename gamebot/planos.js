@@ -497,6 +497,38 @@ async function investir(page, log) {
   return { r, antes: J, depois: j2 };
 }
 
+// eventos de vida (malária etc.) — escolhe a opção segura e espera o modal sair
+async function resolverEventos(page, log) {
+  const t = await txt(page);
+  if (!t.includes('Não te sentes bem')) return false;
+  const J = await lerJ(page);
+  const podePagar = J && J.kumbu >= 5000;
+  const alvo = podePagar ? 'Ir já à farmácia' : 'Aguentar e seguir o dia';
+  const ok = await page.evaluate((alvo) => {
+    const n = (s) => (s || '').replace(/\s+/g, ' ').trim();
+    const el = [...document.querySelectorAll('button, a, [role=button], div')]
+      .filter(e => e.offsetParent !== null && n(e.innerText).startsWith(alvo) && n(e.innerText).length < 160)[0];
+    if (el) {
+      const filho = [...el.querySelectorAll('button, a, [role=button], span, div')]
+        .find(x => (x.innerText || '').trim() === '›');
+      if (filho && typeof filho.click === 'function') filho.click(); else el.click();
+      return true;
+    }
+    return false;
+  }, alvo);
+  if (ok) {
+    log('evento: malária → ' + alvo + ' (a confirmar…)');
+    for (let i = 0; i < 20; i++) { // o UI reage devagar — testado: modal sai em ~10-60s
+      await sleep(3000);
+      if (!(await txt(page)).includes('Não te sentes bem')) { log('evento: resolvido ✓'); return true; }
+    }
+    log('evento: modal ainda visível — repete no próximo passo');
+    return false;
+  }
+  log('evento: malária visível mas opção não encontrada');
+  return false;
+}
+
 // ═══ PRINCIPAL ═══
 // H = { log, writeProgress, execTurno } — injetados pela estação
 async function executarPlano(page, plano, H) {
@@ -520,6 +552,9 @@ async function executarPlano(page, plano, H) {
     try {
       const J = await lerJ(page);
       if (!J) { anota('J não lido (sessão?) — espera 30s'); await sleep(30000); continue; }
+
+      // eventos de vida primeiro (malária etc. bloqueiam tudo)
+      await resolverEventos(page, log);
 
       // fim antecipado: sem energia e sem conseguir dormir
       if (plano.modo === 'trabalhar' || plano.modo === 'bilionario') {
