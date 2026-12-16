@@ -302,8 +302,15 @@ async function runCycle() {
         page.setDefaultTimeout(9000);
         page.setDefaultNavigationTimeout(20000);
 
-        await page.goto('https://vidanabanda.com/', { waitUntil: 'domcontentloaded' });
-        await page.waitForFunction(() => /Kb/.test(document.body.innerText), null, { timeout: 25000 });
+        // entra no mundo — timeout generoso +1 retry (datacenter pode ser lento)
+        let entrou = false;
+        for (let t = 0; t < 2 && !entrou; t++) {
+          await page.goto('https://vidanabanda.com/', { waitUntil: 'domcontentloaded' });
+          try {
+            await page.waitForFunction(() => /Kb/.test(document.body.innerText), null, { timeout: 45000 });
+            entrou = true;
+          } catch (e) { if (t === 1) throw e; console.log(`[${acc.name}] Kb não apareceu — retry de goto`); }
+        }
         entrouNoMundo = true; // só agora é seguro persistir o state
         await sleep(2500);
 
