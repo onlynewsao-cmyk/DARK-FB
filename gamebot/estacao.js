@@ -44,6 +44,62 @@ async function shotAoVivo(page, slot) {
 const launchOpts = { headless: true, args: ['--disable-dev-shm-usage', '--no-sandbox', '--disable-setuid-sandbox', '--disable-gpu-sandbox'] };
 if (process.env.CHROMIUM_PATH) launchOpts.executablePath = process.env.CHROMIUM_PATH;
 
+// ── SESSÃO SUPABASE: pré-voo de refresh (o token de acesso vive1h; sem isto o jogo
+//    mostra o ecrã de login e o waitForFunction('Kb') morre em45s) ──
+const SB_URL = 'https://indxyzbaiqxmawbdushb.supabase.co'; // VNB_ENV_CONFIG.supabase (página do jogo)
+const SB_KEY = 'sb_publishable_xsynrkFJhPn2HOalahpClg_iKuIRiWX';
+
+function lerExpiryFromState(st) {
+  try {
+    const obj = typeof st === 'string' ? JSON.parse(st) : st;
+    for (const o of Object.values((obj && obj.origins) || {}))
+      for (const it of (o.localStorage || []))
+        if (it.name && it.name.endsWith('-auth-token')) {
+          const j = JSON.parse(it.value);
+          return { key: it.name, exp: (j.expires_at || 0) * 1000, val: j, obj };
+        }
+  } catch {}
+  return null;
+}
+
+async function renovarSessao(acc) {
+  // devolve { estado: 'válida'|'renovada'|'EXPIRADA', msg }
+  try {
+    const info = lerExpiryFromState(acc.state);
+    if (!info) return { estado: 'EXPIRADA', msg: 'state sem auth-token' };
+    const MARGEM = 15 * 60 * 1000; // a ciclo completo pode durar ~15min
+    if (info.exp - Date.now() > MARGEM) return { estado: 'válida', msg: `expira ${new Date(info.exp).toISOString().slice(11, 19)}Z` };
+    const res = await fetch(`${SB_URL}/auth/v1/token?grant_type=refresh_token`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: SB_KEY },
+      body: JSON.stringify({ refresh_token: info.val.refresh_token }),
+    });
+    if (!res.ok) {
+      const txt = await res.text().catch(() => '');
+      const aindaValida = info.exp > Date.now();
+      if (aindaValida) return { estado: 'válida', msg: `refresh falhou (${res.status}) mas access ainda válido` };
+      return { estado: 'EXPIRADA', msg: `refresh falhou ${res.status} ${txt.slice(0, 90)}` };
+    }
+    const j = await res.json();
+    info.val.access_token = j.access_token;
+    info.val.refresh_token = j.refresh_token;
+    info.val.expires_at = j.expires_at;
+    for (const o of Object.values(info.obj.origins || {}))
+      for (const it of (o.localStorage || []))
+        if (it.name === info.key) it.value = JSON.stringify(info.val);
+    acc.state = info.obj; // o browser já recebe o state novo
+    try {
+      const mongoose = require('mongoose');
+      if (mongoose.connection.readyState === 1 && acc.id && String(acc.id).length === 24) {
+        require('../backend/models/GameAccount').findByIdAndUpdate(acc.id, { state: info.obj }).exec().catch(() => {});
+      }
+    } catch {}
+    return { estado: 'renovada', msg: `até ${new Date(j.expires_at * 1000).toISOString().slice(11, 19)}Z` };
+  } catch (e) {
+    return { estado: 'válida', msg: 'refresh erro ' + String(e).slice(0, 80) }; // segue mesmo — o access pode ainda servir
+  }
+}
+
 // ── Fonte das contas: Mongo (dashboard) → fallback slots.json ──
 let diagGet = ''; // diagnóstico visível no status (não temos consola do servidor)
 async function getAccounts() {
@@ -495,6 +551,15 @@ async function runCycle() {
         relatorio.push(entry); writeStatus(relatorio);
         continue;
       }
+      // ── PRÉ-VOO DE SESSÃO: renova o token Supabase ANTES de abrir o browser ──
+      const renov = await renovarSessao(acc);
+      if (renov.estado === 'EXPIRADA') {
+        entry.erro = 'sessão expirada: ' + renov.msg;
+        pushFeed(`${acc.name} · ⚠️ sessão do jogo expirada (${renov.msg}) — dashboard → "Pedir código" para renovar`);
+        relatorio.push(entry); writeStatus(relatorio);
+        continue;
+      }
+      if (renov.estado === 'renovada') pushFeed(`${acc.name} · sessão renovada ✓ ${renov.msg}`);
       let browser; let ctx;
       let entrouNoMundo = false; // só persiste state se entrou no mundo (nunca gravar a landing!)
       try {
@@ -608,13 +673,24 @@ async function runCycle() {
         entry.erro = String(e).slice(0, 300);
         console.error(`[${acc.name}] ERRO: ${entry.erro}`);
       } finally {
-        // N-m6: persiste a sessão actualizada — SÓ se entrou no mundo (nunca gravar a landing por cima!)
+        // N-m6: persiste a sessão actualizada — se entrou no mundo, OU se o browser
+        // tem uma sessão MAIS NOVA que a guardada (o refresh rodou e não pode perder-se)
         try {
-          if (entrouNoMundo && ctx && acc.id && String(acc.id).length === 24) {
+          if (ctx && acc.id && String(acc.id).length === 24) {
             const st = await ctx.storageState();
-            const mongoose = require('mongoose');
-            if (mongoose.connection.readyState === 1) {
-              require('../backend/models/GameAccount').findByIdAndUpdate(acc.id, { state: st }).exec().catch(() => {});
+            let grava = entrouNoMundo;
+            if (!grava) {
+              try {
+                const novo = lerExpiryFromState(st);
+                const velho = lerExpiryFromState(acc.state);
+                grava = !!(novo && novo.exp && (!velho || !velho.exp || novo.exp > velho.exp));
+              } catch {}
+            }
+            if (grava) {
+              const mongoose = require('mongoose');
+              if (mongoose.connection.readyState === 1) {
+                require('../backend/models/GameAccount').findByIdAndUpdate(acc.id, { state: st }).exec().catch(() => {});
+              }
             }
           }
         } catch {}
