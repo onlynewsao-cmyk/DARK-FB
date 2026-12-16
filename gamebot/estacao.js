@@ -267,14 +267,19 @@ async function lerEmpresas(page) {
     }
   };
   for (let i = 0; i < negocios.length; i++) {
-    const abriu = await page.evaluate((idx) => {
-      const n = (s2) => (s2 || '').replace(/\s+/g, ' ').trim();
-      const els = [...document.querySelectorAll('button, a, [role=button], div, span')]
-        .filter(e => e.offsetParent !== null && /Gerir\s*›/.test(n(e.innerText)) && n(e.innerText).length < 60);
-      els.sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top); // ordem dos cartões
-      const el = els[idx];
-      if (el) { (el.closest('button') || el).click(); return true; } return false;
-    }, i);
+    // espera activa: o botão «Gerir ›» do cartão i pode ainda não estar renderizado
+    let abriu = false;
+    for (let att = 0; att < 3 && !abriu; att++) {
+      abriu = await page.evaluate((idx) => {
+        const n = (s2) => (s2 || '').replace(/\s+/g, ' ').trim();
+        const els = [...document.querySelectorAll('button, a, [role=button], div, span')]
+          .filter(e => e.offsetParent !== null && /Gerir\s*›/.test(n(e.innerText)) && n(e.innerText).length < 60);
+        els.sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top); // ordem dos cartões
+        const el = els[idx];
+        if (el) { (el.closest('button') || el).click(); return true; } return false;
+      }, i);
+      if (!abriu) await sleep(1300);
+    }
     await sleep(2700);
     if (abriu) {
       negocios[i].gerir = await lerGerir();
@@ -288,14 +293,19 @@ async function lerEmpresas(page) {
   diagTipos.naListaAntes = (await t0()).includes('Abrir um negócio');
   diagTipos.seccao = t.includes('OS TEUS NEGÓCIOS');
   diagTipos.tam = t.length;
-  const abriuAbrir = await page.evaluate(() => {
-    const n = (s) => (s || '').replace(/\s+/g, ' ').trim();
-    const cands = [...document.querySelectorAll('button, a, [role=button], div, span')]
-      .filter(e => e.offsetParent !== null && n(e.innerText).includes('Abrir um negócio') && n(e.innerText).length < 90);
-    cands.sort((a, b) => n(a.innerText).length - n(b.innerText).length);
-    const el = cands[0];
-    if (el) { (el.closest('button') || el).click(); return true; } return false;
-  });
+  // espera activa: a lista pesada demora a pôr o botão «Abrir um negócio»
+  let abriuAbrir = false;
+  for (let i = 0; i < 5 && !abriuAbrir; i++) {
+    abriuAbrir = await page.evaluate(() => {
+      const n = (s) => (s || '').replace(/\s+/g, ' ').trim();
+      const cands = [...document.querySelectorAll('button, a, [role=button], div, span')]
+        .filter(e => e.offsetParent !== null && n(e.innerText).includes('Abrir um negócio') && n(e.innerText).length < 90);
+      cands.sort((a, b) => n(a.innerText).length - n(b.innerText).length);
+      const el = cands[0];
+      if (el) { (el.closest('button') || el).click(); return true; } return false;
+    });
+    if (!abriuAbrir) await sleep(1400);
+  }
   await sleep(2500);
   if (abriuAbrir) {
     const at = String(await page.evaluate(() => document.body.innerText).catch(() => '')).replace(/\n{2,}/g, '\n');
