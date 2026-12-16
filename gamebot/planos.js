@@ -719,25 +719,25 @@ async function jogarNegocio(page, log, minutos) {
   let tycoonIni = null, tycoonFim = null;
   try { tycoonIni = await lerTycoon(); say(`tycoon: nível ${tycoonIni.nivel} · faltam ${tycoonIni.faltam} clientes · recolher ${tycoonIni.recolher}`); } catch (e) {}
 
-  const cdp = await page.context().newCDPSession(page);
+  // DRAG com MOUSE (CDP touch pendura no servidor; mouse provado local ✓)
   const drag = async (x1, y1, x2, y2, ms) => {
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x1, y: y1 }] });
-    await sleep(60);
-    const steps = 12, per = Math.max(40, Math.round(ms / steps));
+    await page.mouse.move(x1, y1);
+    await page.mouse.down();
+    const steps = 10, per = Math.max(40, Math.round(ms / steps));
     for (let i = 1; i <= steps; i++) {
-      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x1 + (x2 - x1) * i / steps, y: y1 + (y2 - y1) * i / steps }] });
+      await page.mouse.move(x1 + (x2 - x1) * i / steps, y1 + (y2 - y1) * i / steps);
       await sleep(per);
     }
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    await sleep(400);
+    await page.mouse.up();
+    await sleep(350);
   };
   const W = await page.evaluate(() => window.innerWidth);
   const H = await page.evaluate(() => window.innerHeight);
   const cx = Math.round(W / 2), cy = Math.round(H / 2);
   const rotas = [
-    { dx: 0, dy: -150, ms: 2600 }, { dx: 0, dy: 150, ms: 3000 },
-    { dx: -150, dy: 0, ms: 2600 }, { dx: 150, dy: 0, ms: 2600 },
-    { dx: -110, dy: -110, ms: 2200 }, { dx: 110, dy: 110, ms: 2200 },
+    { dx: 0, dy: -150, ms: 1400 }, { dx: 0, dy: 150, ms: 1600 },
+    { dx: -150, dy: 0, ms: 1400 }, { dx: 150, dy: 0, ms: 1400 },
+    { dx: -110, dy: -110, ms: 1200 }, { dx: 110, dy: 110, ms: 1200 },
   ];
   const fim = Date.now() + minutos * 60000;
   let tick = 0, recolheus = 0;
@@ -752,13 +752,30 @@ async function jogarNegocio(page, log, minutos) {
       const r = rotas[tick % rotas.length];
       await drag(cx, cy, cx + r.dx, cy + r.dy, r.ms);
       if (tick % 6 === 0) { for (const b of ['Continuar', 'OK', 'Avançar']) await click(b); }
-      if (tick % 10 === 0) {
+      if (tick % 5 === 0) {
         try { const tc2 = await lerTycoon(); say(`a servir: nível ${tc2.nivel || '?'} · faltam ${tc2.faltam || '?'} clientes · recolher ${tc2.recolher || 0}`); } catch (e) {}
       }
     } catch (e) { say('jogar: tick erro ' + String(e && e.message || e).slice(0, 60)); }
   }
+  try { tycoonFim = await lerTycoon(); } catch (e) {} // lê o medidor ANTES de sair
+  // sair do tycoon: 'Sair' → Sim; senão ✕ (topo) / Escape
+  try {
+    await page.evaluate(() => { const bb = [...document.querySelectorAll('button')].find(e => (e.innerText || '').trim() === 'Sair' && e.offsetParent !== null); if (bb) bb.click(); });
+    await sleep(1400);
+    await click('Sim'); await sleep(1800);
+    let aberto = await page.evaluate(() => !!document.querySelector('#tycoon'));
+    if (aberto) {
+      await page.evaluate(() => {
+        const n = (s) => (s || '').replace(/\s+/g, ' ').trim();
+        const x = [...document.querySelectorAll('button, [role=button], div, span')].filter(e => e.offsetParent !== null && ['\u2715', '\u00d7', 'X', 'Fechar', 'Sair'].includes(n(e.innerText)) && n(e.innerText).length < 6)[0];
+        if (x) (x.closest('button') || x).click();
+      });
+      await sleep(1500);
+      aberto = await page.evaluate(() => !!document.querySelector('#tycoon'));
+      if (aberto) { await page.keyboard.press('Escape'); await sleep(1500); }
+    }
+  } catch (e) {}
   const aindaAberto = await page.evaluate(() => !!document.querySelector('#tycoon'));
-  try { tycoonFim = await lerTycoon(); } catch (e) {}
   say(`jogar: fim (${recolheus}x recolher · nível ${tycoonFim && tycoonFim.nivel} · faltam ${tycoonFim && tycoonFim.faltam}${aindaAberto ? ' · ainda aberto → fechar' : ''})`);
   await fecharTudo(page);
   return { ok: true, minutos, recolheus, aindaAberto, tycoon: tycoonFim || tycoonIni };
