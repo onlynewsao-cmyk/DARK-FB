@@ -18,6 +18,30 @@ const DURACOES = [
   { min: 120, label: '2 horas' }, { min: 240, label: '4 horas' }
 ];
 
+// N-m9: tipos reais das empresas (TIPOS_EMP do jogo) — o bot envia `tipo` (id) + `tamanho`
+const TIPO_EMP = {
+  cantina: { nome: 'Cantina', e: '🍲' },
+  salao: { nome: 'Salão de beleza', e: '💇' },
+  loja: { nome: 'Loja de bairro', e: '🛒' },
+  candongueiros: { nome: 'Frota de candongueiros', e: '🚐' },
+  discoteca: { nome: 'Discoteca', e: '💃' },
+  construtora: { nome: 'Construtora', e: '🏗️' },
+  importadora: { nome: 'Importadora', e: '📦' },
+  petrolifera: { nome: 'Serviços petrolíferos', e: '🛢️' },
+  porto: { nome: 'Porto privado e logística', e: '⚓' },
+  telecom: { nome: 'Operadora de telecomunicações', e: '📡' },
+};
+const TAM_EMP = { quiosque: '🏪', loja: '🏬', plaza: '🏢' };
+// parser de caixa: '734.752 Kb' →734752 · '3,5M kumbu' →3500000
+const kbDe = (s) => {
+  const t = String(s || '');
+  const mm = t.match(/([\d.,]+)\s*M\b/i);
+  if (mm) return Math.round(parseFloat(mm[1].replace(/\./g, '').replace(',', '.')) * 1e6);
+  const m2 = t.match(/([\d.,]+)/);
+  if (!m2) return null;
+  return Math.round(parseFloat(m2[1].replace(/\./g, '').replace(',', '.')));
+};
+
 function AccountsPage() {
   const [accounts, setAccounts] = useState([]);
   const [status, setStatus] = useState(null);
@@ -428,7 +452,18 @@ function AccountsPage() {
           {/* ═══ N-m9 — OS TEUS NEGÓCIOS: caixa + MEDIDOR tycoon + lucros + tipos ═══ */}
           {(monSlot?.empresas?.negocios || []).length > 0 && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 14 }}>
-              <div style={{ fontSize: 12, fontWeight: 700, opacity: 0.7, textTransform: 'uppercase', letterSpacing: 1 }}>🏢 Os teus negócios</div>
+              {(() => {
+                const negs = monSlot.empresas.negocios || [];
+                const total = negs.reduce((s, x) => s + (kbDe(x.caixa) || 0), 0);
+                const nJog = negs.filter(x => x.jogavel).length;
+                return (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: 12, fontWeight: 700, opacity: 0.85, textTransform: 'uppercase', letterSpacing: 1 }}>
+                    <span>🏢 Os teus negócios</span>
+                    <span style={{ background: 'var(--bg-hover)', padding: '2px 10px', borderRadius: 12, border: '1px solid var(--border-color)', fontSize: 11.5, textTransform: 'none', letterSpacing: 0 }}>💰 por recolher: <strong>{total.toLocaleString('pt-PT')}</strong> Kb</span>
+                    <span style={{ background: 'var(--bg-hover)', padding: '2px 10px', borderRadius: 12, border: '1px solid var(--border-color)', fontSize: 11.5, textTransform: 'none', letterSpacing: 0 }}>🎮 {nJog}/{negs.length} com minijogo</span>
+                  </div>
+                );
+              })()}
               {monSlot.empresas.negocios.map((n, i) => {
                 const kb = (s) => { const v = Number(String(s || '').replace(/\./g, '').replace(',', '.')); return isNaN(v) ? null : v; };
                 const fmt = (v) => v == null ? '?' : v.toLocaleString('pt-PT');
@@ -439,15 +474,30 @@ function AccountsPage() {
                 const tc = monSlot?.tycoon;
                 return (
                   <div key={i} style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 13, background: 'rgba(62,207,142,0.06)', border: '1px solid rgba(62,207,142,0.3)', padding: '10px 12px', borderRadius: 10 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                       <Store size={16} color="#3ecf8e" />
-                      <strong>{n.titulo}</strong>
+                      {/* tipo REAL (Cantina, Loja de bairro…) — fallback para o tamanho nos dados antigos */}
+                      <strong>{n.tipo && TIPO_EMP[n.tipo] ? `${TIPO_EMP[n.tipo].e} ${TIPO_EMP[n.tipo].nome}` : n.titulo}</strong>
+                      {n.tamanho && (
+                        <span style={{ background: 'var(--bg-hover)', padding: '1px 8px', borderRadius: 12, border: '1px solid var(--border-color)', fontSize: 11.5, opacity: 0.85 }}>
+                          {TAM_EMP[n.tamanho] || '📏'} {n.tamanho}
+                        </span>
+                      )}
                       <span style={{ opacity: 0.75 }}>“{n.nome}”</span>
+                      {n.bairro && <span style={{ fontSize: 11.5, opacity: 0.65 }}>📍 {n.bairro}</span>}
+                      {n.jogavel === true && (
+                        <span style={{ background: 'rgba(62,207,142,0.15)', padding: '1px 8px', borderRadius: 12, border: '1px solid rgba(62,207,142,0.5)', fontSize: 11.5, fontWeight: 700 }}>🎮 Minijogo</span>
+                      )}
+                      {n.jogavel === false && (
+                        <span style={{ background: 'var(--bg-hover)', padding: '1px 8px', borderRadius: 12, border: '1px solid var(--border-color)', fontSize: 11.5, opacity: 0.6 }}>sem minijogo · turnos</span>
+                      )}
                       <span style={{ marginLeft: 'auto', fontVariantNumeric: 'tabular-nums' }}>🏦 <strong>{n.caixa}</strong> no caixa</span>
-                      <button className="btn btn-secondary" onClick={jogarAgora} disabled={jogando}
-                        style={{ display: 'inline-flex', gap: 6, alignItems: 'center', padding: '5px 12px', fontSize: 12.5 }}>
-                        {jogando ? <Loader2 size={14} className="spin" /> : <Gamepad2 size={14} />} Jogar10min
-                      </button>
+                      {n.jogavel !== false && (
+                        <button className="btn btn-secondary" onClick={jogarAgora} disabled={jogando}
+                          style={{ display: 'inline-flex', gap: 6, alignItems: 'center', padding: '5px 12px', fontSize: 12.5 }}>
+                          {jogando ? <Loader2 size={14} className="spin" /> : <Gamepad2 size={14} />} Jogar10min
+                        </button>
+                      )}
                     </div>
 
                     {/* MEDIDOR do minijogo (o "X/Y" que enche ao servir clientes) */}

@@ -555,6 +555,7 @@ async function executarPlano(page, plano, H) {
   };
   anota('plano iniciado (duração ' + plano.duracaoMin + ' min)');
   let espera = 0;
+  let tycoonNaoSuporta = null; // N-m9: true = nenhum negócio com minijogo nesta sessão (não repete)
 
   while (Date.now() < fim) {
     try {
@@ -626,6 +627,22 @@ async function executarPlano(page, plano, H) {
           continue;
         }
         espera = 0;
+        // N-m9:1º o minijogo do PRÓPRIO negócio (só tipos com botão Jogar); se não suportar → passadeira
+        if (tycoonNaoSuporta !== true) {
+          const jt = await jogarNegocio(page, log, 10);
+          if (jt && jt.ok) {
+            prog.passos++;
+            anota(`tycoon ok (${prog.passos}) — nível ${jt.tycoon && jt.tycoon.nivel != null ? jt.tycoon.nivel : '?'} · recolheus ${jt.recolheus || 0}`);
+            await sleep(30000);
+            continue;
+          }
+          if (jt && jt.motivo === 'sem-jogar') {
+            tycoonNaoSuporta = true;
+            anota('nenhum negócio com minijogo — sigo com passadeira');
+          } else {
+            anota('tycoon: ' + (jt && jt.motivo ? jt.motivo : 'falhou') + ' — tento passadeira');
+          }
+        }
         const r = await passadeira(page, log);
         prog.passos++;
         anota(r ? `passadeira ok (${prog.passos}) — forma ${r.antes.forma}→${r.depois.forma}` : 'passadeira indisponível — retry 60s');
@@ -689,7 +706,11 @@ async function jogarNegocio(page, log, minutos) {
   await sleep(2500);
   if (!await click('Jogar')) { say('jogar: sem botão Jogar'); await fecharTudo(page); return { ok: null, motivo: 'sem-jogar' }; }
   await sleep(2500);
-  await click('Entrar na cantina'); await sleep(1000);
+  // rótulo certo do tipo do negócio (só4 têm minijogo) — tenta todos
+  for (const lbl of ['Entrar na cantina', 'Entrar na discoteca', 'Entrar no salão', 'Entrar na loja', 'Entrar e gerir']) {
+    if (await click(lbl)) break;
+  }
+  await sleep(1000);
   await click('Sim'); await sleep(1500);
   let dentro = false;
   for (let i = 0; i < 15; i++) {

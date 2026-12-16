@@ -172,6 +172,43 @@ async function lerEmpresas(page) {
     negocios.push({ titulo: m[1].trim(), nome: m[2].trim(), ultimoFecho: (m[3] || '').trim(), caixa: m[4].trim() });
   }
 
+  // ── N-m9: tipo REAL do negócio (ícone do cartão) + tamanho + jogável + bairro ──
+  // o titulo da regex acima é só o TAMANHO (Loja/Quiosque/Plaza) — o tipo vem do i[data-n]
+  const TIPO_POR_IC = { fome: 'cantina', eu: 'salao', carrinho: 'loja', autocarro: 'candongueiros', musica: 'discoteca', empresas: 'construtora', caixa: 'importadora' };
+  const TIPO_POR_EMO = { '🍲': 'cantina', '💇': 'salao', '🛒': 'loja', '🚐': 'candongueiros', '💃': 'discoteca', '🏗': 'construtora', '📦': 'importadora', '🛢': 'petrolifera', '⚓': 'porto', '📡': 'telecom' };
+  try {
+    const meta = await page.evaluate(() => {
+      const nrm = (s) => (s || '').replace(/\s+/g, ' ').trim();
+      const rels = [...document.querySelectorAll('[data-e]')].filter(e => e.offsetParent !== null);
+      return rels.map(r => {
+        const spans = r.querySelectorAll('.lbl > span');
+        const s1 = spans[0], s2 = spans[1];
+        const icEl = s1 ? s1.querySelector('i[data-n]') : null;
+        const t1 = nrm(s1 ? s1.innerText : '');
+        const emo = t1.match(/^(\p{Extended_Pictographic}\uFE0F?)/u);
+        const t2 = nrm(s2 ? s2.innerText : '');
+        const partes = t2.split('·');
+        return {
+          icone: icEl ? icEl.getAttribute('data-n') : null,
+          emoji: emo ? emo[1] : null,
+          nome: t1.replace(/^\p{Extended_Pictographic}\uFE0F?\s*/u, ''),
+          tamanho: (partes[0] || '').replace(/^[🏪🏬🏢]\s*/, '').trim(),
+          bairro: (partes[1] || '').replace(/^📍\s*/, '').trim() || null,
+          jogavel: /\bJogar\b/.test(nrm(r.innerText)),
+        };
+      });
+    });
+    for (const neg of negocios) {
+      const m2 = meta.find(x => x.nome && neg.nome && x.nome.localeCompare(neg.nome, 'pt', { sensitivity: 'base' }) === 0);
+      if (!m2) continue;
+      const emoKey = (m2.emoji || '').replace(/\uFE0F/g, '');
+      neg.tipo = (m2.icone && TIPO_POR_IC[m2.icone]) || TIPO_POR_EMO[emoKey] || null;
+      neg.tamanho = m2.tamanho || null;
+      neg.bairro = m2.bairro || null;
+      neg.jogavel = !!m2.jogavel;
+    }
+  } catch (e) { /* fallback: fica só com titulo/tamanho */ }
+
   // ── GERIR de CADA negócio (lucro/dia, máximo, fama, filiais, tycoon…) ──
   const lerGerir = async () => {
     const g = String(await page.evaluate(() => document.body.innerText).catch(() => '')).replace(/\n{2,}/g, '\n');
@@ -448,8 +485,9 @@ async function runCycle() {
             const emp = await lerEmpresas(page);
             if (emp && !emp.bloqueado && !emp.erro) {
               entry.empresas = emp;
-              if (emp.negocios.length) {
-                pushFeed(`${acc.name} · ${emp.negocios.length} negócio(s): ` + emp.negocios.map((x) => `${x.titulo}“${x.nome}”=${x.caixa}`).join(' · ') + ` · tipos ${emp.tipos ? emp.tipos.length : 0}`);
+          if (emp.negocios.length) {
+            const TN = { cantina: 'Cantina', salao: 'Salão', loja: 'Loja de bairro', candongueiros: 'Frota', discoteca: 'Discoteca', construtora: 'Construtora', importadora: 'Importadora', petrolifera: 'Petrolíferos', porto: 'Porto', telecom: 'Telecom' };
+            pushFeed(`${acc.name} · ${emp.negocios.length} negócio(s): ` + emp.negocios.map((x) => `${x.tipo ? (TN[x.tipo] || x.tipo) : x.titulo}“${x.nome}”=${x.caixa}${x.jogavel ? ' 🎮' : ''}`).join(' · ') + ` · tipos ${emp.tipos ? emp.tipos.length : 0}`);
               } else {
                 pushFeed(`${acc.name} · empresas: vazio · diag ${JSON.stringify(emp.diag || {})}`);
               }
