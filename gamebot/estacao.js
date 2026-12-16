@@ -145,11 +145,12 @@ async function lerEmpresas(page) {
   const click = jsClick(page);
   const t0 = async () => (await page.evaluate(() => document.body.innerText)).replace(/\n{2,}/g, '\n').trim();
   const fechar = async () => { await page.evaluate(() => { const b = document.querySelector('.fechaSheet'); if (b) b.click(); }); await sleep(700); };
-  await fechar();
+  await fechar(); // o readState deixa Perfil aberto POR CIMA do telefone → fecha e reaproveita
   // modais de consentimento/ads podem cobrir o HUD
   for (const c of ['Aceitar todos', 'Aceitar', 'Continuar']) { if (await click(c)) { await sleep(900); break; } }
-  if (!await click('Telemóvel')) return { erro: 'sem-telemovel', t: (await t0()).slice(0, 120) };
-  await sleep(2000);
+  const telAberto = (await t0()).includes('Fechar o telemóvel'); // telefone já aberto (readState)
+  if (!telAberto && !await click('Telemóvel')) return { erro: 'sem-telemovel', t: (await t0()).slice(0, 140) };
+  await sleep(telAberto ? 800 : 2000);
   if (!await click('Empresas')) { await click('Fechar o telemóvel'); return { erro: 'sem-empresas' }; }
   await sleep(2500);
   const t = await t0();
