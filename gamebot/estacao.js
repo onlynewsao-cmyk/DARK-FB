@@ -358,7 +358,7 @@ async function lerEmpresas(page) {
   // garante a lista visível (o ecrã pode ter ficado em branco a sair do Gerir)
   const temLista = async () => (await t0()).includes('OS TEUS NEGÓCIOS');
   if (!(await temLista())) {
-    await fecharTudo(page);
+    await Promise.race([fecharTudo(page).catch(() => {}), new Promise((r) => setTimeout(r, 20000))]);
     if (await click('Telemóvel')) { await sleep(1800); await click('Empresas'); }
     for (let i = 0; i < 14 && !(await temLista()); i++) {
       // erro transitório do jogo → "Tentar novamente" e segue à espera

@@ -726,13 +726,18 @@ async function jogarNegocio(page, log, minutos, alvoNome) {
   }, t);
   // abre Empresas com confirmação da secção (o ecrã pode ficar em branco após o Gerir)
   const abrirEmpresas = async () => {
-    await fecharTudo(page);
-    if (!await click('Telemóvel')) return 'sem-telemovel';
+    await Promise.race([fecharTudo(page).catch(() => {}), new Promise((r) => setTimeout(r, 20000))]);
+    const rT = await Promise.race([click('Telemóvel'), new Promise((x) => setTimeout(() => x(false), 8000))]);
+    if (rT !== true) return 'sem-telemovel';
     await sleep(2000);
-    if (!await click('Empresas')) return 'sem-empresas';
+    const rE = await Promise.race([click('Empresas'), new Promise((x) => setTimeout(() => x(false), 8000))]);
+    if (rE !== true) return 'sem-empresas';
     for (let i = 0; i < 14; i++) {
       await sleep(1500);
-      const t = await page.evaluate(() => document.body.innerText).catch(() => '');
+      const t = await Promise.race([
+        page.evaluate(() => document.body.innerText).catch(() => ''),
+        new Promise((r) => setTimeout(() => r(''), 6000)),
+      ]) || '';
       if (t.includes('OS TEUS NEGÓCIOS')) return 'ok';
       // erro transitório do jogo no carregamento ("Não foi possível carregar os
       // negócios") — clica "Tentar novamente" e continua à espera
@@ -780,7 +785,12 @@ async function jogarNegocio(page, log, minutos, alvoNome) {
     }
     await sleep(att === 0 ? 2500 : 1500);
     for (let i = 0; i < 5 && estado !== 'ok'; i++) {
-      estado = await clickJogar(alvoNome);
+      const rJ = await Promise.race([
+        clickJogar(alvoNome),
+        new Promise((x) => setTimeout(() => x('timeout'), 8000)),
+      ]);
+      // timeout = o clique foi ENVIADO mas o handler do jogo bloqueou o retorno
+      estado = rJ === 'timeout' ? 'ok' : rJ;
       if (estado !== 'ok') await sleep(1500);
     }
     if (estado === 'sem-alvo') break; // o negócio pedido não tem minijogo — não insiste
@@ -789,7 +799,8 @@ async function jogarNegocio(page, log, minutos, alvoNome) {
     const msg = estado === 'sem-alvo'
       ? `jogar: "${alvoNome}" não tem minijogo (só turnos)`
       : (alvoNome ? `jogar: "${alvoNome}" — lista sem botões Jogar` : 'jogar: sem botão Jogar (nenhum negócio com minijogo)');
-    say(msg); await fecharTudo(page);
+    say(msg);
+    await Promise.race([fecharTudo(page).catch(() => {}), new Promise((r) => setTimeout(r, 15000))]);
     return { ok: null, motivo: estado === 'sem-alvo' ? 'alvo-sem-jogar' : 'sem-jogar' };
   }
   await sleep(2500);
