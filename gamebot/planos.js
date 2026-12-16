@@ -828,7 +828,7 @@ async function jogarNegocio(page, log, minutos, alvoNome) {
     fecharTudo(page).catch(() => {}),
     new Promise((r) => setTimeout(r, 9000)),
   ]);
-  const preDeadline = Date.now() + 90000; //90s para o minigame abrir (GL lento)
+  const preDeadline = Date.now() + 240000; //4min — o GL do servidor é lento a abrir a sala
   // o jogo pode ter aberto o modal "Não foi possível ler o progresso guardado…"
   // no próprio clique Jogar ("tenta novamente antes de jogar") — limpa e segue
   const errAqui = await safeEv(() => {
@@ -846,12 +846,35 @@ async function jogarNegocio(page, log, minutos, alvoNome) {
   }
   await sleep(1000);
   await safeClick('Sim'); await sleep(1200);
+  // ── ENTRAR:1) directo (span «Jogar» → abrirTycoon);2) fallback PROVADO à mão:
+  //    cartão → detalhe → «Entrar na discoteca»;3) espera total até4min ──
   let dentro = false;
-  while (Date.now() < preDeadline && !dentro) {
-    dentro = await safeEv(() => !!document.querySelector('#tycoon'), 5000) === true;
-    if (!dentro) await sleep(2000);
+  const esperarTycoon = async (msTotal) => {
+    const fim = Date.now() + msTotal;
+    while (Date.now() < fim && !dentro) {
+      dentro = await safeEv(() => !!document.querySelector('#tycoon'), 5000) === true;
+      if (!dentro) await sleep(2000);
+    }
+    return dentro;
+  };
+  await esperarTycoon(12000);
+  if (!dentro && alvoNome) {
+    say('jogar: directo não abriu — tenta cartão → detalhe → Entrar');
+    await page.evaluate((alvo) => {
+      const n = (s) => (s || '').replace(/\s+/g, ' ').trim();
+      const cards = [...document.querySelectorAll('[data-emp]')].filter(e => e.offsetParent !== null && n(e.innerText).includes(alvo));
+      if (cards[0]) { cards[0].click(); return true; } return false;
+    }, alvoNome).catch(() => {});
+    await sleep(3000);
+    for (const lbl of ['Entrar na discoteca', 'Entrar na cantina', 'Entrar no salão', 'Entrar na loja', 'Entrar e gerir']) {
+      if (await safeClick(lbl, 7000)) break;
+      await sleep(700);
+    }
+    await safeClick('Sim', 5000); await sleep(1500);
+    await esperarTycoon(Math.max(30000, preDeadline - Date.now()));
   }
-  if (!dentro) { say('jogar: tycoon não abriu em90s (renderer lento/bloqueado)'); await safeFechar(); return { ok: null, motivo: 'nao-entrou' }; }
+  if (!dentro) await esperarTycoon(Math.max(0, preDeadline - Date.now()));
+  if (!dentro) { say('jogar: tycoon não abriu em4min (renderer do servidor)'); await safeFechar(); return { ok: null, motivo: 'nao-entrou' }; }
   say(`jogar: dentro do tycoon — ${minutos} min a servir`);
   await sleep(2500);
   for (const b of ['Continuar', 'OK', 'Avançar', 'Fechar']) await safeClick(b, 5000); // modais de tutorial
@@ -871,6 +894,8 @@ async function jogarNegocio(page, log, minutos, alvoNome) {
     try { if (window.filaCaixaTycoon && Object.keys(window.filaCaixaTycoon).length) out.fila = JSON.stringify(window.filaCaixaTycoon).slice(0, 200); } catch (e) {}
     // N-m9: rank da empresa no minijogo (chip 🏆 do tycoon: "3.º · semana")
     try { out.rank = ((document.querySelector('#tyRankT') || {}).innerText || '').trim() || null; } catch (e) {}
+    // N-m9: DINHEIRO DO DIA — "Para a empresa hoje:29.858 Kb /1.148.400 Kb"
+    try { const mH = t.match(/Para a empresa hoje:\s*([\d.,]+)\s*\/\s*([\d.,]+)/); if (mH) out.hoje = mH[1] + ' de ' + mH[2]; } catch (e) {}
     return out;
   });
   let tycoonIni = null, tycoonFim = null;
