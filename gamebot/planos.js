@@ -704,7 +704,13 @@ async function jogarNegocio(page, log, minutos) {
   await sleep(2000);
   if (!await click('Empresas')) { say('jogar: sem Empresas no telemóvel'); await fecharTudo(page); return { ok: null, motivo: 'sem-empresas' }; }
   await sleep(2500);
-  if (!await click('Jogar')) { say('jogar: sem botão Jogar'); await fecharTudo(page); return { ok: null, motivo: 'sem-jogar' }; }
+  // lista pesada: espera activa pelo botão «Jogar» (só existe em cartões com minijogo)
+  let temJogar = false;
+  for (let i = 0; i < 7; i++) {
+    await sleep(1500);
+    if (await click('Jogar')) { temJogar = true; break; }
+  }
+  if (!temJogar) { say('jogar: sem botão Jogar (nenhum negócio com minijogo ou lista lenta)'); await fecharTudo(page); return { ok: null, motivo: 'sem-jogar' }; }
   await sleep(2500);
   // rótulo certo do tipo do negócio (só4 têm minijogo) — tenta todos
   for (const lbl of ['Entrar na cantina', 'Entrar na discoteca', 'Entrar no salão', 'Entrar na loja', 'Entrar e gerir']) {
