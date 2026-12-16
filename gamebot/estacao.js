@@ -287,6 +287,7 @@ async function runCycle() {
         continue;
       }
       let browser; let ctx;
+      let entrouNoMundo = false; // só persiste state se entrou no mundo (nunca gravar a landing!)
       try {
         browser = await chromium.launch(launchOpts);
         const ctxOpts = { ...devices['Pixel 7'], locale: 'pt-PT', storageState: acc.state };
@@ -303,6 +304,7 @@ async function runCycle() {
 
         await page.goto('https://vidanabanda.com/', { waitUntil: 'domcontentloaded' });
         await page.waitForFunction(() => /Kb/.test(document.body.innerText), null, { timeout: 25000 });
+        entrouNoMundo = true; // só agora é seguro persistir o state
         await sleep(2500);
 
         const S = await readState(page);
@@ -349,9 +351,9 @@ async function runCycle() {
         entry.erro = String(e).slice(0, 300);
         console.error(`[${acc.name}] ERRO: ${entry.erro}`);
       } finally {
-        // N-m6: persiste a sessão actualizada (cookies renovados) de volta à conta — sessão não envelhece
+        // N-m6: persiste a sessão actualizada — SÓ se entrou no mundo (nunca gravar a landing por cima!)
         try {
-          if (ctx && acc.id && String(acc.id).length === 24) {
+          if (entrouNoMundo && ctx && acc.id && String(acc.id).length === 24) {
             const st = await ctx.storageState();
             const mongoose = require('mongoose');
             if (mongoose.connection.readyState === 1) {
