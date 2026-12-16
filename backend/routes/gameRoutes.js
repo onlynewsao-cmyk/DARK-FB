@@ -119,7 +119,10 @@ router.post('/accounts/request-code', async (req, res) => {
       try { await pendingLogins.get(mail).browser.close(); } catch {}
       pendingLogins.delete(mail);
     }
-    const browser = await chromium.launch({ headless: true });
+    // N-m9 fix: no Render não há chromium em ~/.cache — usa CHROMIUM_PATH (igual ao gamebot)
+    const otpLaunch = { headless: true };
+    if (process.env.CHROMIUM_PATH) otpLaunch.executablePath = process.env.CHROMIUM_PATH;
+    const browser = await chromium.launch(otpLaunch);
     const ctx = await browser.newContext({ ...devices['Pixel 7'], locale: 'pt-PT', hasTouch: true });
     const page = await ctx.newPage();
     await page.route('**/*', (route) => {

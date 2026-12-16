@@ -350,7 +350,7 @@ async function runCycle() {
         // ── N-m6: se a conta tem PLANO activo do dashboard → rotina dedicada (em vez de1 turno) ──
         const planoActivo = acc.plano && acc.plano.modo && acc.plano.fim && new Date(acc.plano.fim).getTime() > Date.now();
         // N-m9: sem plano nem pedido de jogo → lê os negócios (caixa etc.) para o dashboard
-        if (!planActivo && !DRY && !acc.jogarEmpresa) {
+        if (!planoActivo && !DRY && !acc.jogarEmpresa) {
           try {
             const emp = await lerEmpresas(page);
             if (emp && emp.negocios && emp.negocios.length) {
@@ -360,7 +360,7 @@ async function runCycle() {
             } else if (emp && emp.bloqueado) pushFeed(`${acc.name} · Empresas: noutro aparelho`);
           } catch (e) { console.log(`[${acc.name}] empresas: ${String(e).slice(0, 80)}`); }
         }
-        if (planActivo && !DRY) {
+        if (planoActivo && !DRY) {
           entry.recomendacao = `PLANO · ${acc.plano.modo} até ${new Date(acc.plano.fim).toTimeString().slice(0, 5)}`;
           const writeProgress = (prog) => {
             entry.plano = prog;
