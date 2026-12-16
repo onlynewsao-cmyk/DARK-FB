@@ -752,6 +752,9 @@ async function jogarNegocio(page, log, minutos) {
       const r = rotas[tick % rotas.length];
       await drag(cx, cy, cx + r.dx, cy + r.dy, r.ms);
       if (tick % 6 === 0) { for (const b of ['Continuar', 'OK', 'Avançar']) await click(b); }
+      if (tick % 10 === 0) {
+        try { const tc2 = await lerTycoon(); say(`a servir: nível ${tc2.nivel || '?'} · faltam ${tc2.faltam || '?'} clientes · recolher ${tc2.recolher || 0}`); } catch (e) {}
+      }
     } catch (e) { say('jogar: tick erro ' + String(e && e.message || e).slice(0, 60)); }
   }
   const aindaAberto = await page.evaluate(() => !!document.querySelector('#tycoon'));

@@ -58,7 +58,10 @@ async function getAccounts() {
     diagGet = (diagGet ? diagGet + ' ' : '') + 'readyState=' + mongoose.connection.readyState;
     if (mongoose.connection.readyState === 1) {
       const GameAccount = require('../backend/models/GameAccount');
-      const docs = await GameAccount.find({ enabled: true }).sort({ createdAt: 1 });
+      const docs = await Promise.race([
+        GameAccount.find({ enabled: true }).sort({ createdAt: 1 }),
+        new Promise((_, rej) => setTimeout(() => rej(new Error('find timeout8s')), 8000)),
+      ]);
       diagGet += ' docs=' + docs.length;
       if (docs.length) return docs.map((d) => ({
         id: String(d._id), name: d.name, state: d.state,
@@ -463,8 +466,15 @@ async function runCycle() {
         } else if (acc.jogarEmpresa && !DRY) {
           // N-m9: pedido do dashboard → joga no próprio negócio (minigame tycoon)10 min
           entry.recomendacao = 'JOGAR · negócio (minigame10 min)';
+          entry.execucao = { ok: true, ultimo: 'a entrar no tycoon…' };
           pushFeed(`${acc.name} · jogar negócio: a entrar…`);
-          entry.execucao = await jogarNegocio(page, (m) => pushFeed(`${acc.name} · ${m}`), 10);
+          try { writeStatus([...relatorio, entry]); } catch {}
+          const onTick = (m) => {
+            pushFeed(`${acc.name} · ${m}`);
+            entry.execucao = { ok: true, ultimo: m };
+            try { writeStatus([...relatorio, entry]); } catch {}
+          };
+          entry.execucao = await jogarNegocio(page, onTick, 10);
           if (entry.execucao && entry.execucao.tycoon) {
             entry.tycoon = entry.execucao.tycoon;
             const tc = entry.execucao.tycoon;
