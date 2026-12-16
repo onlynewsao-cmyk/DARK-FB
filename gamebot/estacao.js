@@ -267,14 +267,22 @@ async function lerEmpresas(page) {
     }
   };
   for (let i = 0; i < negocios.length; i++) {
-    // espera activa: o botão «Gerir ›» do cartão i pode ainda não estar renderizado
+    // espera activa: o «Gerir ›» do cartão i (POR CARTÃO [data-e], não por elemento solto)
     let abriu = false;
     for (let att = 0; att < 3 && !abriu; att++) {
       abriu = await page.evaluate((idx) => {
         const n = (s2) => (s2 || '').replace(/\s+/g, ' ').trim();
+        const cards = [...document.querySelectorAll('[data-e]')].filter(e => e.offsetParent !== null);
+        const card = cards[idx];
+        if (card) {
+          const g = [...card.querySelectorAll('button, a, [role=button], div, span')]
+            .find(e => e.offsetParent !== null && /Gerir\s*›/.test(n(e.innerText)) && n(e.innerText).length < 60);
+          if (g) { (g.closest('button') || g).click(); return true; }
+        }
+        // fallback: elemento solto ordenado por posição vertical
         const els = [...document.querySelectorAll('button, a, [role=button], div, span')]
           .filter(e => e.offsetParent !== null && /Gerir\s*›/.test(n(e.innerText)) && n(e.innerText).length < 60);
-        els.sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top); // ordem dos cartões
+        els.sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top);
         const el = els[idx];
         if (el) { (el.closest('button') || el).click(); return true; } return false;
       }, i);
