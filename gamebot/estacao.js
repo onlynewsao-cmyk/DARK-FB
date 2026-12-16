@@ -479,8 +479,8 @@ async function runCycle() {
 
         // ── N-m6: se a conta tem PLANO activo do dashboard → rotina dedicada (em vez de1 turno) ──
         const planoActivo = acc.plano && acc.plano.modo && acc.plano.fim && new Date(acc.plano.fim).getTime() > Date.now();
-        // N-m9: sem plano nem pedido de jogo → lê os negócios (caixa etc.) para o dashboard
-        if (!planoActivo && !DRY && !acc.jogarEmpresa) {
+        // N-m9: lê os negócios SEMPRE (mesmo com plano ou pedido de jogo) — dashboard organizado
+        if (!DRY) {
           try {
             const emp = await lerEmpresas(page);
             if (emp && !emp.bloqueado && !emp.erro) {
