@@ -360,7 +360,18 @@ async function lerEmpresas(page) {
   if (!(await temLista())) {
     await fecharTudo(page);
     if (await click('Telemóvel')) { await sleep(1800); await click('Empresas'); }
-    for (let i = 0; i < 12 && !(await temLista()); i++) await sleep(1500); // espera até18s
+    for (let i = 0; i < 14 && !(await temLista()); i++) {
+      // erro transitório do jogo → "Tentar novamente" e segue à espera
+      const tt = await t0();
+      if (tt.includes('Não foi possível') && tt.includes('Tentar novamente')) {
+        await page.evaluate(() => {
+          const n = (s) => (s || '').replace(/\s+/g, ' ').trim();
+          const el = [...document.querySelectorAll('button, a, [role=button]')].filter(e => e.offsetParent !== null && n(e.innerText) === 'Tentar novamente')[0];
+          if (el) { el.click(); return true; } return false;
+        }).catch(() => {});
+      }
+      await sleep(1500);
+    }
   }
   const txtAgora = await t0(); // leitura FRESCA (o diag antigo usava o texto do início)
   diagTipos.naListaAntes = txtAgora.includes('Abrir um negócio');

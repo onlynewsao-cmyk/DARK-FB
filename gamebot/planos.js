@@ -78,7 +78,7 @@ async function fecharTudo(page) {
     // — modal com "Tentar novamente" que bloqueia o ecrã; ele próprio reconhece
     const temErroJogo = await page.evaluate(() => {
       const t = document.body.innerText || '';
-      return t.includes('Não foi possível ler o progresso') || t.includes('Não foi possível abrir o negócio');
+      return t.includes('Não foi possível'); // qualquer variante: progresso / negócio / negócios
     }).catch(() => false);
     if (temErroJogo) {
       const tentou = await page.evaluate(() => {
@@ -730,11 +730,21 @@ async function jogarNegocio(page, log, minutos, alvoNome) {
     if (!await click('Telemóvel')) return 'sem-telemovel';
     await sleep(2000);
     if (!await click('Empresas')) return 'sem-empresas';
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < 14; i++) {
       await sleep(1500);
       const t = await page.evaluate(() => document.body.innerText).catch(() => '');
       if (t.includes('OS TEUS NEGÓCIOS')) return 'ok';
-      if (i === 11) {
+      // erro transitório do jogo no carregamento ("Não foi possível carregar os
+      // negócios") — clica "Tentar novamente" e continua à espera
+      if (t.includes('Não foi possível') && t.includes('Tentar novamente')) {
+        await page.evaluate(() => {
+          const n = (s) => (s || '').replace(/\s+/g, ' ').trim();
+          const el = [...document.querySelectorAll('button, a, [role=button]')].filter(e => e.offsetParent !== null && n(e.innerText) === 'Tentar novamente')[0];
+          if (el) { el.click(); return true; } return false;
+        }).catch(() => {});
+        continue;
+      }
+      if (i === 13) {
         const snip = String(t).replace(/\s+/g, ' ').slice(0, 140);
         return 'sem-lista[' + snip + ']';
       }
