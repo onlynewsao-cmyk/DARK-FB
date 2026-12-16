@@ -22,6 +22,46 @@ async function lerJ(page) {
 const txt = async (page) => (await page.evaluate(() => document.body.innerText)).replace(/\n{2,}/g, '\n').trim();
 const tem = async (page, t) => (await txt(page)).includes(t);
 
+// sai de um interior (Banco etc.): Mapa → item 'Saída' → Ir a pé → espera a rua
+async function sairDoInterior(page, log) {
+  const tipo = await page.evaluate(() => (typeof cena !== 'undefined' && cena) ? cena.tipo : null);
+  if (tipo !== 'interior') return true;
+  log('a sair do interior (Mapa → Saída → Ir a pé)…');
+  const okMapa = await page.evaluate(() => {
+    const n = (s) => (s || '').replace(/\s+/g, ' ').trim();
+    const el = [...document.querySelectorAll('button, a, [role=button], div, span')].filter(e => e.offsetParent !== null && n(e.innerText) === 'Mapa' && n(e.innerText).length < 20)[0];
+    if (el) { el.click(); return true; }
+    return false;
+  });
+  if (!okMapa) { log('sair: sem botão Mapa'); return false; }
+  await sleep(3000);
+  const sel = await page.evaluate(() => {
+    const n = (s) => (s || '').replace(/\s+/g, ' ').trim();
+    const cands = [...document.querySelectorAll('button, a, [role=button], li, div, span')].filter((e) => {
+      if (e.offsetParent === null) return false;
+      const x = n(e.innerText);
+      return /Saída$/.test(x) && x.length <= 14 && !/Entrada/.test(x);
+    });
+    cands.sort((a, b) => n(a.innerText).length - n(b.innerText).length);
+    if (cands.length) { cands[0].click(); return n(cands[0].innerText); }
+    return null;
+  });
+  if (!sel) { log('sair: item Saída não encontrado'); await page.evaluate(() => { const b = document.querySelector('.fechaSheet'); if (b) b.click(); }); return false; }
+  await sleep(1500);
+  await page.evaluate(() => {
+    const n = (s) => (s || '').replace(/\s+/g, ' ').trim();
+    const el = [...document.querySelectorAll('button, a, [role=button], div')].filter(e => e.offsetParent !== null && n(e.innerText) === 'Ir a pé')[0];
+    if (el) el.click();
+  });
+  for (let i = 0; i < 30; i++) {
+    await sleep(2500);
+    const t = await page.evaluate(() => (typeof cena !== 'undefined' && cena) ? cena.tipo : null);
+    if (t && t !== 'interior') { log('na rua ✓ (' + t + ')'); return true; }
+  }
+  log('sair: não saiu em75s');
+  return false;
+}
+
 // fecha telefone/folhas/banner até o HUD do mundo ('Mapa') estar acessível
 async function fecharTudo(page) {
   for (let i = 0; i < 5; i++) {
@@ -132,6 +172,7 @@ async function comer(page, log) {
   // sai de telefone/folhas PRIMEIRO — HUD/Mapa só existem no mundo (estava preso no Perfil!)
   if (!((await txt(page)).includes('O que queres fazer?') || (await txt(page)).includes('Barriga +'))) {
     await fecharTudo(page);
+    await sairDoInterior(page, log); // interior (Banco…) não tem comida — sai para a rua
   }
 
   // ── diálogo directo do jogo ("Vai comer!" com Comer/Aqui perto) — aparece quando fome bloqueia ──
@@ -164,7 +205,7 @@ async function comer(page, log) {
     const ab = await page.evaluate(async () => {
       if (typeof cena === 'undefined' || typeof abrirLugar !== 'function') return 'sem-fn';
       const o = cena.objetos.find(x => x.spec && x.spec.nome === 'Café da Baixa')
-             || cena.objetos.find(x => x.spec && x.spec.acao && x.spec.acao.some(a => a.t === 'comer'));
+             || cena.objetos.find(x => x.spec && x.spec.acao && x.spec.acao.some(a => a.t === 'comida' || a.t === 'comer'));
       if (!o) return 'sem-cafe-cena';
       try { await abrirLugar(o); return 'ok'; } catch (e) { return 'erro'; }
     });
@@ -184,15 +225,38 @@ async function comer(page, log) {
       });
       if (!temMapa) { log('comer: botão Mapa não encontrado'); return null; }
       await sleep(3000);
-      const lugar = await page.evaluate(() => {
-        const n = (s) => (s || '').replace(/\s+/g, ' ').trim();
-        const cands = [...document.querySelectorAll('button, a, [role=button], div, span')]
-          .filter(e => e.offsetParent !== null && /Café|Cantina|Quiosque|Padaria|Restaurante|Mercado|Tenda/i.test(n(e.innerText)) && n(e.innerText).length < 70);
-        cands.sort((a, b) => n(a.innerText).length - n(b.innerText).length);
-        if (cands.length) { cands[0].click(); return n(cands[0].innerText).slice(0, 40); }
-        return null;
-      });
-      if (!lugar) { log('comer: sem lugar de comida no Mapa'); await page.evaluate(() => { const b = document.querySelector('.fechaSheet'); if (b) b.click(); }); return null; }
+      // a lista inicial é só "à volta" (ex.: só saídas do Banco) → USA A BUSCA "Procurar um lugar"
+      let lugar = null;
+      const busca = page.locator('input[type="search"]:visible').first(); // rótulo "Procurar um lugar" (label.mg-busca)
+      const temBusca = await busca.isVisible({ timeout: 3000 }).catch(() => false);
+      if (temBusca) {
+        for (const termo of ['Café', 'Cantina', 'Quiosque', 'Padaria', 'Restaurante', 'Mercado']) {
+          await busca.fill(termo);
+          await sleep(2200);
+          const r = await page.evaluate((termo) => {
+            const n = (s) => (s || '').replace(/\s+/g, ' ').trim();
+            const cands = [...document.querySelectorAll('button, a, [role=button], li, div, span')]
+              .filter(e => e.offsetParent !== null && new RegExp(termo, 'i').test(n(e.innerText))
+                && n(e.innerText).length < 60 && !/Procurar|Toca no mapa/.test(n(e.innerText)));
+            cands.sort((a, b) => n(a.innerText).length - n(b.innerText).length);
+            if (cands.length) { cands[0].click(); return n(cands[0].innerText).slice(0, 40); }
+            return null;
+          }, termo);
+          if (r) { lugar = r; break; }
+        }
+      }
+      if (!lugar) {
+        // fallback: clica directamente na lista actual se tiver comida
+        lugar = await page.evaluate(() => {
+          const n = (s) => (s || '').replace(/\s+/g, ' ').trim();
+          const cands = [...document.querySelectorAll('button, a, [role=button], div, span')]
+            .filter(e => e.offsetParent !== null && /Café|Cantina|Quiosque|Padaria|Restaurante|Mercado|Tenda/i.test(n(e.innerText)) && n(e.innerText).length < 70);
+          cands.sort((a, b) => n(a.innerText).length - n(b.innerText).length);
+          if (cands.length) { cands[0].click(); return n(cands[0].innerText).slice(0, 40); }
+          return null;
+        });
+      }
+      if (!lugar) { log('comer: sem lugar de comida no Mapa (busca+lista falharam)'); await page.evaluate(() => { const b = document.querySelector('.fechaSheet'); if (b) b.click(); }); return null; }
       log('comer: mapa → ' + lugar + ' — a ir a pé…');
       await sleep(2500);
       if (await tem(page, 'Ir a pé')) {
@@ -279,6 +343,7 @@ async function passadeira(page, log) {
   if (!J) return null;
   // sai de telefone/folhas/interiores PRIMEIRO — Fortaleza só existe na cena de rua
   await fecharTudo(page);
+  await sairDoInterior(page, log);
   await page.evaluate(() => { window.__tilesAuto = true; });
   let r = await page.evaluate(async () => {
     if (typeof cena === 'undefined' || typeof abrirLugar !== 'function') return 'sem-fn';
