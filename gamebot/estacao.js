@@ -589,6 +589,7 @@ async function runCycle() {
         });
         page.setDefaultTimeout(9000);
         page.setDefaultNavigationTimeout(20000);
+        try { page.on('crash', () => pushFeed(`${acc.name} · ⚠️ página do jogo crashou (renderer)`)); } catch {} // diagnóstico anti-travamento
 
         // entra no mundo — timeout generoso +1 retry (datacenter pode ser lento)
         let entrou = false;
@@ -610,6 +611,35 @@ async function runCycle() {
 
         // ── N-m6: se a conta tem PLANO activo do dashboard → rotina dedicada (em vez de1 turno) ──
         const planoActivo = acc.plano && acc.plano.modo && acc.plano.fim && new Date(acc.plano.fim).getTime() > Date.now();
+        // ── N-m9: JOGAR PRIMEIRO — a página acabou de carregar (renderer frio).
+        //    O scrape pesado das empresas degradava o renderer e o minigame não
+        //    abria (avaliações penduradas / snippet vazio). Ordem: jogar → empresas → plano/turno.
+        const vaiJogar = !!acc.jogarEmpresa && !planoActivo && !DRY;
+        if (vaiJogar) {
+          // N-m9: pedido do dashboard → joga no próprio negócio (minigame tycoon)10 min
+          entry.recomendacao = 'JOGAR · negócio (minigame10 min)';
+          entry.execucao = { ok: true, ultimo: 'a entrar no tycoon…' };
+          pushFeed(`${acc.name} · jogar negócio: a entrar…`);
+          try { writeStatus([...relatorio, entry]); } catch {}
+          const onTick = (m) => {
+            pushFeed(`${acc.name} · ${m}`);
+            entry.execucao = { ok: true, ultimo: m };
+            try { writeStatus([...relatorio, entry]); } catch {}
+          };
+          entry.execucao = await jogarNegocio(page, onTick, 10, acc.jogarNome || null);
+          if (entry.execucao && entry.execucao.tycoon) {
+            entry.tycoon = entry.execucao.tycoon;
+            const tc = entry.execucao.tycoon;
+            pushFeed(`${acc.name} · medidor: nível ${tc.nivel || '?'} · rank ${tc.rank || '?'} · faltam ${tc.faltam || '?'} clientes · recolher ${tc.recolher || 0}`);
+          }
+          pushFeed(`${acc.name} · jogar: ${entry.execucao && entry.execucao.motivo ? entry.execucao.motivo : 'ok · ' + (entry.execucao ? entry.execucao.recolheus : 0) + 'x recolher'}`);
+          try {
+            const mongoose = require('mongoose');
+            if (mongoose.connection.readyState === 1 && acc.id && acc.id.length === 24) {
+              require('../backend/models/GameAccount').findByIdAndUpdate(acc.id, { $unset: { jogarEmpresa: '', jogarNome: '' } }).exec().catch(() => {});
+            }
+          } catch {}
+        }
         // N-m9: lê os negócios SEMPRE (mesmo com plano ou pedido de jogo) — dashboard organizado
         if (!DRY) {
           try {
@@ -649,31 +679,7 @@ async function runCycle() {
           });
           pushFeed(`${acc.name} · ${entry.execucao.ultimo || 'plano terminado'}`);
           console.log(`[${acc.name}] PLANO ${acc.plano.modo} → ${entry.execucao.ultimo || 'ok'}`);
-        } else if (acc.jogarEmpresa && !DRY) {
-          // N-m9: pedido do dashboard → joga no próprio negócio (minigame tycoon)10 min
-          entry.recomendacao = 'JOGAR · negócio (minigame10 min)';
-          entry.execucao = { ok: true, ultimo: 'a entrar no tycoon…' };
-          pushFeed(`${acc.name} · jogar negócio: a entrar…`);
-          try { writeStatus([...relatorio, entry]); } catch {}
-          const onTick = (m) => {
-            pushFeed(`${acc.name} · ${m}`);
-            entry.execucao = { ok: true, ultimo: m };
-            try { writeStatus([...relatorio, entry]); } catch {}
-          };
-          entry.execucao = await jogarNegocio(page, onTick, 10, acc.jogarNome || null);
-          if (entry.execucao && entry.execucao.tycoon) {
-            entry.tycoon = entry.execucao.tycoon;
-            const tc = entry.execucao.tycoon;
-            pushFeed(`${acc.name} · medidor: nível ${tc.nivel || '?'} · rank ${tc.rank || '?'} · faltam ${tc.faltam || '?'} clientes · recolher ${tc.recolher || 0}`);
-          }
-          pushFeed(`${acc.name} · jogar: ${entry.execucao && entry.execucao.motivo ? entry.execucao.motivo : 'ok · ' + (entry.execucao ? entry.execucao.recolheus : 0) + 'x recolher'}`);
-          try {
-            const mongoose = require('mongoose');
-            if (mongoose.connection.readyState === 1 && acc.id && acc.id.length === 24) {
-              require('../backend/models/GameAccount').findByIdAndUpdate(acc.id, { $unset: { jogarEmpresa: '', jogarNome: '' } }).exec().catch(() => {});
-            }
-          } catch {}
-        } else {
+        } else if (!vaiJogar) {
           const d = decide(S);
           entry.recomendacao = d.acao;
           pushFeed(`${acc.name} · ${d.acao}`);
