@@ -175,23 +175,31 @@ async function lerEmpresas(page) {
   // ── N-m9: tipo REAL do negócio — FONTES AUTORITATIVAS ──
   //1) Supabase REST (a tabela empresas do jogo) — tipo/tamanho/bairro exactos;
   //2) fallback: flag «Jogar» do cartão (só cantina/discoteca/salão/loja têm minijogo)
+  let restInfo = null;
   try {
     const rows = await page.evaluate(async () => {
       try {
         const k = Object.keys(localStorage).find(x => x.startsWith('sb-') && x.includes('auth-token'));
-        if (!k) return null;
-        const ses = JSON.parse(localStorage.getItem(k));
-        const tok = ses && ses.access_token, uid = ses && ses.user && ses.user.id;
-        if (!tok || !uid) return null;
-        const ref = k.slice(3, k.indexOf('-auth-token'));
-        const r = await fetch(`https://${ref}.supabase.co/rest/v1/empresas?select=id,nome,tipo,bairro,caixa,tamanho,matriz&dono=eq.${uid}&falida=eq.false`, {
-          headers: { apikey: tok, Authorization: 'Bearer ' + tok },
+        const ses = k ? JSON.parse(localStorage.getItem(k)) : null;
+        const uid = ses && ses.user && ses.user.id;
+        if (!uid) return null;
+        //1) melhor: o próprio cliente sb do jogo (já tem anon key + auth)
+        if (typeof sb !== 'undefined' && sb) {
+          const { data, error } = await sb.from('empresas').select('id,nome,tipo,bairro,caixa,tamanho,matriz').eq('dono', uid).eq('falida', false);
+          return error ? null : data;
+        }
+        //2) fallback: REST direto com a publishable key do VNB_ENV_CONFIG
+        const cfg = (window.VNB_ENV_CONFIG || {}).supabase;
+        if (!cfg || !ses.access_token) return null;
+        const r = await fetch(`${cfg.url}/rest/v1/empresas?select=id,nome,tipo,bairro,caixa,tamanho,matriz&dono=eq.${uid}&falida=eq.false`, {
+          headers: { apikey: cfg.key, Authorization: 'Bearer ' + ses.access_token },
         });
         if (!r.ok) return null;
         return await r.json();
       } catch (e) { return null; }
     });
     const TY = ['cantina', 'discoteca', 'salao', 'loja'];
+    restInfo = Array.isArray(rows) ? `${rows.length} linha(s)` : 'falhou';
     if (Array.isArray(rows) && rows.length) {
       for (const neg of negocios) {
         const row = rows.find(x => x.nome && neg.nome && x.nome.localeCompare(neg.nome, 'pt', { sensitivity: 'base' }) === 0);
@@ -306,6 +314,7 @@ async function lerEmpresas(page) {
   diagTipos.abriu = abriuAbrir;
 
   await fechar();
+  diagTipos.rest = restInfo;
   return { negocios, tipos, diag: diagTipos, quando: new Date().toISOString() };
 }
 
