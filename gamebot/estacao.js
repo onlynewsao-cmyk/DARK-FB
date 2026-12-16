@@ -13,7 +13,7 @@ const fs = require('fs');
 const path = require('path');
 const { chromium, devices } = require('playwright');
 const { sleep, jsClick } = require('./lib-fast');
-const { executarPlano, lerJ } = require('./planos'); // N-m7: snapshot completo + rotinas de plano
+const { executarPlano, lerJ, jogarNegocio } = require('./planos'); // N-m7: snapshot + rotinas; N-m9: jogar negócio
 
 const INTERVAL_MS = parseInt(process.env.INTERVAL_MS || String(60 * 60 * 1000), 10);
 const STATUS_FILE = path.join(__dirname, 'status.json');
@@ -64,7 +64,8 @@ async function getAccounts() {
         id: String(d._id), name: d.name, state: d.state,
         proxy: d.proxy || '',      // IP próprio da conta (N-m6) — ctxOpts.proxy
         email: d.email || '',
-        plano: d.plano || null     // plano activo do dashboard {modo, duracaoMin, fim, ...}
+        plano: d.plano || null,    // plano activo do dashboard {modo, duracaoMin, fim, ...}
+        jogarEmpresa: !!d.jogarEmpresa // N-m9: pedido "jogar negócio" vindo do dashboard
       }));
     }
   } catch (e) { diagGet += ' ERRO=' + String(e && e.message || e).slice(0, 140); }
@@ -137,6 +138,32 @@ function decide(S) {
   }
   if (S.hoje !== '?' && S.hoje !== '3/3') return { acao: `MANUAL · tarefas do dia (${S.hoje})`, exec: false };
   return { acao: 'NADA · dia completo / sem turno disponível', exec: false };
+}
+
+// ── N-m9: lê OS TEUS NEGÓCIOS (Telemóvel → Empresas) — caixa/fecho de cada negócio ──
+async function lerEmpresas(page) {
+  const click = jsClick(page);
+  const t0 = async () => (await page.evaluate(() => document.body.innerText)).replace(/\n{2,}/g, '\n').trim();
+  const fechar = async () => { await page.evaluate(() => { const b = document.querySelector('.fechaSheet'); if (b) b.click(); }); await sleep(700); };
+  await fechar();
+  if (!await click('Telemóvel')) return null;
+  await sleep(2000);
+  if (!await click('Empresas')) { await click('Fechar o telemóvel'); return null; }
+  await sleep(2500);
+  const t = await t0();
+  if (/noutro aparelho/.test(t)) { await fechar(); return { bloqueado: true, negocios: [] }; }
+  const sec = t.split('OS TEUS NEGÓCIOS')[1];
+  if (!sec) { await fechar(); return { negocios: [] }; }
+  const bloco = sec.split(/Abrir um negócio|NEGÓCIOS DE LUANDA/)[0];
+  const negocios = [];
+  // cartão: Título\nNome do negócio\n(Último fecho: X Kb\n)?Caixa X Kb · Gerir ›
+  const re = /([^\n]+)\n([^\n]+)\n(?:Último fecho: ([^\n]+)\n)?Caixa ([\d.,]+) Kb/g;
+  let m;
+  while ((m = re.exec(bloco))) {
+    negocios.push({ titulo: m[1].trim(), nome: m[2].trim(), ultimoFecho: (m[3] || '').trim(), caixa: m[4].trim() });
+  }
+  await fechar();
+  return { negocios, quando: new Date().toISOString() };
 }
 
 // ── ÚNICA acção automática testada: TURNO ──
@@ -322,7 +349,18 @@ async function runCycle() {
 
         // ── N-m6: se a conta tem PLANO activo do dashboard → rotina dedicada (em vez de1 turno) ──
         const planoActivo = acc.plano && acc.plano.modo && acc.plano.fim && new Date(acc.plano.fim).getTime() > Date.now();
-        if (planoActivo && !DRY) {
+        // N-m9: sem plano nem pedido de jogo → lê os negócios (caixa etc.) para o dashboard
+        if (!planActivo && !DRY && !acc.jogarEmpresa) {
+          try {
+            const emp = await lerEmpresas(page);
+            if (emp && emp.negocios && emp.negocios.length) {
+              entry.empresas = emp;
+              pushFeed(`${acc.name} · negócio: ${emp.negocios[0].titulo} · Caixa ${emp.negocios[0].caixa} Kb`);
+              try { writeStatus([...relatorio, entry]); } catch {}
+            } else if (emp && emp.bloqueado) pushFeed(`${acc.name} · Empresas: noutro aparelho`);
+          } catch (e) { console.log(`[${acc.name}] empresas: ${String(e).slice(0, 80)}`); }
+        }
+        if (planActivo && !DRY) {
           entry.recomendacao = `PLANO · ${acc.plano.modo} até ${new Date(acc.plano.fim).toTimeString().slice(0, 5)}`;
           const writeProgress = (prog) => {
             entry.plano = prog;
@@ -344,6 +382,18 @@ async function runCycle() {
           });
           pushFeed(`${acc.name} · ${entry.execucao.ultimo || 'plano terminado'}`);
           console.log(`[${acc.name}] PLANO ${acc.plano.modo} → ${entry.execucao.ultimo || 'ok'}`);
+        } else if (acc.jogarEmpresa && !DRY) {
+          // N-m9: pedido do dashboard → joga no próprio negócio (minigame tycoon)10 min
+          entry.recomendacao = 'JOGAR · negócio (minigame10 min)';
+          pushFeed(`${acc.name} · jogar negócio: a entrar…`);
+          entry.execucao = await jogarNegocio(page, (m) => pushFeed(`${acc.name} · ${m}`), 10);
+          pushFeed(`${acc.name} · jogar: ${entry.execucao && entry.execucao.motivo ? entry.execucao.motivo : 'ok · ' + (entry.execucao ? entry.execucao.recolheus : 0) + 'x recolher'}`);
+          try {
+            const mongoose = require('mongoose');
+            if (mongoose.connection.readyState === 1 && acc.id && acc.id.length === 24) {
+              require('../backend/models/GameAccount').findByIdAndUpdate(acc.id, { $unset: { jogarEmpresa: '' } }).exec().catch(() => {});
+            }
+          } catch {}
         } else {
           const d = decide(S);
           entry.recomendacao = d.acao;

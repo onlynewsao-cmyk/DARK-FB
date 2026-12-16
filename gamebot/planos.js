@@ -668,4 +668,79 @@ async function executarPlano(page, plano, H) {
   return prog;
 }
 
-module.exports = { executarPlano, lerJ };
+// ── N-m9: JOGAR no próprio negócio — Telemóvel → Empresas → Jogar → minigame tycoon (servir) ──
+// Port de vida-auto.servirMinigame: recolher notas + varrimento da sala (acções automáticas
+// ao passar perto). Corre DENTRO do ciclo; flag `jogarEmpresa` da conta é limpa pela estação.
+async function jogarNegocio(page, log, minutos) {
+  minutos = minutos || 10;
+  const say = log || ((s) => console.log('[jogar] ' + s));
+  const click = async (t) => page.evaluate((t) => {
+    const n = (s) => (s || '').replace(/\s+/g, ' ').trim();
+    const all = [...document.querySelectorAll('button, a, [role=button], [onclick], div, span, label, li')].filter(e => e.offsetParent !== null);
+    const pick = (arr) => arr.sort((a, b) => n(a.innerText).length - n(b.innerText).length)[0];
+    let el = pick(all.filter(e => n(e.innerText) === t));
+    if (!el) el = pick(all.filter(e => n(e.innerText).startsWith(t) && n(e.innerText).length <= t.length + 70));
+    if (el) { (el.closest('button') || el).click(); return true; } return false;
+  }, t);
+  await fecharTudo(page);
+  if (!await click('Telemóvel')) { say('jogar: sem botão Telemóvel'); return { ok: null, motivo: 'sem-telemovel' }; }
+  await sleep(2000);
+  if (!await click('Empresas')) { say('jogar: sem Empresas no telemóvel'); await fecharTudo(page); return { ok: null, motivo: 'sem-empresas' }; }
+  await sleep(2500);
+  if (!await click('Jogar')) { say('jogar: sem botão Jogar'); await fecharTudo(page); return { ok: null, motivo: 'sem-jogar' }; }
+  await sleep(2500);
+  await click('Entrar na cantina'); await sleep(1000);
+  await click('Sim'); await sleep(1500);
+  let dentro = false;
+  for (let i = 0; i < 15; i++) {
+    if (await page.evaluate(() => !!document.querySelector('#tycoon'))) { dentro = true; break; }
+    await sleep(2000);
+  }
+  if (!dentro) { say('jogar: não entrou no minigame'); await fecharTudo(page); return { ok: null, motivo: 'nao-entrou' }; }
+  say(`jogar: dentro do tycoon — ${minutos} min a servir`);
+  await sleep(2500);
+  for (const b of ['Continuar', 'OK', 'Avançar', 'Fechar']) await click(b); // modais de tutorial
+  await sleep(800);
+
+  const cdp = await page.context().newCDPSession(page);
+  const drag = async (x1, y1, x2, y2, ms) => {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x1, y: y1 }] });
+    await sleep(60);
+    const steps = 12, per = Math.max(40, Math.round(ms / steps));
+    for (let i = 1; i <= steps; i++) {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x1 + (x2 - x1) * i / steps, y: y1 + (y2 - y1) * i / steps }] });
+      await sleep(per);
+    }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await sleep(400);
+  };
+  const W = await page.evaluate(() => window.innerWidth);
+  const H = await page.evaluate(() => window.innerHeight);
+  const cx = Math.round(W / 2), cy = Math.round(H / 2);
+  const rotas = [
+    { dx: 0, dy: -150, ms: 2600 }, { dx: 0, dy: 150, ms: 3000 },
+    { dx: -150, dy: 0, ms: 2600 }, { dx: 150, dy: 0, ms: 2600 },
+    { dx: -110, dy: -110, ms: 2200 }, { dx: 110, dy: 110, ms: 2200 },
+  ];
+  const fim = Date.now() + minutos * 60000;
+  let tick = 0, recolheus = 0;
+  while (Date.now() < fim && await page.evaluate(() => !!document.querySelector('#tycoon'))) {
+    tick++;
+    try {
+      const rNotas = await page.evaluate(() => {
+        const b = [...document.querySelectorAll('button')].find(e => e.offsetParent !== null && /^Recolher tudo\s*\n?\s*[1-9]/.test((e.innerText || '').trim()));
+        if (b) { b.click(); return true; } return false;
+      });
+      if (rNotas) { recolheus++; say('recolheu notas ✓'); await sleep(700); }
+      const r = rotas[tick % rotas.length];
+      await drag(cx, cy, cx + r.dx, cy + r.dy, r.ms);
+      if (tick % 6 === 0) { for (const b of ['Continuar', 'OK', 'Avançar']) await click(b); }
+    } catch (e) { say('jogar: tick erro ' + String(e && e.message || e).slice(0, 60)); }
+  }
+  const aindaAberto = await page.evaluate(() => !!document.querySelector('#tycoon'));
+  say(`jogar: fim (${recolheus}x recolher${aindaAberto ? ' · ainda aberto → fechar' : ''})`);
+  await fecharTudo(page);
+  return { ok: true, minutos, recolheus, aindaAberto };
+}
+
+module.exports = { executarPlano, lerJ, jogarNegocio };

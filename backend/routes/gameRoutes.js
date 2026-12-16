@@ -40,7 +40,7 @@ router.post('/accounts', async (req, res) => {
 router.put('/accounts/:id', async (req, res) => {
   try {
     const upd = {};
-    for (const k of ['name', 'email', 'state', 'notes', 'enabled', 'proxy', 'vida']) {
+    for (const k of ['name', 'email', 'state', 'notes', 'enabled', 'proxy', 'vida', 'jogarEmpresa']) {
       if (req.body[k] !== undefined) upd[k] = req.body[k];
     }
     const acc = await GameAccount.findByIdAndUpdate(req.params.id, upd, { new: true });

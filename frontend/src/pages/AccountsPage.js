@@ -2,7 +2,7 @@ import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { motion } from 'framer-motion';
 import {
   Users, Plus, Trash2, Play, RefreshCw, AlertTriangle, Gamepad2, CheckCircle2, XCircle, Power,
-  KeyRound, Mail, Globe, Rocket, Square, Send, Loader2, Clock, Activity, ChevronDown, ChevronUp
+  KeyRound, Mail, Globe, Rocket, Square, Send, Loader2, Clock, Activity, ChevronDown, ChevronUp, Store, Dumbbell
 } from 'lucide-react';
 import axios from 'axios';
 import toast from 'react-hot-toast';
@@ -208,6 +208,19 @@ function AccountsPage() {
     finally { setRunning(false); }
   };
 
+  // N-m9: pôr o bot a JOGAR no próprio negócio (minigame tycoon) — flag → próximo ciclo
+  const [jogando, setJogando] = useState(false);
+  const jogarAgora = async () => {
+    if (!mon) return;
+    setJogando(true);
+    try {
+      await axios.put(`/game/accounts/${mon._id}`, { jogarEmpresa: true });
+      toast.success('🎲 Jogar enviado — o bot entra no negócio no próximo ciclo');
+      setTimeout(() => fetchAll(true), 6000);
+    } catch (err) { toast.error(err.response?.data?.error || 'Erro ao enviar pedido de jogo'); }
+    finally { setJogando(false); }
+  };
+
   if (loading) {
     return (
       <div className="loading-screen">
@@ -403,6 +416,27 @@ function AccountsPage() {
               </div>
             );
           })()}
+
+          {/* ═══ N-m9 — OS TEUS NEGÓCIOS: caixa + dinheiro do dia + botão JOGAR ═══ */}
+          {(monSlot?.empresas?.negocios || []).length > 0 && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 14 }}>
+              <div style={{ fontSize: 12, fontWeight: 700, opacity: 0.7, textTransform: 'uppercase', letterSpacing: 1 }}>🏢 Os teus negócios</div>
+              {monSlot.empresas.negocios.map((n, i) => (
+                <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 13, background: 'rgba(62,207,142,0.06)', border: '1px solid rgba(62,207,142,0.3)', padding: '9px 12px', borderRadius: 10, flexWrap: 'wrap' }}>
+                  <Store size={16} color="#3ecf8e" />
+                  <strong>{n.titulo}</strong>
+                  <span style={{ opacity: 0.75 }}>“{n.nome}”</span>
+                  <span style={{ marginLeft: 'auto', fontVariantNumeric: 'tabular-nums' }}>🏦 <strong>{n.caixa} Kb</strong> no caixa</span>
+                  {n.ultimoFecho && <span style={{ opacity: 0.7, fontSize: 12 }}>☀️ último fecho: {n.ultimoFecho}</span>}
+                  <button className="btn btn-secondary" onClick={jogarAgora} disabled={jogando}
+                    style={{ display: 'inline-flex', gap: 6, alignItems: 'center', padding: '5px 12px', fontSize: 12.5 }}>
+                    {jogando ? <Loader2 size={14} className="spin" /> : <Gamepad2 size={14} />} Jogar10min
+                  </button>
+                </div>
+              ))}
+              <small style={{ opacity: 0.55, fontSize: 11.5 }}>O bot entra no minigame no próximo ciclo · vê o feed em baixo</small>
+            </div>
+          )}
 
           {/* feed: o que está a acontecer, minuto a minuto */}
           <div style={{ marginTop: 14 }}>
