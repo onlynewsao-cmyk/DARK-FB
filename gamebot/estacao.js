@@ -312,9 +312,15 @@ async function lerEmpresas(page) {
   for (let i = 0; i < 5 && !abriuAbrir; i++) {
     abriuAbrir = await page.evaluate(() => {
       const n = (s) => (s || '').replace(/\s+/g, ' ').trim();
+      // o botão é por vezes só «＋» (sem o rótulo "Abrir um negócio")
       const cands = [...document.querySelectorAll('button, a, [role=button], div, span')]
-        .filter(e => e.offsetParent !== null && n(e.innerText).includes('Abrir um negócio') && n(e.innerText).length < 90);
-      cands.sort((a, b) => n(a.innerText).length - n(b.innerText).length);
+        .filter(e => e.offsetParent !== null && n(e.innerText).length < 90 &&
+          (n(e.innerText).includes('Abrir um negócio') || n(e.innerText) === '＋' || n(e.innerText) === '+'));
+      cands.sort((a, b) => {
+        const la = n(a.innerText).includes('Abrir um negócio') ? 0 : 1;
+        const lb = n(b.innerText).includes('Abrir um negócio') ? 0 : 1;
+        return la - lb || n(a.innerText).length - n(b.innerText).length;
+      });
       const el = cands[0];
       if (el) { (el.closest('button') || el).click(); return true; } return false;
     });
