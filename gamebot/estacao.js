@@ -356,13 +356,16 @@ async function lerEmpresas(page) {
   const tipos = [];
   const diagTipos = {};
   // garante a lista visível (o ecrã pode ter ficado em branco a sair do Gerir)
-  if (!(await t0()).includes('OS TEUS NEGÓCIOS')) {
+  const temLista = async () => (await t0()).includes('OS TEUS NEGÓCIOS');
+  if (!(await temLista())) {
     await fecharTudo(page);
-    if (await click('Telemóvel')) { await sleep(1800); await click('Empresas'); await sleep(2600); }
+    if (await click('Telemóvel')) { await sleep(1800); await click('Empresas'); }
+    for (let i = 0; i < 12 && !(await temLista()); i++) await sleep(1500); // espera até18s
   }
-  diagTipos.naListaAntes = (await t0()).includes('Abrir um negócio');
-  diagTipos.seccao = t.includes('OS TEUS NEGÓCIOS');
-  diagTipos.tam = t.length;
+  const txtAgora = await t0(); // leitura FRESCA (o diag antigo usava o texto do início)
+  diagTipos.naListaAntes = txtAgora.includes('Abrir um negócio');
+  diagTipos.seccao = txtAgora.includes('OS TEUS NEGÓCIOS');
+  diagTipos.tam = txtAgora.length;
   // espera activa: a lista pesada demora a pôr o botão «Abrir um negócio»
   let abriuAbrir = false;
   for (let i = 0; i < 5 && !abriuAbrir; i++) {

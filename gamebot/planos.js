@@ -758,21 +758,39 @@ async function jogarNegocio(page, log, minutos, alvoNome) {
     return { ok: null, motivo: estado === 'sem-alvo' ? 'alvo-sem-jogar' : 'sem-jogar' };
   }
   await sleep(2500);
-  // rótulo certo do tipo do negócio (só4 têm minijogo) — tenta todos
+  // ── ANTI-PENDURA: o renderer (WebGL software-GL no servidor) pode bloquear o
+  //    event-loop e o page.evaluate fica SEM timeout para sempre → TUDO com corrida ──
+  const safeEv = (fn, ms) => Promise.race([
+    page.evaluate(fn).catch(() => null),
+    new Promise((r) => setTimeout(() => r(null), ms || 6000)),
+  ]);
+  const safeClick = async (t, ms) => {
+    const r = await Promise.race([
+      click(t).catch(() => false),
+      new Promise((x) => setTimeout(() => x(false), ms || 7000)),
+    ]);
+    return r === true;
+  };
+  const safeFechar = () => Promise.race([
+    fecharTudo(page).catch(() => {}),
+    new Promise((r) => setTimeout(r, 9000)),
+  ]);
+  const preDeadline = Date.now() + 90000; //90s para o minigame abrir (GL lento)
   for (const lbl of ['Entrar na cantina', 'Entrar na discoteca', 'Entrar no salão', 'Entrar na loja', 'Entrar e gerir']) {
-    if (await click(lbl)) break;
+    if (Date.now() > preDeadline) break;
+    if (await safeClick(lbl)) break;
   }
   await sleep(1000);
-  await click('Sim'); await sleep(1500);
+  await safeClick('Sim'); await sleep(1200);
   let dentro = false;
-  for (let i = 0; i < 15; i++) {
-    if (await page.evaluate(() => !!document.querySelector('#tycoon'))) { dentro = true; break; }
-    await sleep(2000);
+  while (Date.now() < preDeadline && !dentro) {
+    dentro = await safeEv(() => !!document.querySelector('#tycoon'), 5000) === true;
+    if (!dentro) await sleep(2000);
   }
-  if (!dentro) { say('jogar: não entrou no minigame'); await fecharTudo(page); return { ok: null, motivo: 'nao-entrou' }; }
+  if (!dentro) { say('jogar: tycoon não abriu em90s (renderer lento/bloqueado)'); await safeFechar(); return { ok: null, motivo: 'nao-entrou' }; }
   say(`jogar: dentro do tycoon — ${minutos} min a servir`);
   await sleep(2500);
-  for (const b of ['Continuar', 'OK', 'Avançar', 'Fechar']) await click(b); // modais de tutorial
+  for (const b of ['Continuar', 'OK', 'Avançar', 'Fechar']) await safeClick(b, 5000); // modais de tutorial
   await sleep(800);
 
   // N-m9: lê o MEDIDOR do tycoon (nível + clientes faltam + notas + globals caixa/coroas)
@@ -792,7 +810,10 @@ async function jogarNegocio(page, log, minutos, alvoNome) {
     return out;
   });
   let tycoonIni = null, tycoonFim = null;
-  try { tycoonIni = await lerTycoon(); say(`tycoon: nível ${tycoonIni.nivel} · faltam ${tycoonIni.faltam} clientes · recolher ${tycoonIni.recolher}`); } catch (e) {}
+  try {
+    tycoonIni = await Promise.race([lerTycoon(), new Promise((r) => setTimeout(() => r(null), 8000))]);
+    if (tycoonIni) say(`tycoon: nível ${tycoonIni.nivel} · faltam ${tycoonIni.faltam} clientes · recolher ${tycoonIni.recolher}`);
+  } catch (e) {}
 
   // DRAG com MOUSE (CDP touch pendura no servidor; mouse provado local ✓)
   const drag = async (x1, y1, x2, y2, ms) => {
@@ -806,8 +827,8 @@ async function jogarNegocio(page, log, minutos, alvoNome) {
     await page.mouse.up();
     await sleep(350);
   };
-  const W = await page.evaluate(() => window.innerWidth);
-  const H = await page.evaluate(() => window.innerHeight);
+  const W = await safeEv(() => window.innerWidth, 5000) || 1080;
+  const H = await safeEv(() => window.innerHeight, 5000) || 2200;
   const cx = Math.round(W / 2), cy = Math.round(H / 2);
   const rotas = [
     { dx: 0, dy: -150, ms: 1400 }, { dx: 0, dy: 150, ms: 1600 },
