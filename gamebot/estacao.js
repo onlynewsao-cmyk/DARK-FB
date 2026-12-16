@@ -68,7 +68,8 @@ async function getAccounts() {
         proxy: d.proxy || '',      // IP próprio da conta (N-m6) — ctxOpts.proxy
         email: d.email || '',
         plano: d.plano || null,    // plano activo do dashboard {modo, duracaoMin, fim, ...}
-        jogarEmpresa: !!d.jogarEmpresa // N-m9: pedido "jogar negócio" vindo do dashboard
+        jogarEmpresa: !!d.jogarEmpresa, // N-m9: pedido "jogar negócio" vindo do dashboard
+        jogarNome: d.jogarNome || ''    // N-m9: negócio alvo (ex.: "Fresquinha")
       }));
     }
   } catch (e) { diagGet += ' ERRO=' + String(e && e.message || e).slice(0, 140); }
@@ -298,6 +299,11 @@ async function lerEmpresas(page) {
   // ── ABRIR UM NEGÓCIO: os10 tipos criáveis + preços (não mostram lucro) ──
   const tipos = [];
   const diagTipos = {};
+  // garante a lista visível (o ecrã pode ter ficado em branco a sair do Gerir)
+  if (!(await t0()).includes('OS TEUS NEGÓCIOS')) {
+    await fecharTudo(page);
+    if (await click('Telemóvel')) { await sleep(1800); await click('Empresas'); await sleep(2600); }
+  }
   diagTipos.naListaAntes = (await t0()).includes('Abrir um negócio');
   diagTipos.seccao = t.includes('OS TEUS NEGÓCIOS');
   diagTipos.tam = t.length;

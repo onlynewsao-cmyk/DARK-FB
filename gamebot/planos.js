@@ -699,37 +699,59 @@ async function jogarNegocio(page, log, minutos, alvoNome) {
     if (!el) el = pick(all.filter(e => n(e.innerText).startsWith(t) && n(e.innerText).length <= t.length + 70));
     if (el) { (el.closest('button') || el).click(); return true; } return false;
   }, t);
-  await fecharTudo(page);
-  if (!await click('Telemóvel')) { say('jogar: sem botão Telemóvel'); return { ok: null, motivo: 'sem-telemovel' }; }
-  await sleep(2000);
-  if (!await click('Empresas')) { say('jogar: sem Empresas no telemóvel'); await fecharTudo(page); return { ok: null, motivo: 'sem-empresas' }; }
-  await sleep(2500);
-  // lista pesada: espera activa pelo botão «Jogar» (só existe em cartões com minijogo)
-  // alvoNome = negócio pedido no dashboard (ex.: "Fresquinha" = discoteca) — clica SÓ nesse
+  // abre Empresas com confirmação da secção (o ecrã pode ficar em branco após o Gerir)
+  const abrirEmpresas = async () => {
+    await fecharTudo(page);
+    if (!await click('Telemóvel')) return 'sem-telemovel';
+    await sleep(2000);
+    if (!await click('Empresas')) return 'sem-empresas';
+    for (let i = 0; i < 7; i++) {
+      await sleep(1200);
+      const t = await page.evaluate(() => document.body.innerText).catch(() => '');
+      if (t.includes('OS TEUS NEGÓCIOS')) return 'ok';
+    }
+    return 'sem-lista';
+  };
+  // alvoNome = negócio pedido no dashboard (ex.: "Fresquinha") — clica SÓ nesse cartão
+  // tri-state: 'ok' | 'sem-botoes' (lista sem Jogar nenhum) | 'sem-alvo' (Há Jogar mas não no alvo)
   const clickJogar = (alvo) => page.evaluate((alvo) => {
     const n = (s) => (s || '').replace(/\s+/g, ' ').trim();
-    const btns = [...document.querySelectorAll('button, a, [role=button]')].filter(e => e.offsetParent !== null && /^Jogar\s*$/.test(n(e.innerText)));
-    if (!btns.length) return false;
+    const btns = [...document.querySelectorAll('button, a, [role=button]')]
+      .filter(e => e.offsetParent !== null && (n(e.innerText) === 'Jogar' || (n(e.innerText).startsWith('Jogar') && n(e.innerText).length <= 60)));
+    if (!btns.length) return 'sem-botoes';
     if (alvo) {
       for (const b of btns) {
         let el = b;
         for (let i = 0; i < 7 && el; i++, el = el.parentElement) {
-          if (n(el.innerText).includes(alvo)) { b.click(); return true; }
+          if (n(el.innerText).includes(alvo)) { b.click(); return 'ok'; }
         }
       }
-      return false; // o negócio pedido não tem botão Jogar (sem minijogo)
+      return 'sem-alvo';
     }
-    btns[0].click(); return true;
+    btns[0].click(); return 'ok';
   }, alvo || null);
-  let temJogar = false;
-  for (let i = 0; i < 7; i++) {
-    await sleep(1500);
-    if (await clickJogar(alvoNome)) { temJogar = true; break; }
+
+  let onde = await abrirEmpresas();
+  if (onde !== 'ok') { say('jogar: ' + onde); await fecharTudo(page); return { ok: null, motivo: onde }; }
+  let estado = 'sem-botoes';
+  for (let att = 0; att < 4 && estado !== 'ok'; att++) {
+    if (att > 0) { // reabre a lista de raiz e tenta outra vez
+      onde = await abrirEmpresas();
+      if (onde !== 'ok') continue;
+    }
+    await sleep(att === 0 ? 2500 : 1500);
+    for (let i = 0; i < 5 && estado !== 'ok'; i++) {
+      estado = await clickJogar(alvoNome);
+      if (estado !== 'ok') await sleep(1500);
+    }
+    if (estado === 'sem-alvo') break; // o negócio pedido não tem minijogo — não insiste
   }
-  if (!temJogar) {
-    const msg = alvoNome ? `jogar: "${alvoNome}" sem botão Jogar (sem minijogo ou não encontrado)` : 'jogar: sem botão Jogar (nenhum negócio com minijogo ou lista lenta)';
+  if (estado !== 'ok') {
+    const msg = estado === 'sem-alvo'
+      ? `jogar: "${alvoNome}" não tem minijogo (só turnos)`
+      : (alvoNome ? `jogar: "${alvoNome}" — lista sem botões Jogar` : 'jogar: sem botão Jogar (nenhum negócio com minijogo)');
     say(msg); await fecharTudo(page);
-    return { ok: null, motivo: alvoNome ? 'alvo-sem-jogar' : 'sem-jogar' };
+    return { ok: null, motivo: estado === 'sem-alvo' ? 'alvo-sem-jogar' : 'sem-jogar' };
   }
   await sleep(2500);
   // rótulo certo do tipo do negócio (só4 têm minijogo) — tenta todos
