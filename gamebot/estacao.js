@@ -161,56 +161,61 @@ async function lerEmpresas(page) {
   const bloco = sec.split(/Abrir um negócio|NEGÓCIOS DE LUANDA/)[0];
   const negocios = [];
   // cartão: Título\nNome do negócio\n(Último fecho: X Kb\n)?Caixa X Kb · Gerir ›
-  const re = /([^\n]+)\n([^\n]+)\n(?:Último fecho: ([^\n]+)\n)?Caixa ([\d.,]+) Kb/g;
+  const re = /([^\n]+)\n([^\n]+)\n(?:Último fecho: ([^\n]+)\n)?Caixa ([^\n·]+?)(?:\s*·\s*Gerir|$)/gm;
   let m;
   while ((m = re.exec(bloco))) {
     negocios.push({ titulo: m[1].trim(), nome: m[2].trim(), ultimoFecho: (m[3] || '').trim(), caixa: m[4].trim() });
   }
 
-  // ── GERIR do1º negócio: lucro/dia, máximo, fama, filiais, tycoon, contas, melhorias ──
-  if (negocios.length) {
-    const abriuGerir = await page.evaluate(() => {
-      const n = (s) => (s || '').replace(/\s+/g, ' ').trim();
-      const el = [...document.querySelectorAll('button, a, [role=button], div, span')].filter(e => e.offsetParent !== null && /Gerir\s*›/.test(n(e.innerText)) && n(e.innerText).length < 60)[0];
+  // ── GERIR de CADA negócio (lucro/dia, máximo, fama, filiais, tycoon…) ──
+  const lerGerir = async () => {
+    const g = String(await page.evaluate(() => document.body.innerText).catch(() => '')).replace(/\n{2,}/g, '\n');
+    const g1 = (re) => { const x = g.match(re); return x ? x[1].trim() : null; };
+    return {
+      proximoFecho: g1(/Próximo fecho: ([^\n]+)/),
+      ultimoFechoData: g1(/Último fecho \([^)]*\) · ([^:\n]+):/),
+      ultimoFechoValor: g1(/Último fecho \([^)]*\) · [^:\n]+: ([\d.,]+) Kb/),
+      maxVendasDia: g1(/Máximo de vendas por dia \(todas as tuas empresas\): ([\d.,]+) Kb/),
+      contasSábado: g1(/estimativa\n([\d.,]+) Kb/),
+      fama: g1(/Fama (\d+)\/\d+/),
+      famaMax: g1(/Fama \d+\/(\d+)/),
+      tycoonHoje: g1(/Tycoon hoje: \+(\d+)%/),
+      tycoonMax: g1(/Tycoon hoje: \+\d+% de (\d+)%/),
+      filiais: g1(/FILIAIS (\d+)\/\d+/),
+      filiaisMax: g1(/FILIAIS \d+\/(\d+)/),
+      vaga: g1(/Vaga: ([\d.,]+) Kb\/turno/),
+      precoFilial: g1(/para abrir uma filial\n([\d.,]+) Kb/),
+      precoLoja: g1(/Crescer para loja · ([\d.,]+) Kb/),
+      temGerador: !g.includes('Comprar gerador'),
+      temGerente: !g.includes('Contratar gerente'),
+      temSeguranca: !g.includes('Contratar segurança'),
+    };
+  };
+  const voltarLista = async () => {
+    const voltou = await page.evaluate(() => {
+      const n = (s2) => (s2 || '').replace(/\s+/g, ' ').trim();
+      const el = [...document.querySelectorAll('button, a, [role=button], div, span')].filter(e => e.offsetParent !== null && n(e.innerText) === '\u2039 Empresas' && n(e.innerText).length < 20)[0];
       if (el) { (el.closest('button') || el).click(); return true; } return false;
     });
-    await sleep(2800);
-    if (abriuGerir) {
-      const g = await page.evaluate(() => document.body.innerText).catch(() => '');
-      const gt = String(g).replace(/\n{2,}/g, '\n');
-      const num = (s) => (s || '').replace(/\./g, '').replace(',', '.');
-      const g1 = (re) => { const x = gt.match(re); return x ? x[1].trim() : null; };
-      negocios[0].gerir = {
-        proximoFecho: g1(/Próximo fecho: ([^\n]+)/),
-        ultimoFechoData: g1(/Último fecho \([^)]*\) · ([^:\n]+):/),
-        ultimoFechoValor: g1(/Último fecho \([^)]*\) · [^:\n]+: ([\d.,]+) Kb/),
-        maxVendasDia: g1(/Máximo de vendas por dia \(todas as tuas empresas\): ([\d.,]+) Kb/),
-        contasSábado: g1(/estimativa\n([\d.,]+) Kb/),
-        fama: g1(/Fama (\d+)\/\d+/),
-        famaMax: g1(/Fama \d+\/(\d+)/),
-        tycoonHoje: g1(/Tycoon hoje: \+(\d+)%/),
-        tycoonMax: g1(/Tycoon hoje: \+\d+% de (\d+)%/),
-        filiais: g1(/FILIAIS (\d+)\/\d+/),
-        filiaisMax: g1(/FILIAIS \d+\/(\d+)/),
-        vaga: g1(/Vaga: ([\d.,]+) Kb\/turno/),
-        precoFilial: g1(/para abrir uma filial\n([\d.,]+) Kb/),
-        precoLoja: g1(/Crescer para loja · ([\d.,]+) Kb/),
-        temGerador: !gt.includes('Comprar gerador'),
-        temGerente: !gt.includes('Contratar gerente'),
-        temSeguranca: !gt.includes('Contratar segurança'),
-      };
-      // Gerir é sub-página: volta com '‹ Empresas' — senão reabre telefone+Empresas
-      const voltou = await page.evaluate(() => {
-        const n = (s) => (s || '').replace(/\s+/g, ' ').trim();
-        const el = [...document.querySelectorAll('button, a, [role=button], div, span')].filter(e => e.offsetParent !== null && n(e.innerText) === '\u2039 Empresas' && n(e.innerText).length < 20)[0];
-        if (el) { (el.closest('button') || el).click(); return true; } return false;
-      });
-      await sleep(1600);
-      const naLista = (await t0()).includes('OS TEUS NEGÓCIOS');
-      if (!voltou || !naLista) {
-        await fecharTudo(page);
-        if (await click('Telemóvel')) { await sleep(1800); await click('Empresas'); await sleep(2400); }
-      }
+    await sleep(1600);
+    if (!(await t0()).includes('OS TEUS NEGÓCIOS')) {
+      await fecharTudo(page);
+      if (await click('Telemóvel')) { await sleep(1800); await click('Empresas'); await sleep(2400); }
+    }
+  };
+  for (let i = 0; i < negocios.length; i++) {
+    const abriu = await page.evaluate((idx) => {
+      const n = (s2) => (s2 || '').replace(/\s+/g, ' ').trim();
+      const els = [...document.querySelectorAll('button, a, [role=button], div, span')]
+        .filter(e => e.offsetParent !== null && /Gerir\s*›/.test(n(e.innerText)) && n(e.innerText).length < 60);
+      els.sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top); // ordem dos cartões
+      const el = els[idx];
+      if (el) { (el.closest('button') || el).click(); return true; } return false;
+    }, i);
+    await sleep(2700);
+    if (abriu) {
+      negocios[i].gerir = await lerGerir();
+      await voltarLista();
     }
   }
 
@@ -436,7 +441,7 @@ async function runCycle() {
             const emp = await lerEmpresas(page);
             if (emp && emp.negocios && emp.negocios.length) {
               entry.empresas = emp;
-              pushFeed(`${acc.name} · negócio: ${emp.negocios[0].titulo} · Caixa ${emp.negocios[0].caixa} Kb · tipos ${emp.tipos ? emp.tipos.length : 0} · diag ${JSON.stringify(emp.diag || {})}`);
+              pushFeed(`${acc.name} · ${emp.negocios.length} negócio(s): ` + emp.negocios.map((x) => `${x.titulo}“${x.nome}”=${x.caixa}`).join(' · ') + ` · tipos ${emp.tipos ? emp.tipos.length : 0}`);
               try { writeStatus([...relatorio, entry]); } catch {}
             } else if (emp && emp.bloqueado) pushFeed(`${acc.name} · Empresas: noutro aparelho`);
             else pushFeed(`${acc.name} · empresas: ${emp ? (emp.erro || 'sem negócios') : 'null'}`);

@@ -443,7 +443,7 @@ function AccountsPage() {
                       <Store size={16} color="#3ecf8e" />
                       <strong>{n.titulo}</strong>
                       <span style={{ opacity: 0.75 }}>“{n.nome}”</span>
-                      <span style={{ marginLeft: 'auto', fontVariantNumeric: 'tabular-nums' }}>🏦 <strong>{n.caixa} Kb</strong> no caixa</span>
+                      <span style={{ marginLeft: 'auto', fontVariantNumeric: 'tabular-nums' }}>🏦 <strong>{n.caixa}</strong> no caixa</span>
                       <button className="btn btn-secondary" onClick={jogarAgora} disabled={jogando}
                         style={{ display: 'inline-flex', gap: 6, alignItems: 'center', padding: '5px 12px', fontSize: 12.5 }}>
                         {jogando ? <Loader2 size={14} className="spin" /> : <Gamepad2 size={14} />} Jogar10min
