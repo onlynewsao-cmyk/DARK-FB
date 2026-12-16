@@ -51,14 +51,21 @@ async function fecharTudo(page) {
       return false;
     });
     if (fechouTel) { await sleep(1200); continue; }
-    //3) seta '‹' / voltar no canto superior esquerdo (zona fixa do telemóvel)
+    //3) seta '‹' / voltar — primeiro por texto, depois zona do canto (SÓ elementos com .click())
     const back = await page.evaluate(() => {
-      const els = [...document.querySelectorAll('button, a, [role=button], svg, span, div')].filter(e => {
-        if (e.offsetParent === null) return false;
-        const r = e.getBoundingClientRect();
-        return r.width > 18 && r.width < 100 && r.height > 18 && r.height < 100 && r.left < 140 && r.top > 50 && r.top < 280;
-      });
-      if (els.length) { els[els.length - 1].click(); return true; }
+      try {
+        const n = (s) => (s || '').replace(/\s+/g, ' ').trim();
+        const porTexto = [...document.querySelectorAll('button, a, [role=button]')]
+          .filter(e => e.offsetParent !== null && ['‹', '←', 'Voltar', '<'].includes(n(e.innerText)))[0];
+        if (porTexto && typeof porTexto.click === 'function') { porTexto.click(); return true; }
+        const cands = [...document.querySelectorAll('button, a, [role=button], svg, span, div')].filter(e => {
+          if (typeof e.click !== 'function') return false;           // SVG root não tem .click
+          if (e.offsetParent === null) return false;
+          const r = e.getBoundingClientRect();
+          return r.width > 18 && r.width < 100 && r.height > 18 && r.height < 100 && r.left < 140 && r.top > 50 && r.top < 280;
+        });
+        if (cands.length) { cands[cands.length - 1].click(); return true; }
+      } catch (e) {}
       return false;
     });
     if (back) { await sleep(1200); continue; }
