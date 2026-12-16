@@ -153,11 +153,16 @@ async function lerEmpresas(page) {
   if (!await click('Telemóvel')) return { erro: 'sem-telemovel', t: (await t0()).slice(0, 140) };
   await sleep(2000);
   if (!await click('Empresas')) { await click('Fechar o telemóvel'); return { erro: 'sem-empresas' }; }
-  await sleep(2500);
-  const t = await t0();
-  if (/noutro aparelho/.test(t)) { await fechar(); return { bloqueado: true, negocios: [] }; }
+  // ecrã pesado (3+ negócios + lista grande) → espera activa pela secção
+  let t = '';
+  for (let i = 0; i < 9; i++) {
+    await sleep(1200);
+    t = await t0();
+    if (t.includes('OS TEUS NEGÓCIOS')) break;
+  }
+  if (/noutro aparelho/.test(t)) { await fecharTudo(page); return { bloqueado: true, negocios: [] }; }
   const sec = t.split('OS TEUS NEGÓCIOS')[1];
-  if (!sec) { await fechar(); return { negocios: [] }; }
+  if (!sec) { await fechar(); return { negocios: [], diag: { seccao: false, tam: t.length } }; }
   const bloco = sec.split(/Abrir um negócio|NEGÓCIOS DE LUANDA/)[0];
   const negocios = [];
   // cartão: Título\nNome do negócio\n(Último fecho: X Kb\n)?Caixa X Kb · Gerir ›
@@ -223,6 +228,8 @@ async function lerEmpresas(page) {
   const tipos = [];
   const diagTipos = {};
   diagTipos.naListaAntes = (await t0()).includes('Abrir um negócio');
+  diagTipos.seccao = t.includes('OS TEUS NEGÓCIOS');
+  diagTipos.tam = t.length;
   const abriuAbrir = await page.evaluate(() => {
     const n = (s) => (s || '').replace(/\s+/g, ' ').trim();
     const cands = [...document.querySelectorAll('button, a, [role=button], div, span')]
@@ -439,12 +446,16 @@ async function runCycle() {
         if (!planoActivo && !DRY && !acc.jogarEmpresa) {
           try {
             const emp = await lerEmpresas(page);
-            if (emp && emp.negocios && emp.negocios.length) {
+            if (emp && !emp.bloqueado && !emp.erro) {
               entry.empresas = emp;
-              pushFeed(`${acc.name} · ${emp.negocios.length} negócio(s): ` + emp.negocios.map((x) => `${x.titulo}“${x.nome}”=${x.caixa}`).join(' · ') + ` · tipos ${emp.tipos ? emp.tipos.length : 0}`);
+              if (emp.negocios.length) {
+                pushFeed(`${acc.name} · ${emp.negocios.length} negócio(s): ` + emp.negocios.map((x) => `${x.titulo}“${x.nome}”=${x.caixa}`).join(' · ') + ` · tipos ${emp.tipos ? emp.tipos.length : 0}`);
+              } else {
+                pushFeed(`${acc.name} · empresas: vazio · diag ${JSON.stringify(emp.diag || {})}`);
+              }
               try { writeStatus([...relatorio, entry]); } catch {}
             } else if (emp && emp.bloqueado) pushFeed(`${acc.name} · Empresas: noutro aparelho`);
-            else pushFeed(`${acc.name} · empresas: ${emp ? (emp.erro || 'sem negócios') : 'null'}`);
+            else pushFeed(`${acc.name} · empresas: ${emp ? (emp.erro || 'null?') : 'null'}`);
           } catch (e) { console.log(`[${acc.name}] empresas: ${String(e).slice(0, 80)}`); }
         }
         if (planoActivo && !DRY) {
