@@ -760,8 +760,15 @@ async function jogarNegocio(page, log, minutos, alvoNome) {
   // tri-state: 'ok' | 'sem-botoes' (lista sem Jogar nenhum) | 'sem-alvo' (Há Jogar mas não no alvo)
   const clickJogar = (alvo) => page.evaluate((alvo) => {
     const n = (s) => (s || '').replace(/\s+/g, ' ').trim();
+    // o rótulo é o SPAN curto («Jogar»/«🎮 Jogar») DENTRO do cartão — escolhe o MAIS CURTO
+    // (o cartão inteiro também casa "Jogar" e abriria o painel de detalhe em vez do tycoon)
     const btns = [...document.querySelectorAll('button, a, [role=button]')]
-      .filter(e => e.offsetParent !== null && (n(e.innerText) === 'Jogar' || (n(e.innerText).startsWith('Jogar') && n(e.innerText).length <= 60)));
+      .filter(e => {
+        if (e.offsetParent === null) return false;
+        const t = n(e.innerText);
+        return t === 'Jogar' || (t.length <= 14 && t.endsWith('Jogar')) || (t.length <= 60 && t.startsWith('Jogar'));
+      })
+      .sort((a, b) => n(a.innerText).length - n(b.innerText).length);
     if (!btns.length) return 'sem-botoes';
     if (alvo) {
       for (const b of btns) {
