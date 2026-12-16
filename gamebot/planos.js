@@ -688,7 +688,7 @@ async function executarPlano(page, plano, H) {
 // ── N-m9: JOGAR no próprio negócio — Telemóvel → Empresas → Jogar → minigame tycoon (servir) ──
 // Port de vida-auto.servirMinigame: recolher notas + varrimento da sala (acções automáticas
 // ao passar perto). Corre DENTRO do ciclo; flag `jogarEmpresa` da conta é limpa pela estação.
-async function jogarNegocio(page, log, minutos) {
+async function jogarNegocio(page, log, minutos, alvoNome) {
   minutos = minutos || 10;
   const say = log || ((s) => console.log('[jogar] ' + s));
   const click = async (t) => page.evaluate((t) => {
@@ -705,12 +705,32 @@ async function jogarNegocio(page, log, minutos) {
   if (!await click('Empresas')) { say('jogar: sem Empresas no telemóvel'); await fecharTudo(page); return { ok: null, motivo: 'sem-empresas' }; }
   await sleep(2500);
   // lista pesada: espera activa pelo botão «Jogar» (só existe em cartões com minijogo)
+  // alvoNome = negócio pedido no dashboard (ex.: "Fresquinha" = discoteca) — clica SÓ nesse
+  const clickJogar = (alvo) => page.evaluate((alvo) => {
+    const n = (s) => (s || '').replace(/\s+/g, ' ').trim();
+    const btns = [...document.querySelectorAll('button, a, [role=button]')].filter(e => e.offsetParent !== null && /^Jogar\s*$/.test(n(e.innerText)));
+    if (!btns.length) return false;
+    if (alvo) {
+      for (const b of btns) {
+        let el = b;
+        for (let i = 0; i < 7 && el; i++, el = el.parentElement) {
+          if (n(el.innerText).includes(alvo)) { b.click(); return true; }
+        }
+      }
+      return false; // o negócio pedido não tem botão Jogar (sem minijogo)
+    }
+    btns[0].click(); return true;
+  }, alvo || null);
   let temJogar = false;
   for (let i = 0; i < 7; i++) {
     await sleep(1500);
-    if (await click('Jogar')) { temJogar = true; break; }
+    if (await clickJogar(alvoNome)) { temJogar = true; break; }
   }
-  if (!temJogar) { say('jogar: sem botão Jogar (nenhum negócio com minijogo ou lista lenta)'); await fecharTudo(page); return { ok: null, motivo: 'sem-jogar' }; }
+  if (!temJogar) {
+    const msg = alvoNome ? `jogar: "${alvoNome}" sem botão Jogar (sem minijogo ou não encontrado)` : 'jogar: sem botão Jogar (nenhum negócio com minijogo ou lista lenta)';
+    say(msg); await fecharTudo(page);
+    return { ok: null, motivo: alvoNome ? 'alvo-sem-jogar' : 'sem-jogar' };
+  }
   await sleep(2500);
   // rótulo certo do tipo do negócio (só4 têm minijogo) — tenta todos
   for (const lbl of ['Entrar na cantina', 'Entrar na discoteca', 'Entrar no salão', 'Entrar na loja', 'Entrar e gerir']) {
@@ -741,6 +761,8 @@ async function jogarNegocio(page, log, minutos) {
     try { if (typeof window.caixa !== 'undefined') out.caixaG = JSON.stringify(window.caixa).slice(0, 200); } catch (e) {}
     try { if (window.tycoonCoroas && Object.keys(window.tycoonCoroas).length) out.coroas = JSON.stringify(window.tycoonCoroas).slice(0, 200); } catch (e) {}
     try { if (window.filaCaixaTycoon && Object.keys(window.filaCaixaTycoon).length) out.fila = JSON.stringify(window.filaCaixaTycoon).slice(0, 200); } catch (e) {}
+    // N-m9: rank da empresa no minijogo (chip 🏆 do tycoon: "3.º · semana")
+    try { out.rank = ((document.querySelector('#tyRankT') || {}).innerText || '').trim() || null; } catch (e) {}
     return out;
   });
   let tycoonIni = null, tycoonFim = null;

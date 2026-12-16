@@ -13,7 +13,23 @@ router.use(authMiddleware.protect);
 router.get('/accounts', async (req, res) => {
   try {
     const accounts = await GameAccount.find().sort({ createdAt: 1 });
-    res.json({ accounts });
+    // N-m9: lê o NOME DO JOGADOR automaticamente do state (user_metadata do Supabase) — sem pedir nada
+    const out = accounts.map(a => {
+      const o = a.toObject ? a.toObject() : { ...a };
+      try {
+        for (const org of ((o.state && o.state.origins) || [])) {
+          for (const it of (org.items || org.localStorage || [])) {
+            if (it.name && it.name.startsWith('sb-') && it.name.includes('auth-token')) {
+              const ses = JSON.parse(it.value);
+              const md = (ses.user && ses.user.user_metadata) || {};
+              o.playerName = md.nome || md.name || (ses.user && ses.user.name) || null;
+            }
+          }
+        }
+      } catch (e) {}
+      return o;
+    });
+    res.json({ accounts: out });
   } catch (e) {
     res.status(500).json({ error: 'Erro ao listar contas' });
   }
@@ -40,7 +56,7 @@ router.post('/accounts', async (req, res) => {
 router.put('/accounts/:id', async (req, res) => {
   try {
     const upd = {};
-    for (const k of ['name', 'email', 'state', 'notes', 'enabled', 'proxy', 'vida', 'jogarEmpresa']) {
+    for (const k of ['name', 'email', 'state', 'notes', 'enabled', 'proxy', 'vida', 'jogarEmpresa', 'jogarNome']) {
       if (req.body[k] !== undefined) upd[k] = req.body[k];
     }
     const acc = await GameAccount.findByIdAndUpdate(req.params.id, upd, { new: true });
