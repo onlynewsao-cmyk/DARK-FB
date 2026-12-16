@@ -195,8 +195,18 @@ async function lerEmpresas(page) {
         temGerente: !gt.includes('Contratar gerente'),
         temSeguranca: !gt.includes('Contratar segurança'),
       };
-      await page.evaluate(() => { const b = document.querySelector('.fechaSheet'); if (b) b.click(); });
-      await sleep(1200);
+      // Gerir é sub-página: volta com '‹ Empresas' — senão reabre telefone+Empresas
+      const voltou = await page.evaluate(() => {
+        const n = (s) => (s || '').replace(/\s+/g, ' ').trim();
+        const el = [...document.querySelectorAll('button, a, [role=button], div, span')].filter(e => e.offsetParent !== null && n(e.innerText) === '\u2039 Empresas' && n(e.innerText).length < 20)[0];
+        if (el) { (el.closest('button') || el).click(); return true; } return false;
+      });
+      await sleep(1600);
+      const naLista = (await t0()).includes('OS TEUS NEGÓCIOS');
+      if (!voltou || !naLista) {
+        await fecharTudo(page);
+        if (await click('Telemóvel')) { await sleep(1800); await click('Empresas'); await sleep(2400); }
+      }
     }
   }
 
