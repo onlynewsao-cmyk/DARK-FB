@@ -171,8 +171,7 @@ async function comer(page, log) {
 
   // sai de telefone/folhas PRIMEIRO — HUD/Mapa só existem no mundo (estava preso no Perfil!)
   if (!((await txt(page)).includes('O que queres fazer?') || (await txt(page)).includes('Barriga +'))) {
-    await fecharTudo(page);
-    await sairDoInterior(page, log); // interior (Banco…) não tem comida — sai para a rua
+    await fecharTudo(page); // sairDoInterior só se a cena não tiver comida (poupa42s quando já se está na rua)
   }
 
   // ── diálogo directo do jogo ("Vai comer!" com Comer/Aqui perto) — aparece quando fome bloqueia ──
@@ -202,13 +201,19 @@ async function comer(page, log) {
   // já na folha de comida (veio do overlay do jogo)? → senão abre o café da cena → senão Mapa
   let naFolha = (await txt(page)).includes('O que queres fazer?') || (await txt(page)).includes('Barriga +');
   if (!naFolha) {
-    const ab = await page.evaluate(async () => {
+    const abrirComida = () => page.evaluate(async () => {
       if (typeof cena === 'undefined' || typeof abrirLugar !== 'function') return 'sem-fn';
-      const o = cena.objetos.find(x => x.spec && x.spec.nome === 'Café da Baixa')
+      const o = cena.objetos.find(x => x.spec && x.spec.nome === 'Paragem de candongueiros') // PONTO DE COMIDA (o utilizador)
+             || cena.objetos.find(x => x.spec && x.spec.nome === 'Café da Baixa')
              || cena.objetos.find(x => x.spec && x.spec.acao && x.spec.acao.some(a => a.t === 'comida' || a.t === 'comer'));
       if (!o) return 'sem-cafe-cena';
       try { await abrirLugar(o); return 'ok'; } catch (e) { return 'erro'; }
     });
+    let ab = await abrirComida();
+    if (ab === 'sem-cafe-cena' || ab === 'sem-fn') {
+      await sairDoInterior(page, log); // interior (Banco…) não tem paragem/caf — sai para a rua
+      ab = await abrirComida();
+    }
     if (ab === 'ok') {
       await poll(async () => (await tem(page, 'O que queres fazer?')), 8000, 1200);
       naFolha = true;
@@ -230,7 +235,7 @@ async function comer(page, log) {
       const busca = page.locator('input[type="search"]:visible').first(); // rótulo "Procurar um lugar" (label.mg-busca)
       const temBusca = await busca.isVisible({ timeout: 3000 }).catch(() => false);
       if (temBusca) {
-        for (const termo of ['Café', 'Cantina', 'Quiosque', 'Padaria', 'Restaurante', 'Mercado']) {
+        for (const termo of ['Paragem', 'candongueiro', 'Café', 'Cantina', 'Quiosque', 'Padaria', 'Restaurante', 'Mercado']) {
           await busca.fill(termo);
           await sleep(2200);
           const r = await page.evaluate((termo) => {
