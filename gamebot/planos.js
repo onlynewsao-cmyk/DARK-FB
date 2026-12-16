@@ -220,14 +220,57 @@ async function dormir(page, log) {
 async function passadeira(page, log) {
   const J = await lerJ(page);
   if (!J) return null;
+  // sai de folhas/interiores PRIMEIRO — Fortaleza só existe na cena de rua
+  await page.evaluate(() => { const b = document.querySelector('.fechaSheet'); if (b) b.click(); });
+  await sleep(1200);
   await page.evaluate(() => { window.__tilesAuto = true; });
-  const r = await page.evaluate(async () => {
+  let r = await page.evaluate(async () => {
     if (typeof cena === 'undefined' || typeof abrirLugar !== 'function') return 'sem-fn';
     const o = cena.objetos.find(x => x.spec && x.spec.nome === 'Fortaleza de São Miguel');
     if (!o) return 'sem-fortaleza';
     try { await abrirLugar(o); return 'ok'; } catch (e) { return 'erro'; }
   });
-  if (r !== 'ok') { log('passadeira: ' + r); return null; }
+  if (r !== 'ok') {
+    // fallback: Mapa → Fortaleza → Ir a pé → chega à cena → tenta de novo
+    log('passadeira: ' + r + ' — vai de Mapa à Fortaleza');
+    const noMapa = await page.evaluate(() => {
+      const n = (s) => (s || '').replace(/\s+/g, ' ').trim();
+      const el = [...document.querySelectorAll('button, a, [role=button], div, span')].filter(e => e.offsetParent !== null && n(e.innerText) === 'Mapa' && n(e.innerText).length < 20)[0];
+      if (el) { el.click(); return true; }
+      return false;
+    });
+    if (!noMapa) { log('passadeira: sem botão Mapa'); return null; }
+    await sleep(3000);
+    const okLugar = await page.evaluate(() => {
+      const n = (s) => (s || '').replace(/\s+/g, ' ').trim();
+      const el = [...document.querySelectorAll('button, a, [role=button], div, span')]
+        .filter(e => e.offsetParent !== null && /Fortaleza/i.test(n(e.innerText)) && n(e.innerText).length < 70)[0];
+      if (el) { el.click(); return true; }
+      return false;
+    });
+    if (!okLugar) { log('passadeira: Fortaleza não está no Mapa'); await page.evaluate(() => { const b = document.querySelector('.fechaSheet'); if (b) b.click(); }); return null; }
+    await sleep(2500);
+    if (await tem(page, 'Ir a pé')) {
+      await page.evaluate(() => {
+        const n = (s) => (s || '').replace(/\s+/g, ' ').trim();
+        const el = [...document.querySelectorAll('button, a, [role=button], div')].filter(e => e.offsetParent !== null && n(e.innerText) === 'Ir a pé')[0];
+        if (el) el.click();
+      });
+      log('passadeira: a caminhar até à Fortaleza…');
+      // espera a Fortaleza aparecer na cena (caminhada até90s)
+      await poll(async () => page.evaluate(() =>
+        typeof cena !== 'undefined' && cena && cena.objetos &&
+        cena.objetos.some(x => x.spec && x.spec.nome === 'Fortaleza de São Miguel')
+      ), 90000, 3000);
+    }
+    r = await page.evaluate(async () => {
+      if (typeof cena === 'undefined' || typeof abrirLugar !== 'function') return 'sem-fn';
+      const o = cena.objetos.find(x => x.spec && x.spec.nome === 'Fortaleza de São Miguel');
+      if (!o) return 'sem-fortaleza-ainda';
+      try { await abrirLugar(o); return 'ok'; } catch (e) { return 'erro'; }
+    });
+    if (r !== 'ok') { log('passadeira: ' + r + ' (caminhada pode estar a decorrer — retry no próximo passo)'); return null; }
+  }
   const folha = await poll(async () => (await txt(page)).includes('Correr'), 12000, 1200);
   if (!folha) { log('passadeira: sem folha'); await page.evaluate(() => { const b = document.querySelector('.fechaSheet'); if (b) b.click(); }); return null; }
   await page.evaluate(() => {
@@ -405,6 +448,13 @@ async function executarPlano(page, plano, H) {
       }
 
       if (plano.modo === 'minijogos') {
+        // cuidados básicos em TODOS os modos: fome primeiro (bloqueia o jogo todo)
+        if (J.fome < 15) {
+          const c = await comer(page, log);
+          anota(c ? `comeu: ${c.nome}` : 'fome bloqueia — tenta de novo em 45s');
+          if (!c) await sleep(45000);
+          continue;
+        }
         if (J.energia < 40) {
           anota('energia <40 para jogar — espera (60s)');
           await sleep(60000); espera++;
@@ -420,6 +470,12 @@ async function executarPlano(page, plano, H) {
       }
 
       if (plano.modo === 'evoluir') {
+        if (J.fome < 15) { // cuidado básico: come primeiro em qualquer modo
+          const c = await comer(page, log);
+          anota(c ? `comeu: ${c.nome}` : 'fome bloqueia — tenta de novo em 45s');
+          if (!c) await sleep(45000);
+          continue;
+        }
         if (J.energia < 35) {
           anota('energia <35 para estudar — espera (60s)');
           await sleep(60000); espera++;
