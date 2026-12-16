@@ -52,7 +52,7 @@ async function getAccounts() {
     // pode haver instância de mongoose duplicada (gamebot vs backend) — liga se preciso
     const uri = process.env.MONGODB_URI || process.env.MONGO_URI; // o Render usa MONGODB_URI
     if (mongoose.connection.readyState === 0 && uri) {
-      try { await mongoose.connect(uri, { serverSelectionTimeoutMS: 8000 }); }
+      try { await mongoose.connect(uri, { serverSelectionTimeoutMS: 15000 }); }
       catch (e) { diagGet = 'connect FAIL=' + String(e && e.message || e).slice(0, 90); }
     }
     diagGet = (diagGet ? diagGet + ' ' : '') + 'readyState=' + mongoose.connection.readyState;
@@ -60,7 +60,7 @@ async function getAccounts() {
       const GameAccount = require('../backend/models/GameAccount');
       const docs = await Promise.race([
         GameAccount.find({ enabled: true }).sort({ createdAt: 1 }),
-        new Promise((_, rej) => setTimeout(() => rej(new Error('find timeout8s')), 8000)),
+        new Promise((_, rej) => setTimeout(() => rej(new Error('find timeout12s')), 12000)),
       ]);
       diagGet += ' docs=' + docs.length;
       if (docs.length) return docs.map((d) => ({
@@ -74,6 +74,7 @@ async function getAccounts() {
   } catch (e) { diagGet += ' ERRO=' + String(e && e.message || e).slice(0, 140); }
   const slotsPath = path.join(__dirname, 'slots.json');
   if (fs.existsSync(slotsPath)) {
+    try { pushFeed(`[estacao] MONGO indisponível → fallback slots.json · ${diagGet}`); } catch (e) {}
     const cfg = JSON.parse(fs.readFileSync(slotsPath, 'utf8'));
     const slots = Array.isArray(cfg) ? cfg : (cfg.slots || []);
     return slots.map((s) => {
