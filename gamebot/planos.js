@@ -740,44 +740,82 @@ async function jogarNegocio(page, log, minutos) {
     { dx: -110, dy: -110, ms: 1200 }, { dx: 110, dy: 110, ms: 1200 },
   ];
   const fim = Date.now() + minutos * 60000;
-  let tick = 0, recolheus = 0;
-  while (Date.now() < fim && await page.evaluate(() => !!document.querySelector('#tycoon'))) {
-    tick++;
-    try {
-      const rNotas = await page.evaluate(() => {
-        const b = [...document.querySelectorAll('button')].find(e => e.offsetParent !== null && /^Recolher tudo\s*\n?\s*[1-9]/.test((e.innerText || '').trim()));
-        if (b) { b.click(); return true; } return false;
-      });
-      if (rNotas) { recolheus++; say('recolheu notas ✓'); await sleep(700); }
-      const r = rotas[tick % rotas.length];
-      await drag(cx, cy, cx + r.dx, cy + r.dy, r.ms);
-      if (tick % 6 === 0) { for (const b of ['Continuar', 'OK', 'Avançar']) await click(b); }
-      if (tick % 5 === 0) {
-        try { const tc2 = await lerTycoon(); say(`a servir: nível ${tc2.nivel || '?'} · faltam ${tc2.faltam || '?'} clientes · recolher ${tc2.recolher || 0}`); } catch (e) {}
-      }
-    } catch (e) { say('jogar: tick erro ' + String(e && e.message || e).slice(0, 60)); }
-  }
-  try { tycoonFim = await lerTycoon(); } catch (e) {} // lê o medidor ANTES de sair
-  // sair do tycoon: 'Sair' → Sim; senão ✕ (topo) / Escape
-  try {
-    await page.evaluate(() => { const bb = [...document.querySelectorAll('button')].find(e => (e.innerText || '').trim() === 'Sair' && e.offsetParent !== null); if (bb) bb.click(); });
-    await sleep(1400);
-    await click('Sim'); await sleep(1800);
-    let aberto = await page.evaluate(() => !!document.querySelector('#tycoon'));
-    if (aberto) {
-      await page.evaluate(() => {
-        const n = (s) => (s || '').replace(/\s+/g, ' ').trim();
-        const x = [...document.querySelectorAll('button, [role=button], div, span')].filter(e => e.offsetParent !== null && ['\u2715', '\u00d7', 'X', 'Fechar', 'Sair'].includes(n(e.innerText)) && n(e.innerText).length < 6)[0];
-        if (x) (x.closest('button') || x).click();
-      });
-      await sleep(1500);
-      aberto = await page.evaluate(() => !!document.querySelector('#tycoon'));
-      if (aberto) { await page.keyboard.press('Escape'); await sleep(1500); }
+  // ── BLINDAGEM: o renderer do tycoon pode bloquear no servidor (software-GL) —
+  // TUDO aqui tem timeout: evaluate com race, drag com race, e corrida global ──
+  const ev = (fn, ms) => Promise.race([
+    page.evaluate(fn).catch(() => null),
+    new Promise((r) => setTimeout(() => r(null), ms || 6000)),
+  ]);
+  let crashed = false;
+  try { page.on('crash', () => { crashed = true; }); } catch (e) {}
+
+  const servir = async () => {
+    let tick = 0, recolheus = 0;
+    while (Date.now() < fim && !crashed) {
+      const aberto = await ev(() => !!document.querySelector('#tycoon'));
+      if (aberto === false) break; // resposta clara: o minigame terminou
+      tick++; // null = sem resposta (ocupado) → segue até ao fim do tempo
+      try {
+        const rNotas = await ev(() => {
+          const b = [...document.querySelectorAll('button')].find(e => e.offsetParent !== null && /^Recolher tudo\s*\n?\s*[1-9]/.test((e.innerText || '').trim()));
+          if (b) { b.click(); return true; } return false;
+        }, 5000);
+        if (rNotas) { recolheus++; say('recolheu notas ✓'); await sleep(700); }
+        const r = rotas[tick % rotas.length];
+        await Promise.race([
+          drag(cx, cy, cx + r.dx, cy + r.dy, r.ms),
+          new Promise((r2) => setTimeout(() => r2('drag-timeout'), 9000)),
+        ]);
+        if (tick % 6 === 0) { await ev(() => { for (const t2 of ['Continuar', 'OK', 'Avançar']) { const el = [...document.querySelectorAll('button, [role=button], div, span')].filter(e => e.offsetParent !== null && (e.innerText || '').trim() === t2)[0]; if (el) el.click(); } return true; }, 4000); }
+        if (tick % 5 === 0) {
+          try {
+            const tc2 = await Promise.race([lerTycoon(), new Promise((r3) => setTimeout(() => r3(null), 6000))]);
+            if (tc2) say(`a servir: nível ${tc2.nivel || '?'} · faltam ${tc2.faltam || '?'} clientes · recolher ${tc2.recolher || 0}`);
+          } catch (e) {}
+        }
+      } catch (e) { say('jogar: tick erro ' + String(e && e.message || e).slice(0, 60)); }
     }
+    return { tick, recolheus, crashed };
+  };
+
+  const res = await Promise.race([
+    servir(),
+    new Promise((r) => setTimeout(() => r({ timeout: true, tick: 0, recolheus: 0 }), minutos * 60000 + 120000)),
+  ]);
+  const recolheus = res.recolheus || 0;
+  if (res.timeout) say('jogar: timeout do servir (renderer ocupado) — a sair');
+  if (res.crashed) say('jogar: página do minigame crashou — a sair');
+
+  // leitura final do medidor ANTES de sair (com race)
+  try {
+    tycoonFim = await Promise.race([lerTycoon(), new Promise((r) => setTimeout(() => r(null), 6000))]);
   } catch (e) {}
-  const aindaAberto = await page.evaluate(() => !!document.querySelector('#tycoon'));
+
+  // sair do tycoon: 'Sair' → Sim; senão ✕/Escape — tudo com race global9s
+  try {
+    await Promise.race([
+      (async () => {
+        await page.evaluate(() => { const bb = [...document.querySelectorAll('button')].find(e => (e.innerText || '').trim() === 'Sair' && e.offsetParent !== null); if (bb) bb.click(); }).catch(() => {});
+        await sleep(1400);
+        await click('Sim'); await sleep(1800);
+        const aberto = await ev(() => !!document.querySelector('#tycoon'));
+        if (aberto) {
+          await page.evaluate(() => {
+            const n = (s2) => (s2 || '').replace(/\s+/g, ' ').trim();
+            const x = [...document.querySelectorAll('button, [role=button], div, span')].filter(e => e.offsetParent !== null && ['\u2715', '\u00d7', 'X', 'Fechar', 'Sair'].includes(n(e.innerText)) && n(e.innerText).length < 6)[0];
+            if (x) (x.closest('button') || x).click();
+          }).catch(() => {});
+          await sleep(1500);
+          const ainda = await ev(() => !!document.querySelector('#tycoon'));
+          if (ainda) { await page.keyboard.press('Escape').catch(() => {}); await sleep(1500); }
+        }
+      })(),
+      new Promise((r) => setTimeout(r, 12000)),
+    ]);
+  } catch (e) {}
+  const aindaAberto = (await ev(() => !!document.querySelector('#tycoon'), 4000)) !== false;
   say(`jogar: fim (${recolheus}x recolher · nível ${tycoonFim && tycoonFim.nivel} · faltam ${tycoonFim && tycoonFim.faltam}${aindaAberto ? ' · ainda aberto → fechar' : ''})`);
-  await fecharTudo(page);
+  await Promise.race([fecharTudo(page), new Promise((r) => setTimeout(r, 15000))]);
   return { ok: true, minutos, recolheus, aindaAberto, tycoon: tycoonFim || tycoonIni };
 }
 
