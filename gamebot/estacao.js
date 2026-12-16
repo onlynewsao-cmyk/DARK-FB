@@ -216,7 +216,10 @@ async function lerEmpresas(page) {
   diagTipos.naListaAntes = (await t0()).includes('Abrir um negócio');
   const abriuAbrir = await page.evaluate(() => {
     const n = (s) => (s || '').replace(/\s+/g, ' ').trim();
-    const el = [...document.querySelectorAll('button, a, [role=button], div, span')].filter(e => e.offsetParent !== null && n(e.innerText) === 'Abrir um negócio' && n(e.innerText).length < 30)[0];
+    const cands = [...document.querySelectorAll('button, a, [role=button], div, span')]
+      .filter(e => e.offsetParent !== null && n(e.innerText).includes('Abrir um negócio') && n(e.innerText).length < 90);
+    cands.sort((a, b) => n(a.innerText).length - n(b.innerText).length);
+    const el = cands[0];
     if (el) { (el.closest('button') || el).click(); return true; } return false;
   });
   await sleep(2500);
