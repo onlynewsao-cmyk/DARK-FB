@@ -50,8 +50,9 @@ async function getAccounts() {
   try {
     const mongoose = require('mongoose');
     // pode haver instância de mongoose duplicada (gamebot vs backend) — liga se preciso
-    if (mongoose.connection.readyState === 0 && process.env.MONGO_URI) {
-      try { await mongoose.connect(process.env.MONGO_URI, { serverSelectionTimeoutMS: 8000 }); }
+    const uri = process.env.MONGODB_URI || process.env.MONGO_URI; // o Render usa MONGODB_URI
+    if (mongoose.connection.readyState === 0 && uri) {
+      try { await mongoose.connect(uri, { serverSelectionTimeoutMS: 8000 }); }
       catch (e) { diagGet = 'connect FAIL=' + String(e && e.message || e).slice(0, 90); }
     }
     diagGet = (diagGet ? diagGet + ' ' : '') + 'readyState=' + mongoose.connection.readyState;
