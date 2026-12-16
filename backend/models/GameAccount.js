@@ -19,6 +19,8 @@ const gameAccountSchema = new mongoose.Schema({
     estado: { type: String, default: '' },        // activo|concluido|parado|erro
     progresso: { type: mongoose.Schema.Types.Mixed, default: null } // relatório vivo do planos.js
   },
+  // N-m9 — pedido "jogar negócio" vindo do dashboard (a estação limpa após executar)
+  jogarEmpresa: { type: Boolean, default: false },
 }, { timestamps: true });
 
 module.exports = mongoose.model('GameAccount', gameAccountSchema);
