@@ -235,13 +235,14 @@ function AccountsPage() {
   };
 
   // N-m9: pôr o bot a JOGAR no próprio negócio (minigame tycoon) — flag → próximo ciclo
+  // alvoNome = negócio específico (ex.: "Fresquinha" = discoteca); vazio = primeiro com minijogo
   const [jogando, setJogando] = useState(false);
-  const jogarAgora = async () => {
+  const jogarAgora = async (alvoNome) => {
     if (!mon) return;
     setJogando(true);
     try {
-      await axios.put(`/game/accounts/${mon._id}`, { jogarEmpresa: true });
-      toast.success('🎲 Jogar enviado — o bot entra no negócio no próximo ciclo');
+      await axios.put(`/game/accounts/${mon._id}`, { jogarEmpresa: true, jogarNome: alvoNome || '' });
+      toast.success(alvoNome ? `🎲 Jogar “${alvoNome}” — o bot entra no negócio no próximo ciclo` : '🎲 Jogar enviado — o bot entra no negócio no próximo ciclo');
       setTimeout(() => fetchAll(true), 6000);
     } catch (err) { toast.error(err.response?.data?.error || 'Erro ao enviar pedido de jogo'); }
     finally { setJogando(false); }
@@ -493,7 +494,7 @@ function AccountsPage() {
                       )}
                       <span style={{ marginLeft: 'auto', fontVariantNumeric: 'tabular-nums' }}>🏦 <strong>{n.caixa}</strong> no caixa</span>
                       {n.jogavel !== false && (
-                        <button className="btn btn-secondary" onClick={jogarAgora} disabled={jogando}
+                        <button className="btn btn-secondary" onClick={() => jogarAgora(n.nome)} disabled={jogando}
                           style={{ display: 'inline-flex', gap: 6, alignItems: 'center', padding: '5px 12px', fontSize: 12.5 }}>
                           {jogando ? <Loader2 size={14} className="spin" /> : <Gamepad2 size={14} />} Jogar10min
                         </button>
@@ -704,6 +705,9 @@ function AccountsPage() {
                     <Gamepad2 size={18} color={acc.enabled ? '#3ecf8e' : '#71717a'} />
                     <div style={{ flex: 1, minWidth: 140 }}>
                       <strong>{acc.name}</strong>
+                      {acc.playerName && (
+                        <span style={{ background: 'rgba(62,207,142,0.15)', border: '1px solid rgba(62,207,142,0.4)', padding: '1px 8px', borderRadius: 12, fontSize: 11.5, fontWeight: 700 }}>🎮 {acc.playerName}</span>
+                      )}
                       {acc.email && <small style={{ opacity: 0.6, marginLeft: 8 }}>{acc.email}</small>}
                     </div>
                     <span className={`status-badge ${acc.enabled ? 'connected' : 'disconnected'}`}>

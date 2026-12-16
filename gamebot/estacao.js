@@ -172,42 +172,55 @@ async function lerEmpresas(page) {
     negocios.push({ titulo: m[1].trim(), nome: m[2].trim(), ultimoFecho: (m[3] || '').trim(), caixa: m[4].trim() });
   }
 
-  // ── N-m9: tipo REAL do negócio (ícone do cartão) + tamanho + jogável + bairro ──
-  // o titulo da regex acima é só o TAMANHO (Loja/Quiosque/Plaza) — o tipo vem do i[data-n]
-  const TIPO_POR_IC = { fome: 'cantina', eu: 'salao', carrinho: 'loja', autocarro: 'candongueiros', musica: 'discoteca', empresas: 'construtora', caixa: 'importadora' };
-  const TIPO_POR_EMO = { '🍲': 'cantina', '💇': 'salao', '🛒': 'loja', '🚐': 'candongueiros', '💃': 'discoteca', '🏗': 'construtora', '📦': 'importadora', '🛢': 'petrolifera', '⚓': 'porto', '📡': 'telecom' };
+  // ── N-m9: tipo REAL do negócio — FONTES AUTORITATIVAS ──
+  //1) Supabase REST (a tabela empresas do jogo) — tipo/tamanho/bairro exactos;
+  //2) fallback: flag «Jogar» do cartão (só cantina/discoteca/salão/loja têm minijogo)
   try {
-    const meta = await page.evaluate(() => {
-      const nrm = (s) => (s || '').replace(/\s+/g, ' ').trim();
-      const rels = [...document.querySelectorAll('[data-e]')].filter(e => e.offsetParent !== null);
-      return rels.map(r => {
-        const spans = r.querySelectorAll('.lbl > span');
-        const s1 = spans[0], s2 = spans[1];
-        const icEl = s1 ? s1.querySelector('i[data-n]') : null;
-        const t1 = nrm(s1 ? s1.innerText : '');
-        const emo = t1.match(/^(\p{Extended_Pictographic}\uFE0F?)/u);
-        const t2 = nrm(s2 ? s2.innerText : '');
-        const partes = t2.split('·');
-        return {
-          icone: icEl ? icEl.getAttribute('data-n') : null,
-          emoji: emo ? emo[1] : null,
-          nome: t1.replace(/^\p{Extended_Pictographic}\uFE0F?\s*/u, ''),
-          tamanho: (partes[0] || '').replace(/^[🏪🏬🏢]\s*/, '').trim(),
-          bairro: (partes[1] || '').replace(/^📍\s*/, '').trim() || null,
-          jogavel: /\bJogar\b/.test(nrm(r.innerText)),
-        };
-      });
+    const rows = await page.evaluate(async () => {
+      try {
+        const k = Object.keys(localStorage).find(x => x.startsWith('sb-') && x.includes('auth-token'));
+        if (!k) return null;
+        const ses = JSON.parse(localStorage.getItem(k));
+        const tok = ses && ses.access_token, uid = ses && ses.user && ses.user.id;
+        if (!tok || !uid) return null;
+        const ref = k.slice(3, k.indexOf('-auth-token'));
+        const r = await fetch(`https://${ref}.supabase.co/rest/v1/empresas?select=id,nome,tipo,bairro,caixa,tamanho,matriz&dono=eq.${uid}&falida=eq.false`, {
+          headers: { apikey: tok, Authorization: 'Bearer ' + tok },
+        });
+        if (!r.ok) return null;
+        return await r.json();
+      } catch (e) { return null; }
     });
-    for (const neg of negocios) {
-      const m2 = meta.find(x => x.nome && neg.nome && x.nome.localeCompare(neg.nome, 'pt', { sensitivity: 'base' }) === 0);
-      if (!m2) continue;
-      const emoKey = (m2.emoji || '').replace(/\uFE0F/g, '');
-      neg.tipo = (m2.icone && TIPO_POR_IC[m2.icone]) || TIPO_POR_EMO[emoKey] || null;
-      neg.tamanho = m2.tamanho || null;
-      neg.bairro = m2.bairro || null;
-      neg.jogavel = !!m2.jogavel;
+    const TY = ['cantina', 'discoteca', 'salao', 'loja'];
+    if (Array.isArray(rows) && rows.length) {
+      for (const neg of negocios) {
+        const row = rows.find(x => x.nome && neg.nome && x.nome.localeCompare(neg.nome, 'pt', { sensitivity: 'base' }) === 0);
+        if (row) {
+          neg.tipo = row.tipo || null;
+          neg.tamanho = row.tamanho || null;
+          neg.bairro = row.bairro || null;
+          neg.matriz = !!row.matriz;
+          neg.jogavel = TY.includes(row.tipo);
+        }
+      }
     }
-  } catch (e) { /* fallback: fica só com titulo/tamanho */ }
+    // fallback final: presença do botão «Jogar» no cartão
+    try {
+      const flags = await page.evaluate(() => {
+        const nrm = (s) => (s || '').replace(/\s+/g, ' ').trim();
+        return [...document.querySelectorAll('[data-e]')].filter(e => e.offsetParent !== null).map(r => ({
+          nome: nrm((r.querySelector('.lbl > span') || {}).innerText || '').replace(/^\p{Extended_Pictographic}\uFE0F?\s*/u, ''),
+          jogavel: /\bJogar\b/.test(nrm(r.innerText)),
+        }));
+      });
+      for (const neg of negocios) {
+        if (neg.jogavel === undefined) {
+          const f = flags.find(x => x.nome && neg.nome && x.nome.localeCompare(neg.nome, 'pt', { sensitivity: 'base' }) === 0);
+          if (f) neg.jogavel = f.jogavel;
+        }
+      }
+    } catch (e) {}
+  } catch (e) { /* sem tipo — o dashboard mostra o tamanho */ }
 
   // ── GERIR de CADA negócio (lucro/dia, máximo, fama, filiais, tycoon…) ──
   const lerGerir = async () => {
@@ -529,17 +542,17 @@ async function runCycle() {
             entry.execucao = { ok: true, ultimo: m };
             try { writeStatus([...relatorio, entry]); } catch {}
           };
-          entry.execucao = await jogarNegocio(page, onTick, 10);
+          entry.execucao = await jogarNegocio(page, onTick, 10, acc.jogarNome || null);
           if (entry.execucao && entry.execucao.tycoon) {
             entry.tycoon = entry.execucao.tycoon;
             const tc = entry.execucao.tycoon;
-            pushFeed(`${acc.name} · medidor: nível ${tc.nivel || '?'} · faltam ${tc.faltam || '?'} clientes · recolher ${tc.recolher || 0}`);
+            pushFeed(`${acc.name} · medidor: nível ${tc.nivel || '?'} · rank ${tc.rank || '?'} · faltam ${tc.faltam || '?'} clientes · recolher ${tc.recolher || 0}`);
           }
           pushFeed(`${acc.name} · jogar: ${entry.execucao && entry.execucao.motivo ? entry.execucao.motivo : 'ok · ' + (entry.execucao ? entry.execucao.recolheus : 0) + 'x recolher'}`);
           try {
             const mongoose = require('mongoose');
             if (mongoose.connection.readyState === 1 && acc.id && acc.id.length === 24) {
-              require('../backend/models/GameAccount').findByIdAndUpdate(acc.id, { $unset: { jogarEmpresa: '' } }).exec().catch(() => {});
+              require('../backend/models/GameAccount').findByIdAndUpdate(acc.id, { $unset: { jogarEmpresa: '', jogarNome: '' } }).exec().catch(() => {});
             }
           } catch {}
         } else {

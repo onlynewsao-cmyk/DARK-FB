@@ -21,6 +21,7 @@ const gameAccountSchema = new mongoose.Schema({
   },
   // N-m9 — pedido "jogar negócio" vindo do dashboard (a estação limpa após executar)
   jogarEmpresa: { type: Boolean, default: false },
+  jogarNome: { type: String, default: '' }, // N-m9: negócio alvo do Jogar (ex.: "Fresquinha")
 }, { timestamps: true });
 
 module.exports = mongoose.model('GameAccount', gameAccountSchema);
