@@ -198,17 +198,29 @@ router.post('/accounts/confirm-code', async (req, res) => {
 
     const state = await browser.contexts()[0].storageState();
     const nome = String(name || '').trim() || (mail.split('@')[0] || 'Conta');
-    const acc = await GameAccount.create({
-      name: nome.slice(0, 60),
-      email: mail,
-      state,
-      proxy: String(proxy || '').trim(),
-      notes: String(notes || ''),
-      enabled: true
-    });
+    // N-m9 re-login: se a conta já existe (mesmo email), ACTUALIZA só o state — nunca duplica
+    let acc = await GameAccount.findOne({ email: mail });
+    let msg;
+    if (acc) {
+      acc.state = state;
+      if (String(acc.name || '').trim() === '' || acc.name === mail.split('@')[0]) acc.name = nome.slice(0, 60);
+      acc.enabled = true;
+      await acc.save();
+      msg = `Login actualizado para "${acc.name}" ✓ (state: ${state.cookies.length} cookies)`;
+    } else {
+      acc = await GameAccount.create({
+        name: nome.slice(0, 60),
+        email: mail,
+        state,
+        proxy: String(proxy || '').trim(),
+        notes: String(notes || ''),
+        enabled: true
+      });
+      msg = `Conta "${acc.name}" criada com login ✓ (state: ${state.cookies.length} cookies)`;
+    }
     await browser.close().catch(() => {});
     pendingLogins.delete(mail);
-    res.status(201).json({ account: acc, msg: `Conta "${acc.name}" criada com login ✓ (state: ${state.cookies.length} cookies)` });
+    res.status(201).json({ account: acc, msg });
   } catch (e) {
     try { await browser.close().catch(() => {}); } catch {}
     pendingLogins.delete(mail);
