@@ -702,6 +702,23 @@ async function jogarNegocio(page, log, minutos) {
   for (const b of ['Continuar', 'OK', 'Avançar', 'Fechar']) await click(b); // modais de tutorial
   await sleep(800);
 
+  // N-m9: lê o MEDIDOR do tycoon (nível + clientes faltam + notas + globals caixa/coroas)
+  const lerTycoon = () => page.evaluate(() => {
+    const t = (document.querySelector('#tycoon') || document.body).innerText || '';
+    const g = (re) => { const x = t.match(re); return x ? x[1] : null; };
+    const out = {
+      nivel: g(/Nível (\d+)/),
+      faltam: g(/faltam (\d+) clientes/),
+      recolher: g(/Recolher tudo\s*\n?\s*(\d+)/),
+    };
+    try { if (typeof window.caixa !== 'undefined') out.caixaG = JSON.stringify(window.caixa).slice(0, 200); } catch (e) {}
+    try { if (window.tycoonCoroas && Object.keys(window.tycoonCoroas).length) out.coroas = JSON.stringify(window.tycoonCoroas).slice(0, 200); } catch (e) {}
+    try { if (window.filaCaixaTycoon && Object.keys(window.filaCaixaTycoon).length) out.fila = JSON.stringify(window.filaCaixaTycoon).slice(0, 200); } catch (e) {}
+    return out;
+  });
+  let tycoonIni = null, tycoonFim = null;
+  try { tycoonIni = await lerTycoon(); say(`tycoon: nível ${tycoonIni.nivel} · faltam ${tycoonIni.faltam} clientes · recolher ${tycoonIni.recolher}`); } catch (e) {}
+
   const cdp = await page.context().newCDPSession(page);
   const drag = async (x1, y1, x2, y2, ms) => {
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x1, y: y1 }] });
@@ -738,9 +755,10 @@ async function jogarNegocio(page, log, minutos) {
     } catch (e) { say('jogar: tick erro ' + String(e && e.message || e).slice(0, 60)); }
   }
   const aindaAberto = await page.evaluate(() => !!document.querySelector('#tycoon'));
-  say(`jogar: fim (${recolheus}x recolher${aindaAberto ? ' · ainda aberto → fechar' : ''})`);
+  try { tycoonFim = await lerTycoon(); } catch (e) {}
+  say(`jogar: fim (${recolheus}x recolher · nível ${tycoonFim && tycoonFim.nivel} · faltam ${tycoonFim && tycoonFim.faltam}${aindaAberto ? ' · ainda aberto → fechar' : ''})`);
   await fecharTudo(page);
-  return { ok: true, minutos, recolheus, aindaAberto };
+  return { ok: true, minutos, recolheus, aindaAberto, tycoon: tycoonFim || tycoonIni };
 }
 
 module.exports = { executarPlano, lerJ, jogarNegocio };

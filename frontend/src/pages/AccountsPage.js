@@ -417,23 +417,82 @@ function AccountsPage() {
             );
           })()}
 
-          {/* ═══ N-m9 — OS TEUS NEGÓCIOS: caixa + dinheiro do dia + botão JOGAR ═══ */}
+          {/* ═══ N-m9 — OS TEUS NEGÓCIOS: caixa + MEDIDOR tycoon + lucros + tipos ═══ */}
           {(monSlot?.empresas?.negocios || []).length > 0 && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 14 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 14 }}>
               <div style={{ fontSize: 12, fontWeight: 700, opacity: 0.7, textTransform: 'uppercase', letterSpacing: 1 }}>🏢 Os teus negócios</div>
-              {monSlot.empresas.negocios.map((n, i) => (
-                <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 13, background: 'rgba(62,207,142,0.06)', border: '1px solid rgba(62,207,142,0.3)', padding: '9px 12px', borderRadius: 10, flexWrap: 'wrap' }}>
-                  <Store size={16} color="#3ecf8e" />
-                  <strong>{n.titulo}</strong>
-                  <span style={{ opacity: 0.75 }}>“{n.nome}”</span>
-                  <span style={{ marginLeft: 'auto', fontVariantNumeric: 'tabular-nums' }}>🏦 <strong>{n.caixa} Kb</strong> no caixa</span>
-                  {n.ultimoFecho && <span style={{ opacity: 0.7, fontSize: 12 }}>☀️ último fecho: {n.ultimoFecho}</span>}
-                  <button className="btn btn-secondary" onClick={jogarAgora} disabled={jogando}
-                    style={{ display: 'inline-flex', gap: 6, alignItems: 'center', padding: '5px 12px', fontSize: 12.5 }}>
-                    {jogando ? <Loader2 size={14} className="spin" /> : <Gamepad2 size={14} />} Jogar10min
-                  </button>
+              {monSlot.empresas.negocios.map((n, i) => {
+                const kb = (s) => { const v = Number(String(s || '').replace(/\./g, '').replace(',', '.')); return isNaN(v) ? null : v; };
+                const fmt = (v) => v == null ? '?' : v.toLocaleString('pt-PT');
+                const lucroDia = kb(n.gerir?.ultimoFechoValor);
+                const maxDia = kb(n.gerir?.maxVendasDia);
+                const tyH = Number(n.gerir?.tycoonHoje || 0);
+                const tyM = Number(n.gerir?.tycoonMax || 25);
+                const tc = monSlot?.tycoon;
+                return (
+                  <div key={i} style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 13, background: 'rgba(62,207,142,0.06)', border: '1px solid rgba(62,207,142,0.3)', padding: '10px 12px', borderRadius: 10 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                      <Store size={16} color="#3ecf8e" />
+                      <strong>{n.titulo}</strong>
+                      <span style={{ opacity: 0.75 }}>“{n.nome}”</span>
+                      <span style={{ marginLeft: 'auto', fontVariantNumeric: 'tabular-nums' }}>🏦 <strong>{n.caixa} Kb</strong> no caixa</span>
+                      <button className="btn btn-secondary" onClick={jogarAgora} disabled={jogando}
+                        style={{ display: 'inline-flex', gap: 6, alignItems: 'center', padding: '5px 12px', fontSize: 12.5 }}>
+                        {jogando ? <Loader2 size={14} className="spin" /> : <Gamepad2 size={14} />} Jogar10min
+                      </button>
+                    </div>
+
+                    {/* MEDIDOR do minijogo (o "X/Y" que enche ao servir clientes) */}
+                    {n.gerir && (
+                      <div style={{ background: 'var(--bg-hover)', border: '1px solid var(--border-color)', borderRadius: 8, padding: '7px 10px' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginBottom: 4 }}>
+                          <span>🎲 Tycoon hoje <strong style={{ color: '#3ecf8e' }}>+{tyH}%</strong> de {tyM}%</span>
+                          <span style={{ opacity: 0.7 }}>{tc ? `Nível ${tc.nivel || '?'} · faltam ${tc.faltam || '?'} clientes` : 'joga para encher'}</span>
+                        </div>
+                        <div style={{ height: 10, background: 'var(--bg)', borderRadius: 10, overflow: 'hidden' }}>
+                          <div style={{ width: `${Math.min(100, (tyH / Math.max(1, tyM)) * 100)}%`, height: '100%', background: 'linear-gradient(90deg,#3ecf8e,#2eb67d)', transition: 'width .8s' }} />
+                        </div>
+                        {tc && (
+                          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 6, fontSize: 11.5 }}>
+                            <span style={{ background: 'var(--bg)', padding: '2px 8px', borderRadius: 12, border: '1px solid var(--border-color)' }}>💵 notas p/ recolher: {tc.recolher ??0}</span>
+                            {tc.caixaG && <span style={{ background: 'var(--bg)', padding: '2px 8px', borderRadius: 12, border: '1px solid var(--border-color)' }}>caixa tycoon: {tc.caixaG}</span>}
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* lucros: dia / semana / mês — normal (último fecho) e máximo (vendas/dia) */}
+                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', fontSize: 11.5 }}>
+                      {lucroDia != null && (
+                        <span style={{ background: 'var(--bg-hover)', padding: '3px 8px', borderRadius: 12, border: '1px solid var(--border-color)' }}>
+                          📗 lucro normal: <strong>{fmt(lucroDia)}</strong>/dia · {fmt(lucroDia * 7)}/sem · {fmt(lucroDia * 30)}/mês Kb
+                        </span>
+                      )}
+                      {maxDia != null && (
+                        <span style={{ background: 'var(--bg-hover)', padding: '3px 8px', borderRadius: 12, border: '1px solid var(--border-color)' }}>
+                          📕 máximo: <strong>{fmt(maxDia)}</strong>/dia · {fmt(maxDia * 7)}/sem · {fmt(maxDia * 30)}/mês Kb
+                        </span>
+                      )}
+                      {n.gerir?.fama && <span style={{ background: 'var(--bg-hover)', padding: '3px 8px', borderRadius: 12, border: '1px solid var(--border-color)' }}>⭐ fama {n.gerir.fama}/{n.gerir.famaMax}</span>}
+                      {n.gerir?.filiais != null && <span style={{ background: 'var(--bg-hover)', padding: '3px 8px', borderRadius: 12, border: '1px solid var(--border-color)' }}>🏪 filiais {n.gerir.filiais}/{n.gerir.filiaisMax}</span>}
+                      {n.gerir?.proximoFecho && <span style={{ background: 'var(--bg-hover)', padding: '3px 8px', borderRadius: 12, border: '1px solid var(--border-color)' }}>⏰ {n.gerir.proximoFecho}</span>}
+                      {n.gerir?.contasSábado && <span style={{ background: 'var(--bg-hover)', padding: '3px 8px', borderRadius: 12, border: '1px solid var(--border-color)' }}>🧾 contas sáb: {n.gerir.contasSábado} Kb</span>}
+                      {n.gerir?.vaga && <span style={{ background: 'var(--bg-hover)', padding: '3px 8px', borderRadius: 12, border: '1px solid var(--border-color)' }}>👷 vaga {n.gerir.vaga} Kb/turno</span>}
+                    </div>
+                  </div>
+                );
+              })}
+              {/* tipos de negócio criáveis (10) + preços */}
+              {(monSlot?.empresas?.tipos || []).length > 0 && (
+                <div style={{ fontSize: 11.5, opacity: 0.75, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  <span style={{ fontWeight: 700 }}>📈 Criáveis:</span>
+                  {monSlot.empresas.tipos.map((t, i) => (
+                    <span key={i} style={{ background: 'var(--bg-hover)', padding: '2px 8px', borderRadius: 12, border: '1px solid var(--border-color)' }}>
+                      {t.nome} · {t.preco} Kb{t.prereq ? ` ⛓${t.prereq}` : ''}
+                    </span>
+                  ))}
                 </div>
-              ))}
+              )}
               <small style={{ opacity: 0.55, fontSize: 11.5 }}>O bot entra no minigame no próximo ciclo · vê o feed em baixo</small>
             </div>
           )}

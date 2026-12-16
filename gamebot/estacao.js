@@ -162,8 +162,69 @@ async function lerEmpresas(page) {
   while ((m = re.exec(bloco))) {
     negocios.push({ titulo: m[1].trim(), nome: m[2].trim(), ultimoFecho: (m[3] || '').trim(), caixa: m[4].trim() });
   }
+
+  // ── GERIR do1º negócio: lucro/dia, máximo, fama, filiais, tycoon, contas, melhorias ──
+  if (negocios.length) {
+    const abriuGerir = await page.evaluate(() => {
+      const n = (s) => (s || '').replace(/\s+/g, ' ').trim();
+      const el = [...document.querySelectorAll('button, a, [role=button], div, span')].filter(e => e.offsetParent !== null && /Gerir\s*›/.test(n(e.innerText)) && n(e.innerText).length < 60)[0];
+      if (el) { (el.closest('button') || el).click(); return true; } return false;
+    });
+    await sleep(2800);
+    if (abriuGerir) {
+      const g = await page.evaluate(() => document.body.innerText).catch(() => '');
+      const gt = String(g).replace(/\n{2,}/g, '\n');
+      const num = (s) => (s || '').replace(/\./g, '').replace(',', '.');
+      const g1 = (re) => { const x = gt.match(re); return x ? x[1].trim() : null; };
+      negocios[0].gerir = {
+        proximoFecho: g1(/Próximo fecho: ([^\n]+)/),
+        ultimoFechoData: g1(/Último fecho \([^)]*\) · ([^:\n]+):/),
+        ultimoFechoValor: g1(/Último fecho \([^)]*\) · [^:\n]+: ([\d.,]+) Kb/),
+        maxVendasDia: g1(/Máximo de vendas por dia \(todas as tuas empresas\): ([\d.,]+) Kb/),
+        contasSábado: g1(/estimativa\n([\d.,]+) Kb/),
+        fama: g1(/Fama (\d+)\/\d+/),
+        famaMax: g1(/Fama \d+\/(\d+)/),
+        tycoonHoje: g1(/Tycoon hoje: \+(\d+)%/),
+        tycoonMax: g1(/Tycoon hoje: \+\d+% de (\d+)%/),
+        filiais: g1(/FILIAIS (\d+)\/\d+/),
+        filiaisMax: g1(/FILIAIS \d+\/(\d+)/),
+        vaga: g1(/Vaga: ([\d.,]+) Kb\/turno/),
+        precoFilial: g1(/para abrir uma filial\n([\d.,]+) Kb/),
+        precoLoja: g1(/Crescer para loja · ([\d.,]+) Kb/),
+        temGerador: !gt.includes('Comprar gerador'),
+        temGerente: !gt.includes('Contratar gerente'),
+        temSeguranca: !gt.includes('Contratar segurança'),
+      };
+      await page.evaluate(() => { const b = document.querySelector('.fechaSheet'); if (b) b.click(); });
+      await sleep(1200);
+    }
+  }
+
+  // ── ABRIR UM NEGÓCIO: os10 tipos criáveis + preços (não mostram lucro) ──
+  const tipos = [];
+  const abriuAbrir = await page.evaluate(() => {
+    const n = (s) => (s || '').replace(/\s+/g, ' ').trim();
+    const el = [...document.querySelectorAll('button, a, [role=button], div, span')].filter(e => e.offsetParent !== null && n(e.innerText) === 'Abrir um negócio' && n(e.innerText).length < 30)[0];
+    if (el) { (el.closest('button') || el).click(); return true; } return false;
+  });
+  await sleep(2500);
+  if (abriuAbrir) {
+    const at = String(await page.evaluate(() => document.body.innerText).catch(() => '')).replace(/\n{2,}/g, '\n');
+    const secA = at.split('Tipo')[1];
+    if (secA) {
+      const blocoA = secA.split(/\nNome\n/)[0];
+      const reT = /([^\n]+?) · ([\d.,]+) Kb(?: · precisa de ([^\n]+))?/g;
+      let mt;
+      while ((mt = reT.exec(blocoA))) {
+        tipos.push({ nome: mt[1].trim(), preco: mt[2].trim(), prereq: (mt[3] || '').trim() || null });
+      }
+    }
+    await page.evaluate(() => { const b = document.querySelector('.fechaSheet'); if (b) b.click(); });
+    await sleep(900);
+  }
+
   await fechar();
-  return { negocios, quando: new Date().toISOString() };
+  return { negocios, tipos, quando: new Date().toISOString() };
 }
 
 // ── ÚNICA acção automática testada: TURNO ──
@@ -387,6 +448,11 @@ async function runCycle() {
           entry.recomendacao = 'JOGAR · negócio (minigame10 min)';
           pushFeed(`${acc.name} · jogar negócio: a entrar…`);
           entry.execucao = await jogarNegocio(page, (m) => pushFeed(`${acc.name} · ${m}`), 10);
+          if (entry.execucao && entry.execucao.tycoon) {
+            entry.tycoon = entry.execucao.tycoon;
+            const tc = entry.execucao.tycoon;
+            pushFeed(`${acc.name} · medidor: nível ${tc.nivel || '?'} · faltam ${tc.faltam || '?'} clientes · recolher ${tc.recolher || 0}`);
+          }
           pushFeed(`${acc.name} · jogar: ${entry.execucao && entry.execucao.motivo ? entry.execucao.motivo : 'ok · ' + (entry.execucao ? entry.execucao.recolheus : 0) + 'x recolher'}`);
           try {
             const mongoose = require('mongoose');
