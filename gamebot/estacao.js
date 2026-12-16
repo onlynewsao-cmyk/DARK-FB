@@ -49,7 +49,12 @@ let diagGet = ''; // diagnóstico visível no status (não temos consola do serv
 async function getAccounts() {
   try {
     const mongoose = require('mongoose');
-    diagGet = 'readyState=' + mongoose.connection.readyState;
+    // pode haver instância de mongoose duplicada (gamebot vs backend) — liga se preciso
+    if (mongoose.connection.readyState === 0 && process.env.MONGO_URI) {
+      try { await mongoose.connect(process.env.MONGO_URI, { serverSelectionTimeoutMS: 8000 }); }
+      catch (e) { diagGet = 'connect FAIL=' + String(e && e.message || e).slice(0, 90); }
+    }
+    diagGet = (diagGet ? diagGet + ' ' : '') + 'readyState=' + mongoose.connection.readyState;
     if (mongoose.connection.readyState === 1) {
       const GameAccount = require('../backend/models/GameAccount');
       const docs = await GameAccount.find({ enabled: true }).sort({ createdAt: 1 });
