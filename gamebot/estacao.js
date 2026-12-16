@@ -630,7 +630,7 @@ async function runCycle() {
           if (entry.execucao && entry.execucao.tycoon) {
             entry.tycoon = entry.execucao.tycoon;
             const tc = entry.execucao.tycoon;
-            pushFeed(`${acc.name} · medidor: nível ${tc.nivel || '?'} · rank ${tc.rank || '?'} · faltam ${tc.faltam || '?'} clientes · recolher ${tc.recolher || 0}`);
+            pushFeed(`${acc.name} · medidor: nível ${tc.nivel || '?'} · rank ${tc.rank || '?'} · faltam ${tc.faltam || '?'} clientes · recolher ${tc.recolher || 0} · hoje ${tc.hoje || '?'}`);
           }
           pushFeed(`${acc.name} · jogar: ${entry.execucao && entry.execucao.motivo ? entry.execucao.motivo : 'ok · ' + (entry.execucao ? entry.execucao.recolheus : 0) + 'x recolher'}`);
           try {
