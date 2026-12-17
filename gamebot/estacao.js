@@ -193,28 +193,29 @@ async function readState(page) {
 // mostra "Turnos: X/Y" (só "Turnos feitos"), por isso decide-se pelo estado real.
 function decide(S, J) {
   if (S.fome) return { acao: 'MANUAL · COMER — overlay de fome; caminhos testados falharam', exec: false };
-  if (S.premios > 0) return { acao: `MANUAL · RECOLHER ${S.premios} prémio(s) — só toque manual`, exec: false };
-  if (S.energia !== null && S.energia < 30) return { acao: `MANUAL · DORMIR — energia ${S.energia}/100`, exec: false };
-  if (S.promoPronta && S.faltam === 0) return { acao: 'MANUAL · PEDIR PROMOÇÃO', exec: false };
+  // prémios NÃO bloqueiam o turno (22/12:2 prémios pararam o ciclo inteiro) — ficam como nota
+  const premiosNota = S.premios > 0 ? ` · +${S.premios} prémio(s) p/ recolher` : '';
+  if (S.energia !== null && S.energia < 30) return { acao: `MANUAL · DORMIR — energia ${S.energia}/100${premiosNota}`, exec: false };
+  if (S.promoPronta && S.faltam === 0) return { acao: `MANUAL · PEDIR PROMOÇÃO${premiosNota}`, exec: false };
   const [t, tm] = String(S.turnos).split('/').map(Number);
   const temXY = !Number.isNaN(t) && !Number.isNaN(tm);
-  // condições reais do jogo para mais um turno (energia≥25 · fome≥10 · stress<95)
+  // condições reais: energia≥25 · fome≥25 (abaixo disto o jogo BLOQUEIA a caminhada —10.7 falhou) · stress<95
   const erg = (S.energia !== null && S.energia !== undefined) ? S.energia : (J && typeof J.energia === 'number' ? J.energia : null);
   const fome = J && typeof J.fome === 'number' ? J.fome : null;
   const stress = J && typeof J.stress === 'number' ? J.stress : null;
-  const pode = erg !== null && erg >= 25 && (fome === null || fome >= 10) && (stress === null || stress < 95);
+  const pode = erg !== null && erg >= 25 && (fome === null || fome >= 25) && (stress === null || stress < 95);
   if (temXY && t < tm && pode) {
-    return { acao: `TURNO · trabalhar (${S.turnos} hoje)`, exec: true };
+    return { acao: `TURNO · trabalhar (${S.turnos} hoje)${premiosNota}`, exec: true };
   }
   if (!temXY) { // parser "X/Y" falhou (UI mudou) → decide pelo estado real
-    if (pode) return { acao: `TURNO · trabalhar (energia ${erg} · fome ${fome} · stress ${stress})`, exec: true };
-    if (erg !== null && erg < 25) return { acao: `MANUAL · DORMIR — energia ${erg}/100`, exec: false };
-    if (fome !== null && fome < 10) return { acao: `MANUAL · COMER — fome ${fome}`, exec: false };
-    if (stress !== null && stress >= 95) return { acao: `MANUAL · DESCANSAR — stress ${stress}`, exec: false };
-    return { acao: 'NADA · sem condições para turno (estado desconhecido)', exec: false };
+    if (pode) return { acao: `TURNO · trabalhar (energia ${erg} · fome ${fome} · stress ${stress})${premiosNota}`, exec: true };
+    if (erg !== null && erg < 25) return { acao: `MANUAL · DORMIR — energia ${erg}/100${premiosNota}`, exec: false };
+    if (fome !== null && fome < 25) return { acao: `MANUAL · COMER — fome ${fome} (min25 p/ caminhar)${premiosNota}`, exec: false };
+    if (stress !== null && stress >= 95) return { acao: `MANUAL · DESCANSAR — stress ${stress}${premiosNota}`, exec: false };
+    return { acao: `NADA · sem condições para turno${premiosNota}`, exec: false };
   }
-  if (S.hoje !== '?' && S.hoje !== '3/3') return { acao: `MANUAL · tarefas do dia (${S.hoje})`, exec: false };
-  return { acao: 'NADA · dia completo / sem turno disponível', exec: false };
+  if (S.hoje !== '?' && S.hoje !== '3/3') return { acao: `MANUAL · tarefas do dia (${S.hoje})${premiosNota}`, exec: false };
+  return { acao: `NADA · dia completo / sem turno disponível${premiosNota}`, exec: false };
 }
 
 // ── N-m9: lê OS TEUS NEGÓCIOS (Telemóvel → Empresas) — caixa/fecho de cada negócio ──
