@@ -162,8 +162,10 @@ async function saveLastRun(id, entry) {
 
 // ── Leitura de estado (base decide.js) ──
 async function readState(page) {
-  const S = {};
-  S.kb = await page.evaluate(() => {
+  return await Promise.race([
+    (async () => {
+    const S = {};
+    S.kb = await page.evaluate(() => {
     const m = document.body.innerText.match(/KUMBU\n([\d.]+) Kb/);
     if (m) return m[1];
     const m2 = document.body.innerText.match(/([\d]{1,3}(?:\.[\d]{3})+)\s*Kb/);
@@ -187,6 +189,9 @@ async function readState(page) {
   S.promoPronta = /Chega para pedir/.test(pf);
   const me = pf.match(/Energia\D{0,18}(\d{1,3})\s*\/\s*100/); S.energia = me ? +me[1] : null;
   return S;
+    })(),
+    new Promise((r) => setTimeout(() => r({ kb: '?' }), 20000)),
+  ]) || { kb: '?' };
 }
 
 // ── Motor de decisão P0→P5 ──
@@ -449,6 +454,8 @@ async function lerEmpresas(page) {
 
 // ── ÚNICA acção automática testada: TURNO ──
 async function execTurno(page, log) {
+  return await Promise.race([
+    (async () => {
   const say = log || ((s) => console.log('[turno] ' + s));
   const tem = async (t) => page.evaluate((t) => document.body.innerText.includes(t), t);
   const jsClick = (t) => page.evaluate((t) => {
@@ -575,6 +582,9 @@ async function execTurno(page, log) {
   say(`turno: RECEBEU (${rec}) kumbu ${kumbuA}→${kumbuF}${delta != null ? ' (Δ' + delta + ')' : ''}`);
   if (!okDinheiro && delta === 0) return { ok: false, motivo: 'recebido mas Δ0 (card não confirmou) — retry' };
   return { ok: true, motivo: 'turno recebido (' + rec + ')', caiu: kumbuF, delta };
+    })(),
+    new Promise((r) => setTimeout(() => r({ ok: false, motivo: 'timeout: turno >8min (renderer?)' }), 480000)),
+  ]);
 }
 
 // ── Ciclo principal ──

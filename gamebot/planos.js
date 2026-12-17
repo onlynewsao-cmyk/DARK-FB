@@ -6,7 +6,8 @@ const { sleep } = require('./lib-fast');
 
 // ── leitura do estado do jogo (J global) ──
 async function lerJ(page) {
-  return page.evaluate(() => {
+  return await Promise.race([
+    page.evaluate(() => {
     if (typeof J === 'undefined' || !J) return null;
     const k = (x) => (typeof x === 'number' ? Math.round(x * 10) / 10 : x);
     return {
@@ -19,7 +20,9 @@ async function lerJ(page) {
       turno: J.turno_em_curso ? { fim: J.turno_em_curso.fim } : null,
       emprego: J.emprego || null, cena: (typeof cena !== 'undefined' && cena) ? cena.tipo : null
     };
-  });
+  }),
+    new Promise((r) => setTimeout(() => r(null), 15000)),
+  ]);
 }
 
 const txt = async (page) => (await page.evaluate(() => document.body.innerText)).replace(/\n{2,}/g, '\n').trim();
