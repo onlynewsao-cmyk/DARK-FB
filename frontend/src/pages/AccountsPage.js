@@ -942,12 +942,69 @@ function AccountsPage() {
 
               <div style={{ padding: 15, display: 'flex', flexDirection: 'column', gap: 18 }}>
 
+                {/* ── VISÃO GERAL DO JOGO — ver TUDO ── */}
+                <div>
+                  <div style={sec}>🎮 Visão geral</div>
+                  <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap', marginBottom: 7 }}>
+                    <span style={{ ...chip, fontWeight: 800, color: '#3ecf8e', borderColor: 'rgba(62,207,142,0.45)' }}>🪙 {(detSlot?.estado?.kb) || (j?.kumbu != null ? j.kumbu.toLocaleString('pt-PT') : '?')} Kb</span>
+                    <span style={{ ...chip, fontWeight: 700, color: '#fbbf24' }}>🟡 {j?.ouro ?? 0} Ouro</span>
+                    {j?.turnosTotal != null && <span style={chip}>🔁 {j.turnosTotal} turnos</span>}
+                    {detSlot?.estado?.hoje && <span style={chip}>📋 hoje {detSlot.estado.hoje}</span>}
+                    {detSlot?.estado?.desempenho && detSlot.estado.desempenho !== '?' && <span style={chip}>⭐ desempenho {detSlot.estado.desempenho}</span>}
+                    {detSlot?.estado?.premios > 0 && <span style={{ ...chip, color: '#fbbf24' }}>🎁 {detSlot.estado.premios} prémios</span>}
+                  </div>
+                  <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap' }}>
+                    {j?.emprego && <span style={chip}>💼 {typeof j.emprego === 'string' ? j.emprego : (j.emprego.nome || j.emprego.cargo || '?')}</span>}
+                    {j?.reputacao != null && <span style={chip}>🛡 reputação {j.reputacao}</span>}
+                    {j?.estudo != null && <span style={chip}>🎓 estudo {j.estudo}</span>}
+                    {j?.salario != null && <span style={chip}>💰 salário {Number(j.salario).toLocaleString('pt-PT')} Kb</span>}
+                    {j?.bairro && <span style={chip}>🏘 {j.bairro}</span>}
+                    {j?.cena && <span style={chip}>🎬 {j.cena}</span>}
+                    {j?.turno && <span style={{ ...chip, color: '#fbbf24' }}>⏳ turno a decorrer</span>}
+                  </div>
+                </div>
+
+                {/* ── TAREFAS DO DIA (Objetivos) ── */}
+                {detSlot?.tarefasHoje && (
+                  <div>
+                    <div style={{ ...sec, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                      <span>📋 Tarefas do dia · {detSlot.tarefasHoje.feitas}/{detSlot.tarefasHoje.total}</span>
+                      {detSlot.tarefasHoje.bonus && <span style={{ ...chip, color: '#3ecf8e', fontWeight: 700 }}>🌟 bónus feito!</span>}
+                      {!detSlot.tarefasHoje.bonus && (
+                        <button className="btn btn-primary" style={{ padding: '4px 12px', fontSize: 12.5, marginLeft: 'auto' }}
+                          disabled={tarefaA} onClick={() => mandarTarefa('tarefas-dia')}>
+                          ▶ Fazer pendentes (ligar + turno)
+                        </button>
+                      )}
+                    </div>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                      {detSlot.tarefasHoje.lista.map((t, i) => (
+                        <div key={i} style={{ display: 'flex', gap: 9, alignItems: 'center', fontSize: 13, background: t.ok ? 'rgba(62,207,142,0.07)' : 'var(--bg-hover)', border: `1px solid ${t.ok ? 'rgba(62,207,142,0.35)' : 'var(--border-color)'}`, borderRadius: 9, padding: '6px 10px' }}>
+                          <span>{t.ok ? '✅' : (t.e || '•')}</span>
+                          <span style={{ flex: 1 }}>{t.t}</span>
+                          {t.n > 1 && <span style={{ opacity: 0.7, fontVariantNumeric: 'tabular-nums' }}>{Math.min(t.feito, t.n)}/{t.n}</span>}
+                          <span style={{ fontSize: 11.5, opacity: 0.65 }}>{t.rec ? 'prémio recolhido' : t.ok ? 'prémio por recolher' : 'por fazer'}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
                 {/* ── ACÇÕES TODAS ── */}
                 <div>
-                  <div style={sec}>⚡ Acções</div>
+                  <div style={sec}>⚡ Acções — fazer tudo</div>
                   <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                     <button className="btn btn-primary" onClick={runNow} disabled={running}>
                       {running ? <Loader2 size={15} className="spin" /> : <Play size={15} />} {running ? 'A correr…' : 'Correr agora'}
+                    </button>
+                    <button className="btn btn-secondary" onClick={() => mandarTarefa('turno')} disabled={tarefaA} title="Trabalhar um turno agora">
+                      💼 {tarefaA ? '…' : 'Trabalhar'}
+                    </button>
+                    <button className="btn btn-secondary" onClick={() => mandarTarefa('promocao')} disabled={tarefaA} title="Pedir promoção ao chefe (quando pronta)">
+                      📈 {tarefaA ? '…' : 'Promoção'}
+                    </button>
+                    <button className="btn btn-secondary" onClick={() => mandarTarefa('ligar')} disabled={tarefaA} title="Ligar à família (1x/dia — menos solidão, mais humor)">
+                      📞 {tarefaA ? '…' : 'Ligar'}
                     </button>
                     <button className="btn btn-secondary" onClick={() => fetchAll(true)}><RefreshCw size={15} /> Actualizar</button>
                     <button className="btn btn-secondary" onClick={() => { toggle(detalhe); }}><Power size={15} /> {detalhe.enabled ? 'Pausar' : 'Activar'}</button>

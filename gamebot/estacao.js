@@ -197,7 +197,7 @@ function decide(S, J) {
   // prémios NÃO bloqueiam o turno (22/12:2 prémios pararam o ciclo inteiro) — ficam como nota
   const premiosNota = S.premios > 0 ? ` · +${S.premios} prémio(s) p/ recolher` : '';
   if (S.energia !== null && S.energia < 30) return { acao: `MANUAL · DORMIR — energia ${S.energia}/100${premiosNota}`, exec: false };
-  if (S.promoPronta && S.faltam === 0) return { acao: `MANUAL · PEDIR PROMOÇÃO${premiosNota}`, exec: false };
+  if (S.promoPronta && S.faltam === 0) return { acao: `PROMOÇÃO · pedir ao chefe${premiosNota}`, exec: 'promocao' };
   const [t, tm] = String(S.turnos).split('/').map(Number);
   const temXY = !Number.isNaN(t) && !Number.isNaN(tm);
   // condições reais: energia≥25 · fome≥25 (abaixo disto o jogo BLOQUEIA a caminhada —10.7 falhou) · stress<95
@@ -601,11 +601,23 @@ async function lerPremios(page) {
           (obj.conquistas || []).forEach(c => { if (c.tem && !c.recolhida) out.push({ id: `conquista:${c.id}`, aba: 'conquistas', nome: c.nome || 'Conquista', desc: `🏆 ${c.descricao || ''}`.trim() }); });
         }
       } catch {}
-      return out;
+      let hoje = null;
+      try {
+        if (typeof obj !== 'undefined' && obj && obj.hoje) {
+          const h = obj.hoje, rec = h.recolhidas || [];
+          hoje = {
+            feitas: (h.lista || []).filter(t => t.feito >= t.n).length,
+            total: (h.lista || []).length,
+            bonus: !!h.bonus,
+            lista: (h.lista || []).map((t, i) => ({ t: t.t, e: t.e || '', feito: t.feito || 0, n: t.n || 1, ok: t.feito >= t.n, rec: rec.includes(i) })),
+          };
+        }
+      } catch {}
+      return { premios: out, hoje };
     }),
-    new Promise((res) => setTimeout(() => res([]), 25000)),
+    new Promise((res) => setTimeout(() => res({ premios: [], hoje: null }), 25000)),
   ]);
-  return Array.isArray(r) ? r : [];
+  return r && Array.isArray(r.premios) ? r : { premios: [], hoje: null };
 }
 
 // um prémio — o jogo aceita pela camada de dados: acao('diario_bau'|'diario_roda'|'recolher')
@@ -728,6 +740,28 @@ async function recolherNegocio(page, nomeAlvo, log) {
   return r && typeof r.ok === 'boolean' ? r : { ok: false, msg: 'sem resposta do jogo' };
 }
 
+// acção genérica em camada de dados (promoção, ligar família…) — devolve a msg exacta do servidor
+async function executarAcao(page, fn, args, okMsg) {
+  const r = await Promise.race([
+    page.evaluate(async (fn, args, okMsg) => {
+      try {
+        if (typeof acao !== 'function') return { ok: false, motivo: 'acao() indisponível' };
+        const res = await acao(fn, args || {});
+        if (res) return { ok: true, motivo: okMsg };
+        let msg = 'recusado';
+        try {
+          const rr = await sb.rpc(fn, args || {});
+          if (rr.error) msg = String(rr.error.message || rr.error.details || '').slice(0, 180);
+          else msg = 'ok no servidor';
+        } catch {}
+        return { ok: false, motivo: `${okMsg} — ${msg}` };
+      } catch (e) { return { ok: false, motivo: 'erro: ' + String(e).slice(0, 150) }; }
+    }, fn, args || {}, okMsg),
+    new Promise((res) => setTimeout(() => res({ ok: false, motivo: `timeout: ${okMsg}` }), 35000)),
+  ]);
+  return r && typeof r.ok === 'boolean' ? r : { ok: false, motivo: 'sem resposta' };
+}
+
 // ═══ COMER automático — acao('comer') = sb.rpc('comer') em camada de dados ═══
 // come a comida mais barata (sem álcool) e repete até barriga ≥60 (máx3) — lê a msg do servidor se recusar
 async function executarComer(page) {
@@ -804,6 +838,21 @@ async function executarTarefa(page, acc, log) {
     }
     if (tipo === 'comer') {
       return await executarComer(page);
+    }
+    if (tipo === 'turno') {
+      return await execTurno(page);
+    }
+    if (tipo === 'promocao') {
+      return await executarAcao(page, 'pedir_promocao', {}, '📈 promoção pedida');
+    }
+    if (tipo === 'ligar') {
+      return await executarAcao(page, 'ligar_familia', {}, '📞 ligou à família');
+    }
+    if (tipo === 'tarefas-dia') {
+      const a = await executarAcao(page, 'ligar_familia', {}, '📞 ligou à família');
+      const b = await execTurno(page);
+      const bok = b && (b.ok === true || /recebido/i.test(String(b.motivo || b.ultimo || '')));
+      return { ok: !!(a.ok || bok), motivo: `tarefas: ${a.motivo} · turno: ${b ? (b.motivo || b.ultimo || 'feito') : 'falhou'}` };
     }
     if (tipo === 'abrir-app') {
       const r = await abrirApp(page, alvo);
@@ -905,7 +954,7 @@ async function runCycle() {
         }
         // ── N-m10: LEITURAS NOVAS — prémios + apps/avisos do telemóvel (só evaluates) ──
         if (!DRY) {
-          try { entry.premios = await lerPremios(page); } catch {}
+          try { const pr = await lerPremios(page); entry.premios = pr.premios; entry.tarefasHoje = pr.hoje; } catch {}
           try { entry.telemovel = await lerTelemovel(page); } catch {}
           if (entry.premios && entry.premios.length) {
             pushFeed(`${acc.name} · 🎁 ${entry.premios.length} prémio(s) por recolher: ` + entry.premios.map(p => p.nome).slice(0, 5).join(' · '));
@@ -989,6 +1038,8 @@ async function runCycle() {
           pushFeed(`${acc.name} · ${d.acao}`);
           entry.execucao = DRY ? { ok: null, motivo: 'dry-run' }
             : d.exec === 'comer' ? await executarComer(page)
+            : d.exec === 'promocao' ? await executarAcao(page, 'pedir_promocao', {}, '📈 promoção pedida')
+            : d.exec === 'ligar' ? await executarAcao(page, 'ligar_familia', {}, '📞 ligou à família')
             : d.exec ? await execTurno(page)
             : { ok: null, motivo: 'acção não executável' };
           if (entry.execucao && entry.execucao.motivo) pushFeed(`${acc.name} · ${entry.execucao.motivo}`);
