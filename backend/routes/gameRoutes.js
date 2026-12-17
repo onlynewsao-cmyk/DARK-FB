@@ -300,12 +300,27 @@ router.post('/accounts/:id/tarefa', async (req, res) => {
     if (!acc) return res.status(404).json({ error: 'conta não encontrada' });
     acc.tarefa = { tipo, alvo: String(alvo || '').slice(0, 120), quando: new Date() };
     await acc.save();
-    let disparado = false;
+    let disparado = false; let espera = false;
     try {
       const { runCycle, cicloActivo } = require('../../gamebot/estacao');
-      if (!cicloActivo()) { runCycle().catch((e) => console.error('[estacao] ciclo da tarefa falhou:', e)); disparado = true; }
+      if (!cicloActivo()) {
+        runCycle().catch((e) => console.error('[estacao] ciclo da tarefa falhou:', e));
+        disparado = true;
+      } else {
+        // há um ciclo activo (a tarefa dele já passou o ponto) → espera-o terminar e corre outro já
+        espera = true;
+        let n = 0;
+        const tentar = setInterval(() => {
+          n++;
+          try {
+            const est = require('../../gamebot/estacao');
+            if (!est.cicloActivo()) { clearInterval(tentar); est.runCycle().catch((e) => console.error('[estacao] ciclo pós-tarefa falhou:', e)); }
+            else if (n > 25) clearInterval(tentar); // ~25min → fica para o ciclo horário
+          } catch { clearInterval(tentar); }
+        }, 60000);
+      }
     } catch {}
-    res.json({ ok: true, disparado, msg: disparado ? 'Tarefa a executar já — vê o feed em instantes' : 'Tarefa enfileirada — executa no ciclo activo' });
+    res.json({ ok: true, disparado, espera, msg: disparado ? 'Tarefa a executar já — vê o feed em instantes' : espera ? 'Tarefa enfileirada — corre a seguir ao ciclo activo' : 'Tarefa guardada' });
   } catch (e) {
     res.status(500).json({ error: 'Erro na tarefa: ' + String(e.message || e).slice(0, 200) });
   }
