@@ -692,11 +692,20 @@ async function recolherNegocio(page, nomeAlvo, log) {
     if (t.includes('OS TEUS NEGÓCIOS')) break;
   }
   if (!t.includes('OS TEUS NEGÓCIOS')) { await fecharTudo(page); return { ok: false, msg: 'lista de empresas não abriu' }; }
+  // os cartões [data-e] montam DEPOIS do texto da secção → espera activa por eles
+  for (let i = 0; i < 8; i++) {
+    const nc = await page.evaluate(() => document.querySelectorAll('[data-e]').length).catch(() => 0);
+    if (nc > 0) break;
+    await sleep(1200);
+  }
   const abriu = await page.evaluate((nome) => {
     const n = (s) => (s || '').replace(/\s+/g, ' ').trim();
+    const norm = (s) => n(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
     const cards = [...document.querySelectorAll('[data-e]')].filter(e => e.offsetParent !== null);
-    const card = cards.find(c => n(c.innerText).includes(nome));
-    if (!card) return 'sem-cartao';
+    const alvo = norm(nome);
+    const card = cards.find(c => norm(c.innerText).includes(alvo))
+      || cards.find(c => { const t = norm(c.innerText); return alvo.split(/\s+/).filter(w => w.length > 3).every(w => t.includes(w)); });
+    if (!card) return `sem-cartao[${cards.length}:${cards.slice(0, 3).map(c => n(c.innerText).slice(0, 40)).join(' | ')}]`;
     const g = [...card.querySelectorAll('button, a, [role=button], div, span')]
       .find(e => e.offsetParent !== null && /Gerir\s*›/.test(n(e.innerText)) && n(e.innerText).length < 60);
     if (g) { (g.closest('button') || g).click(); return true; }
