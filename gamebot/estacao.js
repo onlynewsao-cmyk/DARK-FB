@@ -862,17 +862,20 @@ async function runCycle() {
         await shotAoVivo(page, acc.name);
 
         // ── N-m10: TAREFA PENDENTE DO DASHBOARD (prémio / negócio / app) — executa já ──
-        if (acc.tarefa && !DRY) {
+        //  guarda `tipo`: o mongoose hidrata o default vazio {tipo:''} e o ramo disparava à toa
+        if (acc.tarefa && acc.tarefa.tipo && !DRY) {
           const tf = acc.tarefa;
           pushFeed(`${acc.name} · 📌 tarefa: ${tf.tipo}${tf.alvo ? ` · ${tf.alvo}` : ''}`);
           try { writeStatus([...relatorio, entry]); } catch {}
           entry.tarefa = await executarTarefa(page, acc, (m) => { pushFeed(`${acc.name} · ${m}`); try { writeStatus([...relatorio, entry]); } catch {} });
           pushFeed(`${acc.name} · tarefa ${entry.tarefa && entry.tarefa.ok ? '✓' : '✗'}: ${entry.tarefa ? (entry.tarefa.motivo || entry.tarefa.msg || '?') : 'sem resultado'}`);
           try { lastShotAt[acc.name] = 0; await shotAoVivo(page, acc.name); } catch {} // mostra o resultado na imagem
+          // limpa SÓ se ainda é ESTA tarefa (uma nova que tenha chegado entretanto não se perde)
           try {
             const mongoose = require('mongoose');
             if (mongoose.connection.readyState === 1 && acc.id && String(acc.id).length === 24) {
-              require('../backend/models/GameAccount').findByIdAndUpdate(acc.id, { $unset: { tarefa: '' } }).exec().catch(() => {});
+              const filtro = tf.quando ? { _id: acc.id, 'tarefa.quando': tf.quando } : { _id: acc.id };
+              require('../backend/models/GameAccount').findOneAndUpdate(filtro, { $unset: { tarefa: '' } }).exec().catch(() => {});
             }
           } catch {}
           delete acc.tarefa;
