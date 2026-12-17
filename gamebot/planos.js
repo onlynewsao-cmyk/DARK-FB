@@ -13,6 +13,9 @@ async function lerJ(page) {
       fome: k(J.fome), humor: k(J.felicidade), energia: k(J.energia), saude: k(J.saude),
       solidao: k(J.solidao), forma: k(J.forma), stress: k(J.stress), sujidade: k(J.sujidade),
       bairro: J.bairro, kumbu: k(J.kumbu), turnos: J.turnos,
+      ouro: k(J.ouro || 0), reputacao: k(J.reputacao ?? null), estudo: k(J.estudo ?? null),
+      turnosTotal: J.turnos_total ?? null, salario: k(J.salario ?? J.salario_atual ?? null),
+      casa: J.casa || J.endereco || null,
       turno: J.turno_em_curso ? { fim: J.turno_em_curso.fim } : null,
       emprego: J.emprego || null, cena: (typeof cena !== 'undefined' && cena) ? cena.tipo : null
     };

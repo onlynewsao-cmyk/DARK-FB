@@ -293,7 +293,7 @@ router.post('/run', async (req, res) => {
 // ── N-m10: TAREFA IMEDIATA por conta — prémio (um a um) · lucro de UM negócio · abrir app ──
 router.post('/accounts/:id/tarefa', async (req, res) => {
   try {
-    const tipos = ['recolher-premio', 'recolher-premios', 'recolher-negocio', 'abrir-app', 'comer'];
+    const tipos = ['recolher-premio', 'recolher-premios', 'recolher-negocio', 'abrir-app', 'comer', 'turno', 'promocao', 'ligar', 'tarefas-dia'];
     const { tipo, alvo } = req.body || {};
     if (!tipos.includes(tipo)) return res.status(400).json({ error: 'tipo de tarefa inválido' });
     const acc = await GameAccount.findById(req.params.id);
