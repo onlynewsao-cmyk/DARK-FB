@@ -867,7 +867,7 @@ async function runCycle() {
           pushFeed(`${acc.name} · 📌 tarefa: ${tf.tipo}${tf.alvo ? ` · ${tf.alvo}` : ''}`);
           try { writeStatus([...relatorio, entry]); } catch {}
           entry.tarefa = await executarTarefa(page, acc, (m) => { pushFeed(`${acc.name} · ${m}`); try { writeStatus([...relatorio, entry]); } catch {} });
-          pushFeed(`${acc.name} · tarefa ${entry.tarefa && entry.tarefa.ok ? '✓' : '✗'}: ${entry.tarefa ? entry.tarefa.motivo : 'sem resultado'}`);
+          pushFeed(`${acc.name} · tarefa ${entry.tarefa && entry.tarefa.ok ? '✓' : '✗'}: ${entry.tarefa ? (entry.tarefa.motivo || entry.tarefa.msg || '?') : 'sem resultado'}`);
           try { lastShotAt[acc.name] = 0; await shotAoVivo(page, acc.name); } catch {} // mostra o resultado na imagem
           try {
             const mongoose = require('mongoose');
