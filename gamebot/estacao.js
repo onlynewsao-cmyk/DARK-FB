@@ -225,7 +225,15 @@ function decide(S, J) {
 // ── N-m9: lê OS TEUS NEGÓCIOS (Telemóvel → Empresas) — caixa/fecho de cada negócio ──
 async function lerEmpresas(page) {
   const click = jsClick(page);
-  const t0 = async () => (await page.evaluate(() => document.body.innerText)).replace(/\n{2,}/g, '\n').trim();
+  const t0 = async () => {
+    try {
+      const t = await Promise.race([
+        page.evaluate(() => document.body.innerText),
+        new Promise((r) => setTimeout(() => r(''), 15000)),
+      ]);
+      return String(t || '').replace(/\n{2,}/g, '\n').trim();
+    } catch { return ''; }
+  };
   const fechar = async () => { await fecharTudo(page); }; // até ver 'Mapa' = mundo
   await fecharTudo(page); // o readState deixa Perfil/telefone abertos → volta ao mundo primeiro
   if (!await click('Telemóvel')) return { erro: 'sem-telemovel', t: (await t0()).slice(0, 140) };
@@ -255,7 +263,7 @@ async function lerEmpresas(page) {
   //2) fallback: flag «Jogar» do cartão (só cantina/discoteca/salão/loja têm minijogo)
   let restInfo = null;
   try {
-    const rows = await page.evaluate(async () => {
+    const rows = await Promise.race([page.evaluate(async () => {
       try {
         const k = Object.keys(localStorage).find(x => x.startsWith('sb-') && x.includes('auth-token'));
         const ses = k ? JSON.parse(localStorage.getItem(k)) : null;
@@ -275,7 +283,7 @@ async function lerEmpresas(page) {
         if (!r.ok) return null;
         return await r.json();
       } catch (e) { return null; }
-    });
+    }), new Promise((r) => setTimeout(() => r(null), 15000))]);
     const TY = ['cantina', 'discoteca', 'salao', 'loja'];
     restInfo = Array.isArray(rows) ? `${rows.length} linha(s)` : 'falhou';
     if (Array.isArray(rows) && rows.length) {
@@ -811,6 +819,13 @@ async function executarTarefa(page, acc, log) {
 async function runCycle() {
   if (running) return { skipped: 'ciclo já em curso' };
   running = true;
+  // watchdog: um evaluate pendurado (renderer degradado) nunca mais trava a estação para sempre
+  const watchdog = setTimeout(() => {
+    if (running) {
+      running = false;
+      pushFeed('[estacao] ⚠️ ciclo travado há 15min — destravado pelo watchdog (o próximo ciclo começa já)');
+    }
+  }, 15 * 60 * 1000);
   const relatorio = [];
   try {
     const accounts = await getAccounts();
@@ -1014,6 +1029,7 @@ async function runCycle() {
     writeStatus(relatorio);
     return { ok: true, relatorio };
   } finally {
+    clearTimeout(watchdog);
     running = false;
   }
 }
