@@ -566,6 +566,240 @@ async function execTurno(page, log) {
 }
 
 // ── Ciclo principal ──
+// ═════════ N-m10 — TAREFAS DO DASHBOARD: prémios · negócio · app ═════════
+// prémios: CAMADA DE DADOS (globals do jogo) — sem UI, funciona com ui2 ou clássico
+async function lerPremios(page) {
+  const r = await Promise.race([
+    page.evaluate(async () => {
+      const out = [];
+      try { if ((typeof obj === 'undefined' || !obj) && typeof carregarObjetivos === 'function') await carregarObjetivos(); } catch {}
+      try { if ((typeof dia === 'undefined' || !dia) && typeof carregarDiario === 'function') await carregarDiario(); } catch {}
+      try {
+        if (typeof dia !== 'undefined' && dia) {
+          if (dia.bau) out.push({ id: 'bau', aba: 'diario', nome: 'Baú do dia', desc: `+${(dia.premio && dia.premio.kz) || 0} Kb${dia.premio && dia.premio.ouro ? ` · 🏆 +${dia.premio.ouro} Ouro` : ''}` });
+          if (dia.roda) out.push({ id: 'roda', aba: 'diario', nome: 'Roda grátis', desc: '🎡 Rodar — prémio do dia' });
+        }
+      } catch {}
+      try {
+        if (typeof obj !== 'undefined' && obj) {
+          const h = obj.hoje, rec = (h && h.recolhidas) || [];
+          ((h && h.lista) || []).forEach((t, i) => { if (t.feito >= t.n && !rec.includes(i)) out.push({ id: `tarefa:${i}`, aba: 'hoje', nome: t.t, desc: '🎁 Prémio da tarefa do dia' }); });
+          if (h && !h.bonus && rec.length === h.lista.length) out.push({ id: 'bonus', aba: 'hoje', nome: 'Bónus do dia', desc: '5.000 Kb + 1 reputação' });
+          (obj.marcos || []).forEach(m => { if (m.feito && !m.recolhido) out.push({ id: `marco:${m.i}`, aba: 'ambicao', nome: m.texto || `Marco ${m.i}`, desc: `Prémio: ${m.premio}` }); });
+          (obj.conquistas || []).forEach(c => { if (c.tem && !c.recolhida) out.push({ id: `conquista:${c.id}`, aba: 'conquistas', nome: c.nome || 'Conquista', desc: `🏆 ${c.descricao || ''}`.trim() }); });
+        }
+      } catch {}
+      return out;
+    }),
+    new Promise((res) => setTimeout(() => res([]), 25000)),
+  ]);
+  return Array.isArray(r) ? r : [];
+}
+
+// um prémio — o jogo aceita pela camada de dados: acao('diario_bau'|'diario_roda'|'recolher')
+async function recolherUmPremio(page, id) {
+  const r = await Promise.race([
+    page.evaluate(async (id) => {
+      try {
+        if (typeof acao !== 'function') return { ok: false, msg: 'acao() indisponível' };
+        const k = id.indexOf(':');
+        const tipo = k === -1 ? id : id.slice(0, k);
+        const arg = k === -1 ? null : id.slice(k + 1);
+        let r = false;
+        if (tipo === 'bau') r = await acao('diario_bau');
+        else if (tipo === 'roda') r = await acao('diario_roda', {}, { silencio: true });
+        else if (tipo === 'bonus') r = await acao('recolher', { p_tipo: 'bonus', p_i: null, p_id: null });
+        else if (tipo === 'tarefa') r = await acao('recolher', { p_tipo: 'tarefa', p_i: +arg, p_id: null });
+        else if (tipo === 'marco') r = await acao('recolher', { p_tipo: 'marco', p_i: +arg, p_id: null });
+        else if (tipo === 'conquista') r = await acao('recolher', { p_tipo: 'conquista', p_i: null, p_id: arg });
+        else return { ok: false, msg: `prémio desconhecido "${id}"` };
+        try { if (typeof carregarObjetivos === 'function') await carregarObjetivos(); } catch {}
+        try { if (typeof carregarDiario === 'function') await carregarDiario(); } catch {}
+        try { if (typeof atualizarPontoTel === 'function') atualizarPontoTel(); } catch {}
+        return { ok: !!r, msg: r ? `🎁 recolhido: ${id}` : `servidor recusou: ${id}` };
+      } catch (e) { return { ok: false, msg: `erro ${id}: ${String(e).slice(0, 120)}` }; }
+    }, id),
+    new Promise((res) => setTimeout(() => res({ ok: false, msg: `timeout ao recolher ${id}` }), 30000)),
+  ]);
+  return r && typeof r.ok === 'boolean' ? r : { ok: false, msg: 'sem resposta do jogo' };
+}
+
+// telemóvel: apps + badges + avisos/mensagens (tudo globals — sem abrir UI)
+async function lerTelemovel(page) {
+  const r = await Promise.race([
+    page.evaluate(async () => {
+      const apps = [];
+      try {
+        for (const a of ((typeof APPS !== 'undefined' && APPS) || [])) {
+          try {
+            if (a.admin && !(typeof J !== 'undefined' && J && (J.admin || J.moderador))) continue;
+            if (a.soAdmin && !(typeof J !== 'undefined' && J && J.admin)) continue;
+            if (a.campanha) continue;
+            if (a.teste && !window.VEL_TESTE) continue;
+            if (a.revenda && !(typeof D !== 'undefined' && D && D.revenda && D.revenda.revendedor)) continue;
+            let badge = 0;
+            badge = a.id === 'passe-temporada' ? (typeof passePorRecolher === 'function' ? passePorRecolher() : 0)
+              : a.id === 'social' ? (typeof pedidosPendentes !== 'undefined' ? (pedidosPendentes || []).length : 0)
+              : a.id === 'noticias' ? (typeof naoLidas === 'function' ? naoLidas() : 0)
+              : a.id === 'canal' ? (typeof canalNaoLidos === 'function' ? canalNaoLidos() : 0)
+              : a.id === 'mensagens' ? (typeof smsNovas !== 'undefined' ? smsNovas : 0)
+              : a.id === 'justica' ? (typeof J !== 'undefined' && J && J.detencao ? 1 : 0)
+              : a.id === 'objetivos' ? (typeof premiosPorRecolher === 'function' ? premiosPorRecolher() : 0)
+              : 0;
+            apps.push({ id: a.id, nome: a.n, e: a.e || '', badge });
+          } catch {}
+        }
+      } catch {}
+      const avisos = { sms: 0, noticias: 0, canal: 0, social: 0, dm: 0, premios: 0, detencao: false, smsLista: [], eventos: [] };
+      try { if (typeof smsLista !== 'undefined' && !smsLista.length && typeof carregarSms === 'function') await carregarSms(); } catch {}
+      try { avisos.sms = typeof smsNovas !== 'undefined' ? smsNovas : 0; } catch {}
+      try { avisos.noticias = typeof naoLidas === 'function' ? naoLidas() : 0; } catch {}
+      try { avisos.canal = typeof canalNaoLidos === 'function' ? canalNaoLidos() : 0; } catch {}
+      try { avisos.social = typeof pedidosPendentes !== 'undefined' ? (pedidosPendentes || []).length : 0; } catch {}
+      try { avisos.dm = typeof dmNaoLidas !== 'undefined' ? dmNaoLidas : 0; } catch {}
+      try { avisos.premios = typeof premiosPorRecolher === 'function' ? premiosPorRecolher() : 0; } catch {}
+      try { avisos.detencao = !!(typeof J !== 'undefined' && J && J.detencao); } catch {}
+      try {
+        if (typeof smsLista !== 'undefined' && Array.isArray(smsLista)) {
+          avisos.smsLista = smsLista.slice(0, 40).slice(-6).reverse().map(s => ({ de: s.remetente || '?', txt: String(s.texto || '').slice(0, 160), novo: s.estado === 'novo', valor: s.valor || null }));
+        }
+      } catch {}
+      try {
+        if (typeof eventos !== 'undefined' && Array.isArray(eventos)) {
+          avisos.eventos = eventos.slice(0, 8).map(e => ({ txt: String(e.texto || '').slice(0, 180), tipo: e.tipo || '', q: e.criado_em || '' }));
+        }
+      } catch {}
+      return { apps, avisos };
+    }),
+    new Promise((res) => setTimeout(() => res({ apps: [], avisos: {} }), 18000)),
+  ]);
+  return r && Array.isArray(r.apps) ? r : { apps: [], avisos: {} };
+}
+
+// recolher o LUCRO de UM negócio (uma por uma): Empresas → Gerir › → Levantar → máximo → #sim
+async function recolherNegocio(page, nomeAlvo, log) {
+  const nrm = (s) => String(s || '').replace(/\s+/g, ' ').trim();
+  const click = jsClick(page);
+  await fecharTudo(page);
+  if (!await click('Telemóvel')) return { ok: false, msg: 'sem botão Telemóvel' };
+  await sleep(1800);
+  if (!await click('Empresas')) { await fecharTudo(page); return { ok: false, msg: 'sem app Empresas' }; }
+  let t = '';
+  for (let i = 0; i < 10; i++) {
+    await sleep(1200);
+    t = nrm(await page.evaluate(() => document.body.innerText).catch(() => ''));
+    if (t.includes('OS TEUS NEGÓCIOS')) break;
+  }
+  if (!t.includes('OS TEUS NEGÓCIOS')) { await fecharTudo(page); return { ok: false, msg: 'lista de empresas não abriu' }; }
+  const abriu = await page.evaluate((nome) => {
+    const n = (s) => (s || '').replace(/\s+/g, ' ').trim();
+    const cards = [...document.querySelectorAll('[data-e]')].filter(e => e.offsetParent !== null);
+    const card = cards.find(c => n(c.innerText).includes(nome));
+    if (!card) return 'sem-cartao';
+    const g = [...card.querySelectorAll('button, a, [role=button], div, span')]
+      .find(e => e.offsetParent !== null && /Gerir\s*›/.test(n(e.innerText)) && n(e.innerText).length < 60);
+    if (g) { (g.closest('button') || g).click(); return true; }
+    return 'sem-gerir';
+  }, nomeAlvo);
+  if (abriu !== true) { await fecharTudo(page); return { ok: false, msg: `“${nomeAlvo}”: ${abriu}` }; }
+  await sleep(2600);
+  if (log) log(`a levantar o lucro de “${nomeAlvo}”…`);
+  const temLev = await page.evaluate(() => {
+    const b = document.querySelector('[data-g="levantar"]');
+    if (b && b.offsetParent !== null) { b.click(); return true; }
+    return false;
+  });
+  if (!temLev) { await fecharTudo(page); return { ok: false, msg: 'botão Levantar lucro não encontrado' }; }
+  // sheet IRT: espera o rpc pronto → põe o MÁXIMO (o jogo reserva o dinheiro dos salários) → Levantar
+  let ok = false; let msg = '';
+  for (let i = 0; i < 14 && !ok && !msg; i++) {
+    await sleep(1000);
+    const r = await page.evaluate(() => {
+      const inp = document.querySelector('#iValor'), btn = document.querySelector('#sim');
+      if (!inp || !btn) return 'sem-sheet';
+      if (btn.disabled) return 'espera';
+      let alvo = parseInt(inp.max, 10);
+      if (!(alvo > 0)) {
+        const m = (document.body.innerText.match(/A caixa tem\s*([\d.,]+)\s*Kb/) || [])[1];
+        if (m) alvo = Math.floor(parseFloat(String(m).replace(/\./g, '').replace(',', '.')));
+      }
+      if (alvo > 0) { inp.value = String(alvo); inp.dispatchEvent(new Event('input', { bubbles: true })); }
+      return 'pronto';
+    });
+    if (r === 'sem-sheet') { msg = 'sheet do levantar sumiu'; break; }
+    if (r === 'pronto') {
+      await sleep(1600); // debounce do IRT (350ms) + rpc simular
+      const clicou = await page.evaluate(() => {
+        const b = document.querySelector('#sim');
+        if (b && !b.disabled) { b.click(); return true; }
+        return false;
+      });
+      if (clicou) {
+        for (let j = 0; j < 10; j++) {
+          await sleep(900);
+          const fim = await page.evaluate(() => !document.querySelector('#sim'));
+          if (fim) { ok = true; break; }
+        }
+        if (!ok) msg = 'sheet não fechou após Levantar';
+        break;
+      }
+    }
+  }
+  await sleep(1500);
+  await fecharTudo(page);
+  return { ok, msg: ok ? `💵 lucro levantado de “${nomeAlvo}” ✓` : (msg || 'não levantou (talvez caixa vazia)') };
+}
+
+// abrir um app do telemóvel — a imagem ao vivo do dashboard mostra-o
+async function abrirApp(page, appId) {
+  const r = await page.evaluate(async (id) => {
+    try {
+      if (typeof abrirTelemovel !== 'function') return false;
+      await abrirTelemovel(id);
+      return true;
+    } catch { return false; }
+  }, appId).catch(() => false);
+  await sleep(3200);
+  return { ok: !!r, msg: r ? `📱 app aberto: ${appId}` : `não abriu o app ${appId}` };
+}
+
+// dispatcher — UMA tarefa por execução (prémios recolhem-se um por um, nunca em bloco)
+async function executarTarefa(page, acc, log) {
+  const tf = acc.tarefa || {};
+  const tipo = tf.tipo, alvo = String(tf.alvo || '');
+  try {
+    if (tipo === 'recolher-premio') {
+      const r = await recolherUmPremio(page, alvo);
+      if (log) log(r.msg);
+      return r;
+    }
+    if (tipo === 'recolher-premios') {
+      const lista = await lerPremios(page);
+      if (!lista.length) return { ok: true, motivo: 'sem prémios por recolher ✓' };
+      let n = 0; const falhas = [];
+      for (const p of lista) { // UMA POR UMA
+        const r = await recolherUmPremio(page, p.id);
+        if (log) log(r.msg);
+        if (r.ok) n++; else falhas.push(p.nome);
+        await sleep(1300);
+      }
+      return { ok: n > 0, motivo: `${n}/${lista.length} recolhido(s)${falhas.length ? ` · falharam: ${falhas.join(', ')}` : ''}` };
+    }
+    if (tipo === 'recolher-negocio') {
+      const r = await recolherNegocio(page, alvo, log);
+      return r;
+    }
+    if (tipo === 'abrir-app') {
+      const r = await abrirApp(page, alvo);
+      if (log) log(r.msg);
+      return r;
+    }
+    return { ok: null, motivo: `tarefa desconhecida: ${tipo}` };
+  } catch (e) {
+    return { ok: false, motivo: `tarefa falhou: ${String(e).slice(0, 180)}` };
+  }
+}
+
 async function runCycle() {
   if (running) return { skipped: 'ciclo já em curso' };
   running = true;
@@ -625,6 +859,33 @@ async function runCycle() {
         // N-m7: snapshot COMPLETO do J (todas as barras/parâmetros) + screenshot do ecrã
         try { entry.jogo = await lerJ(page); } catch {}
         await shotAoVivo(page, acc.name);
+
+        // ── N-m10: TAREFA PENDENTE DO DASHBOARD (prémio / negócio / app) — executa já ──
+        if (acc.tarefa && !DRY) {
+          const tf = acc.tarefa;
+          pushFeed(`${acc.name} · 📌 tarefa: ${tf.tipo}${tf.alvo ? ` · ${tf.alvo}` : ''}`);
+          try { writeStatus([...relatorio, entry]); } catch {}
+          entry.tarefa = await executarTarefa(page, acc, (m) => { pushFeed(`${acc.name} · ${m}`); try { writeStatus([...relatorio, entry]); } catch {} });
+          pushFeed(`${acc.name} · tarefa ${entry.tarefa && entry.tarefa.ok ? '✓' : '✗'}: ${entry.tarefa ? entry.tarefa.motivo : 'sem resultado'}`);
+          try { lastShotAt[acc.name] = 0; await shotAoVivo(page, acc.name); } catch {} // mostra o resultado na imagem
+          try {
+            const mongoose = require('mongoose');
+            if (mongoose.connection.readyState === 1 && acc.id && String(acc.id).length === 24) {
+              require('../backend/models/GameAccount').findByIdAndUpdate(acc.id, { $unset: { tarefa: '' } }).exec().catch(() => {});
+            }
+          } catch {}
+          delete acc.tarefa;
+          try { writeStatus([...relatorio, entry]); } catch {}
+        }
+        // ── N-m10: LEITURAS NOVAS — prémios + apps/avisos do telemóvel (só evaluates) ──
+        if (!DRY) {
+          try { entry.premios = await lerPremios(page); } catch {}
+          try { entry.telemovel = await lerTelemovel(page); } catch {}
+          if (entry.premios && entry.premios.length) {
+            pushFeed(`${acc.name} · 🎁 ${entry.premios.length} prémio(s) por recolher: ` + entry.premios.map(p => p.nome).slice(0, 5).join(' · '));
+          }
+          try { writeStatus([...relatorio, entry]); } catch {}
+        }
 
         // ── N-m6: se a conta tem PLANO activo do dashboard → rotina dedicada (em vez de1 turno) ──
         const planoActivo = acc.plano && acc.plano.modo && acc.plano.fim && new Date(acc.plano.fim).getTime() > Date.now();
@@ -751,7 +1012,7 @@ function startLoop() {
   setInterval(() => runCycle().catch(() => {}), INTERVAL_MS);
 }
 
-module.exports = { runCycle, startLoop, getAccounts, execTurno };
+module.exports = { runCycle, startLoop, getAccounts, execTurno, cicloActivo: () => running };
 
 if (require.main === module) {
   if (process.env.LOOP === '1') startLoop();

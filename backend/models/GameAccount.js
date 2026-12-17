@@ -22,6 +22,12 @@ const gameAccountSchema = new mongoose.Schema({
   // N-m9 — pedido "jogar negócio" vindo do dashboard (a estação limpa após executar)
   jogarEmpresa: { type: Boolean, default: false },
   jogarNome: { type: String, default: '' }, // N-m9: negócio alvo do Jogar (ex.: "Fresquinha")
+  // N-m10 — tarefa imediata do dashboard (recolher prémio / recolher lucro de UM negócio / abrir app); estação executa e limpa
+  tarefa: {
+    tipo: { type: String, default: '' }, // recolher-premio | recolher-premios | recolher-negocio | abrir-app
+    alvo: { type: String, default: '' }, // id do prémio (bau/roda/tarefa:0…) | nome do negócio | id do app
+    quando: { type: Date, default: null }
+  },
 }, { timestamps: true });
 
 module.exports = mongoose.model('GameAccount', gameAccountSchema);

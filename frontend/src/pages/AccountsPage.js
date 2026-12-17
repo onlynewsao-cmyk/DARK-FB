@@ -259,6 +259,19 @@ function AccountsPage() {
   const detalhe = accounts.find(a => a._id === detalheId) || null;
   const detSlot = detalhe ? ((status?.slots || []).find(s => s.slot === detalhe.name) || detalhe.lastRun || null) : null;
 
+  // N-m10: mandar TAREFA imediata (prémio/negócio/app) → estação executa e escreve no feed
+  const [tarefaA, setTarefaA] = useState(false);
+  const mandarTarefa = async (tipo, alvo) => {
+    if (!detalhe) return;
+    setTarefaA(true);
+    try {
+      const r = await axios.post(`/game/accounts/${detalhe._id}/tarefa`, { tipo, alvo: alvo || '' }, { timeout: 30000 });
+      toast.success(r.data?.msg || 'Tarefa enfileirada ✓');
+      setTimeout(() => fetchAll(true), 5000);
+    } catch (err) { toast.error(err.response?.data?.error || 'Erro ao enviar tarefa'); }
+    finally { setTarefaA(false); }
+  };
+
   // ecrã ao vivo DA FICHA (busca própria,10s)
   useEffect(() => {
     if (!detalhe) return undefined;
@@ -1000,6 +1013,35 @@ function AccountsPage() {
                   </div>
                 )}
 
+                {/* ── PRÉMIOS — UM BOTÃO POR CADA (recolhe um por um) ── */}
+                <div>
+                  <div style={{ ...sec, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                    <span>🎁 Prémios por recolher ({(detSlot?.premios || []).length})</span>
+                    {(detSlot?.premios || []).length > 1 && (
+                      <button className="btn btn-primary" style={{ padding: '4px 12px', fontSize: 12.5, marginLeft: 'auto' }}
+                        disabled={tarefaA} onClick={() => mandarTarefa('recolher-premios')}>
+                        {tarefaA ? <Loader2 size={13} className="spin" /> : null} Recolher todos (um por um)
+                      </button>
+                    )}
+                  </div>
+                  {(detSlot?.premios || []).length === 0 ? (
+                    <small style={{ opacity: 0.55 }}>Nada por recolher — tudo recolhido ✓</small>
+                  ) : (
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 225px), 1fr))', gap: 9 }}>
+                      {detSlot.premios.map((p, i) => (
+                        <div key={i} style={{ background: 'rgba(251,191,36,0.07)', border: '1px solid rgba(251,191,36,0.32)', borderRadius: 11, padding: '9px 11px', display: 'flex', flexDirection: 'column', gap: 5 }}>
+                          <strong style={{ fontSize: 13.5 }}>{p.nome}</strong>
+                          <small style={{ opacity: 0.7, fontSize: 11.5 }}>{p.desc}</small>
+                          <button className="btn btn-primary" style={{ padding: '5px 10px', fontSize: 12.5, marginTop: 3 }}
+                            disabled={tarefaA} onClick={() => mandarTarefa('recolher-premio', p.id)}>
+                            {tarefaA ? <Loader2 size={13} className="spin" /> : '🎁'} Recolher
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
                 {/* ── ECRÃ AO VIVO + BARRAS ── */}
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: 15 }}>
                   <div style={{ position: 'relative' }}>
@@ -1128,12 +1170,20 @@ function AccountsPage() {
                               {n.gerir?.proximoFecho && <span style={chip}>⏰ {n.gerir.proximoFecho}</span>}
                               {n.gerir?.vaga && <span style={chip}>👷 {n.gerir.vaga} Kb/turno</span>}
                             </div>
-                            {n.jogavel !== false && (
-                              <button className="btn btn-secondary" onClick={() => jogarAgora(n.nome, detalhe)} disabled={jogando}
-                                style={{ display: 'inline-flex', gap: 6, alignItems: 'center', justifyContent: 'center', padding: '6px 12px', fontSize: 12.5 }}>
-                                {jogando ? <Loader2 size={14} className="spin" /> : <Gamepad2 size={14} />} Jogar10min
+                            {/* gestão UM POR UM: cada negócio tem as SUAS acções (nada em bloco) */}
+                            <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap', marginTop: 2 }}>
+                              <button className="btn btn-secondary" onClick={() => mandarTarefa('recolher-negocio', n.nome)} disabled={tarefaA}
+                                title="Levantar o lucro SÓ deste negócio (Gerir → Levantar)"
+                                style={{ display: 'inline-flex', gap: 6, alignItems: 'center', padding: '6px 12px', fontSize: 12.5 }}>
+                                {tarefaA ? <Loader2 size={14} className="spin" /> : '💵'} Recolher lucro
                               </button>
-                            )}
+                              {n.jogavel !== false && (
+                                <button className="btn btn-secondary" onClick={() => jogarAgora(n.nome, detalhe)} disabled={jogando}
+                                  style={{ display: 'inline-flex', gap: 6, alignItems: 'center', padding: '6px 12px', fontSize: 12.5 }}>
+                                  {jogando ? <Loader2 size={14} className="spin" /> : <Gamepad2 size={14} />} Jogar10min
+                                </button>
+                              )}
+                            </div>
                           </div>
                         );
                       })}
@@ -1146,6 +1196,76 @@ function AccountsPage() {
                         ))}
                       </div>
                     )}
+                  </div>
+                )}
+
+                {/* ── AVISOS & MENSAGENS DO JOGO ── */}
+                {detSlot?.telemovel && (
+                  <div>
+                    <div style={sec}>🔔 Avisos & Mensagens</div>
+                    <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap', marginBottom: 8 }}>
+                      {[
+                        ['💬', 'SMS', detSlot.telemovel.avisos?.sms],
+                        ['🔔', 'Notícias', detSlot.telemovel.avisos?.noticias],
+                        ['📢', 'Canal', detSlot.telemovel.avisos?.canal],
+                        ['💞', 'Social', detSlot.telemovel.avisos?.social],
+                        ['📩', 'DM', detSlot.telemovel.avisos?.dm],
+                        ['🎁', 'Prémios', detSlot.telemovel.avisos?.premios],
+                      ].map(([e_, l, v], i) => (
+                        <span key={i} style={{ ...chip, fontWeight: v ? 700 : 400, ...(v ? { color: '#fbbf24', borderColor: 'rgba(251,191,36,0.4)' } : {}) }}>
+                          {e_} {l}{v ? ` · ${v}` : ' · 0'}
+                        </span>
+                      ))}
+                      {detSlot.telemovel.avisos?.detencao && (
+                        <span style={{ ...chip, color: '#e5484d', fontWeight: 700, borderColor: 'rgba(229,72,77,0.5)' }}>⚖️ Detenção</span>
+                      )}
+                    </div>
+                    {(detSlot.telemovel.avisos?.eventos || []).length > 0 && (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 3, maxHeight: 160, overflowY: 'auto', marginBottom: 7 }}>
+                        {detSlot.telemovel.avisos.eventos.map((ev, i) => (
+                          <div key={i} style={{ display: 'flex', gap: 9, fontSize: 12.5, opacity: Math.max(0.45, 1 - i * 0.06), padding: '2px 4px' }}>
+                            <span style={{ opacity: 0.55, flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>
+                              {ev.q ? new Date(ev.q).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' }) : '·'}
+                            </span>
+                            <span>{ev.txt}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    {(detSlot.telemovel.avisos?.smsLista || []).filter(s => s.novo).map((s, i) => (
+                      <div key={i} style={{ fontSize: 12.5, background: 'rgba(123,224,138,0.07)', border: '1px solid rgba(123,224,138,0.3)', borderRadius: 9, padding: '7px 10px', marginBottom: 5 }}>
+                        <strong>{s.de}</strong>{s.valor ? ` · ${Number(s.valor).toLocaleString('pt-PT')} Kb` : ''} — <span style={{ opacity: 0.85 }}>{s.txt}</span>
+                        <span style={{ marginLeft: 8, fontSize: 11, color: '#7be08a', fontWeight: 700 }}>NOVA</span>
+                      </div>
+                    ))}
+                    {(detSlot.telemovel.avisos?.smsLista || []).length === 0 && (detSlot.telemovel.avisos?.eventos || []).length === 0 && (
+                      <small style={{ opacity: 0.55 }}>Sem mensagens nem avisos novos.</small>
+                    )}
+                  </div>
+                )}
+
+                {/* ── APPS DO TELEMÓVEL — cada conta é individual ── */}
+                {(detSlot?.telemovel?.apps || []).length > 0 && (
+                  <div>
+                    <div style={{ ...sec, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                      <span>📱 Apps do telemóvel</span>
+                      <small style={{ textTransform: 'none', letterSpacing: 0, opacity: 0.6 }}>clica → o bot abre o app e vês na imagem ao vivo</small>
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(102px, 1fr))', gap: 8 }}>
+                      {detSlot.telemovel.apps.map(a => (
+                        <button key={a.id} onClick={() => mandarTarefa('abrir-app', a.id)} disabled={tarefaA}
+                          title={`Abrir ${a.nome} na conta ${detalhe.name}`}
+                          style={{ position: 'relative', background: 'var(--bg-hover)', border: '1px solid var(--border-color)', borderRadius: 12, padding: '10px 5px 8px', cursor: 'pointer', color: 'inherit', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
+                          <span style={{ fontSize: 21, lineHeight: 1 }}>{a.e || '📲'}</span>
+                          <span style={{ fontSize: 10.5, opacity: 0.85, textAlign: 'center', lineHeight: 1.15 }}>{a.nome}</span>
+                          {a.badge > 0 && (
+                            <span style={{ position: 'absolute', top: 4, right: 6, background: '#e5484d', color: '#fff', fontSize: 10, fontWeight: 800, borderRadius: 10, padding: '1px 6px', minWidth: 16, textAlign: 'center' }}>
+                              {a.badge > 9 ? '9+' : a.badge}
+                            </span>
+                          )}
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 )}
 

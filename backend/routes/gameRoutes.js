@@ -290,4 +290,25 @@ router.post('/run', async (req, res) => {
   }
 });
 
+// ── N-m10: TAREFA IMEDIATA por conta — prémio (um a um) · lucro de UM negócio · abrir app ──
+router.post('/accounts/:id/tarefa', async (req, res) => {
+  try {
+    const tipos = ['recolher-premio', 'recolher-premios', 'recolher-negocio', 'abrir-app'];
+    const { tipo, alvo } = req.body || {};
+    if (!tipos.includes(tipo)) return res.status(400).json({ error: 'tipo de tarefa inválido' });
+    const acc = await GameAccount.findById(req.params.id);
+    if (!acc) return res.status(404).json({ error: 'conta não encontrada' });
+    acc.tarefa = { tipo, alvo: String(alvo || '').slice(0, 120), quando: new Date() };
+    await acc.save();
+    let disparado = false;
+    try {
+      const { runCycle, cicloActivo } = require('../../gamebot/estacao');
+      if (!cicloActivo()) { runCycle().catch((e) => console.error('[estacao] ciclo da tarefa falhou:', e)); disparado = true; }
+    } catch {}
+    res.json({ ok: true, disparado, msg: disparado ? 'Tarefa a executar já — vê o feed em instantes' : 'Tarefa enfileirada — executa no ciclo activo' });
+  } catch (e) {
+    res.status(500).json({ error: 'Erro na tarefa: ' + String(e.message || e).slice(0, 200) });
+  }
+});
+
 module.exports = router;
