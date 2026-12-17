@@ -951,6 +951,9 @@ function AccountsPage() {
                     </button>
                     <button className="btn btn-secondary" onClick={() => fetchAll(true)}><RefreshCw size={15} /> Actualizar</button>
                     <button className="btn btn-secondary" onClick={() => { toggle(detalhe); }}><Power size={15} /> {detalhe.enabled ? 'Pausar' : 'Activar'}</button>
+                    <button className="btn btn-secondary" onClick={() => mandarTarefa('comer')} disabled={tarefaA} title="Comer automático — a comida mais barata até a barriga encher">
+                      🍽 {tarefaA ? '…' : 'Comer'}
+                    </button>
                     <button className="btn btn-secondary" onClick={() => { setOtp(o => ({ ...o, email: detalhe.email || '', step: 1 })); setShowForm(true); setDetalheId(''); }}>
                       <KeyRound size={15} /> Pedir código
                     </button>

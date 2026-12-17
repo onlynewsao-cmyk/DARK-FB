@@ -204,6 +204,9 @@ function decide(S, J) {
   const erg = (S.energia !== null && S.energia !== undefined) ? S.energia : (J && typeof J.energia === 'number' ? J.energia : null);
   const fome = J && typeof J.fome === 'number' ? J.fome : null;
   const stress = J && typeof J.stress === 'number' ? J.stress : null;
+  // fome baixa → COME PRIMEIRO (abaixo de25 o jogo bloqueia a caminhada — provado ontem)
+  if (erg !== null && erg < 25) return { acao: `MANUAL · DORMIR — energia ${erg}/100${premiosNota}`, exec: false };
+  if (fome !== null && fome < 25) return { acao: `COMER · automático — fome ${fome} < 25${premiosNota}`, exec: 'comer' };
   const pode = erg !== null && erg >= 25 && (fome === null || fome >= 25) && (stress === null || stress < 95);
   if (temXY && t < tm && pode) {
     return { acao: `TURNO · trabalhar (${S.turnos} hoje)${premiosNota}`, exec: true };
@@ -717,6 +720,41 @@ async function recolherNegocio(page, nomeAlvo, log) {
   return r && typeof r.ok === 'boolean' ? r : { ok: false, msg: 'sem resposta do jogo' };
 }
 
+// ═══ COMER automático — acao('comer') = sb.rpc('comer') em camada de dados ═══
+// come a comida mais barata (sem álcool) e repete até barriga ≥60 (máx3) — lê a msg do servidor se recusar
+async function executarComer(page) {
+  const r = await Promise.race([
+    page.evaluate(async () => {
+      try {
+        if (typeof acao !== 'function') return { ok: false, motivo: 'acao() indisponível' };
+        const foods = (typeof D !== 'undefined' && D && Array.isArray(D.comidas)) ? D.comidas : [];
+        const bons = foods.filter(f => f && !f.alcool && f.fome > 0).sort((a, b) => (a.preco || 0) - (b.preco || 0));
+        if (!bons.length) return { ok: false, motivo: 'sem comidas nos dados do jogo' };
+        const alvo = bons[0];
+        const bj = () => (typeof J !== 'undefined' && J && typeof J.fome === 'number') ? J.fome : null;
+        let n = 0; let ultimo = null;
+        for (let i = 0; i < 3; i++) {
+          if ((bj() ?? 0) >= 60) break;
+          const ok = await acao('comer', { p_comida: alvo.id });
+          if (ok) { n++; ultimo = ok; await new Promise(r => setTimeout(r, 700)); }
+          else break;
+        }
+        if (n > 0) return { ok: true, motivo: `🍽 comeu ${n}x “${alvo.nome}” (${alvo.preco} Kb cada) · barriga → ${bj() ?? '?'}` };
+        // recusado → lê a mensagem EXACTA do servidor (acao engole-a)
+        let msg = 'recusado sem mensagem';
+        try {
+          const rr = await sb.rpc('comer', { p_comida: alvo.id });
+          if (rr.error) msg = String(rr.error.message || rr.error.details || '').slice(0, 180);
+          else msg = 'ok no servidor';
+        } catch {}
+        return { ok: false, motivo: `comer recusado: ${msg}` };
+      } catch (e) { return { ok: false, motivo: 'erro ao comer: ' + String(e).slice(0, 150) }; }
+    }),
+    new Promise((res) => setTimeout(() => res({ ok: false, motivo: 'timeout ao comer' }), 40000)),
+  ]);
+  return r && typeof r.ok === 'boolean' ? r : { ok: false, motivo: 'sem resposta do jogo' };
+}
+
 // abrir um app do telemóvel — a imagem ao vivo do dashboard mostra-o
 async function abrirApp(page, appId) {
   const r = await page.evaluate(async (id) => {
@@ -755,6 +793,9 @@ async function executarTarefa(page, acc, log) {
     if (tipo === 'recolher-negocio') {
       const r = await recolherNegocio(page, alvo, log);
       return r;
+    }
+    if (tipo === 'comer') {
+      return await executarComer(page);
     }
     if (tipo === 'abrir-app') {
       const r = await abrirApp(page, alvo);
@@ -931,9 +972,10 @@ async function runCycle() {
           const d = decide(S, entry.jogo || null);
           entry.recomendacao = d.acao;
           pushFeed(`${acc.name} · ${d.acao}`);
-          entry.execucao = (d.exec && !DRY)
-            ? await execTurno(page)
-            : { ok: null, motivo: DRY ? 'dry-run' : 'acção não executável' };
+          entry.execucao = DRY ? { ok: null, motivo: 'dry-run' }
+            : d.exec === 'comer' ? await executarComer(page)
+            : d.exec ? await execTurno(page)
+            : { ok: null, motivo: 'acção não executável' };
           if (entry.execucao && entry.execucao.motivo) pushFeed(`${acc.name} · ${entry.execucao.motivo}`);
           console.log(`[${acc.name}] ${d.acao} → ${entry.execucao.motivo}`);
         }
