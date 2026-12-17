@@ -2,7 +2,8 @@ import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { motion } from 'framer-motion';
 import {
   Users, Plus, Trash2, Play, RefreshCw, AlertTriangle, Gamepad2, CheckCircle2, XCircle, Power,
-  KeyRound, Mail, Globe, Rocket, Square, Send, Loader2, Clock, Activity, ChevronDown, ChevronUp, Store, Dumbbell
+  KeyRound, Mail, Globe, Rocket, Square, Send, Loader2, Clock, Activity, ChevronDown, ChevronUp, Store, Dumbbell,
+  X, ChevronRight, FileJson
 } from 'lucide-react';
 import axios from 'axios';
 import toast from 'react-hot-toast';
@@ -237,16 +238,52 @@ function AccountsPage() {
   // N-m9: pôr o bot a JOGAR no próprio negócio (minigame tycoon) — flag → próximo ciclo
   // alvoNome = negócio específico (ex.: "Fresquinha" = discoteca); vazio = primeiro com minijogo
   const [jogando, setJogando] = useState(false);
-  const jogarAgora = async (alvoNome) => {
-    if (!mon) return;
+  const jogarAgora = async (alvoNome, conta) => {
+    const alvo = conta || mon;
+    if (!alvo) return;
     setJogando(true);
     try {
-      await axios.put(`/game/accounts/${mon._id}`, { jogarEmpresa: true, jogarNome: alvoNome || '' });
+      await axios.put(`/game/accounts/${alvo._id}`, { jogarEmpresa: true, jogarNome: alvoNome || '' });
       toast.success(alvoNome ? `🎲 Jogar “${alvoNome}” — o bot entra no negócio no próximo ciclo` : '🎲 Jogar enviado — o bot entra no negócio no próximo ciclo');
       setTimeout(() => fetchAll(true), 6000);
     } catch (err) { toast.error(err.response?.data?.error || 'Erro ao enviar pedido de jogo'); }
     finally { setJogando(false); }
   };
+
+  // ═══ FICHA COMPLETA DA CONTA — clica no quadrado abre tudo ═══
+  const [detalheId, setDetalheId] = useState('');
+  const [detShot, setDetShot] = useState(null);
+  const [detFeedTudo, setDetFeedTudo] = useState(false);
+  const [detJson, setDetJson] = useState(false);
+  const [detJogar, setDetJogar] = useState('');
+  const detalhe = accounts.find(a => a._id === detalheId) || null;
+  const detSlot = detalhe ? ((status?.slots || []).find(s => s.slot === detalhe.name) || detalhe.lastRun || null) : null;
+
+  // ecrã ao vivo DA FICHA (busca própria,10s)
+  useEffect(() => {
+    if (!detalhe) return undefined;
+    let vivo = true;
+    const ir = async () => {
+      try {
+        const r = await axios.get(`/game/shot?slot=${encodeURIComponent(detalhe.name)}`, { responseType: 'blob' });
+        if (!vivo) return;
+        const url = URL.createObjectURL(r.data);
+        setDetShot(prev => { if (prev) URL.revokeObjectURL(prev); return url; });
+      } catch { /* sem shot ainda */ }
+    };
+    ir();
+    const t = setInterval(ir, 10000);
+    return () => { vivo = false; clearInterval(t); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [detalhe?._id]);
+
+  // fechar com Esc
+  useEffect(() => {
+    if (!detalhe) return undefined;
+    const h = (e) => { if (e.key === 'Escape') setDetalheId(''); };
+    window.addEventListener('keydown', h);
+    return () => window.removeEventListener('keydown', h);
+  }, [!!detalhe]);
 
   if (loading) {
     return (
@@ -693,12 +730,15 @@ function AccountsPage() {
               const estado = last?.estado;
               return (
                 <div key={acc._id}
+                  onClick={() => setDetalheId(acc._id)}
+                  title="Clica para abrir a ficha completa da conta"
                   style={{
                     padding: '14px 16px', borderRadius: 14,
                     border: `1px solid ${planoActivo ? 'rgba(62,207,142,0.55)' : 'var(--border-color)'}`,
                     background: planoActivo ? 'rgba(62,207,142,0.06)' : (acc.enabled ? 'rgba(255,255,255,0.015)' : 'rgba(255,255,255,0.02)'),
                     opacity: acc.enabled ? 1 : 0.65,
-                    display: 'flex', flexDirection: 'column', gap: 10
+                    display: 'flex', flexDirection: 'column', gap: 10,
+                    cursor: 'pointer'
                   }}>
                   {/* linha 1 — identidade + acções */}
                   <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
@@ -713,12 +753,13 @@ function AccountsPage() {
                     <span className={`status-badge ${acc.enabled ? 'connected' : 'disconnected'}`}>
                       {acc.enabled ? 'Ativa' : 'Pausa'}
                     </span>
-                    <button className="btn btn-secondary" title="ativar/pausar" onClick={() => toggle(acc)}><Power size={14} /></button>
-                    <button className="btn btn-danger" title="apagar" onClick={() => remove(acc)}><Trash2 size={14} /></button>
+                    <ChevronRight size={17} style={{ opacity: 0.45, flexShrink: 0 }} />
+                    <button className="btn btn-secondary" title="ativar/pausar" onClick={(e) => { e.stopPropagation(); toggle(acc); }}><Power size={14} /></button>
+                    <button className="btn btn-danger" title="apagar" onClick={(e) => { e.stopPropagation(); remove(acc); }}><Trash2 size={14} /></button>
                   </div>
 
                   {/* linha 2 — IP próprio */}
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13 }}>
+                  <div onClick={(e) => e.stopPropagation()} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13 }}>
                     <Globe size={14} style={{ opacity: 0.6, flexShrink: 0 }} />
                     <input
                       defaultValue={acc.proxy || ''}
@@ -731,7 +772,7 @@ function AccountsPage() {
                   </div>
 
                   {/* linha 3 — plano (actividade automática) */}
-                  <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                  <div onClick={(e) => e.stopPropagation()} style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                     <Rocket size={14} style={{ color: planoActivo ? '#3ecf8e' : 'rgba(120,120,130,0.9)', flexShrink: 0 }} />
                     {planoActivo ? (
                       <>
@@ -824,6 +865,364 @@ function AccountsPage() {
           </div>
         )}
       </motion.div>
+
+      {/* ═══════════ FICHA COMPLETA DA CONTA — clica no quadrado ═══════════ */}
+      {detalhe && (() => {
+        const j = detSlot?.jogo || null;
+        const e = detSlot?.estado || null;
+        const negs = detSlot?.empresas?.negocios || [];
+        const tipos = detSlot?.empresas?.tipos || [];
+        const tc = detSlot?.tycoon || null;
+        const planoActivo = detalhe.plano?.estado === 'activo' && detalhe.plano?.fim && new Date(detalhe.plano.fim) > agora;
+        const prog = detalhe.plano?.progresso;
+
+        // ── carrossel de métricas ──
+        const metricas = [];
+        const push = (ic, l, v) => {
+          if (v === undefined || v === null || v === '' || v === '?') return;
+          metricas.push({ e: ic, l, v: typeof v === 'number' ? (Number.isInteger(v) ? String(v) : v.toFixed(1)) : String(v) });
+        };
+        push('🪙', 'Kumbu', e?.kb ?? j?.kumbu);
+        push('📋', 'Hoje', e?.hoje);
+        push('🔁', 'Turnos', e?.turnos);
+        push('⚡', 'Energia', j?.energia != null ? `${j.energia}/100` : null);
+        push('🍽', 'Fome', j?.fome);
+        push('😄', 'Humor', j?.humor);
+        push('❤️', 'Saúde', j?.saude);
+        push('😰', 'Stress', j?.stress);
+        push('🧼', 'Sujidade', j?.sujidade);
+        push('🧍', 'Solidão', j?.solidao);
+        push('🏃', 'Forma', j?.forma);
+        push('⭐', 'Desempenho', e?.desempenho && e.desempenho !== '?' ? e.desempenho : null);
+        push('🎁', 'Prémios', e?.premios);
+        push('💼', 'Emprego', typeof j?.emprego === 'string' ? j.emprego : (j?.emprego?.nome || j?.emprego?.cargo));
+        push('🏘', 'Bairro', j?.bairro);
+        push('🎬', 'Cena', j?.cena);
+        push('📈', 'Promoção', e?.promoPronta ? 'pronta!' : (e?.faltam != null ? `faltam ${e.faltam}` : null));
+
+        // ── feed SÓ desta conta ──
+        const feedDet = (status?.feed || []).filter(f =>
+          (f.s || '').includes(detalhe.name) || (detalhe.playerName && (f.s || '').includes(detalhe.playerName)));
+        const feedMostrar = detFeedTudo ? feedDet : feedDet.slice(0, 12);
+
+        const sec = { fontSize: 12, fontWeight: 700, opacity: 0.7, marginBottom: 8, textTransform: 'uppercase', letterSpacing: 1 };
+        const chip = { background: 'var(--bg-hover)', border: '1px solid var(--border-color)', padding: '3px 9px', borderRadius: 20, fontSize: 12 };
+        const selSt = { padding: '7px 9px', borderRadius: 9, border: '1px solid var(--border-color)', background: 'var(--bg-hover)', color: 'inherit', fontSize: 13 };
+
+        return (
+          <div onClick={() => setDetalheId('')}
+            style={{ position: 'fixed', inset: 0, zIndex: 1000, background: 'rgba(0,0,0,0.74)', backdropFilter: 'blur(4px)', overflowY: 'auto', WebkitOverflowScrolling: 'touch', padding: 'max(10px, env(safe-area-inset-top)) 10px 48px' }}>
+            <motion.div onClick={(ev) => ev.stopPropagation()}
+              initial={{ opacity: 0, y: 26 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.22 }}
+              style={{ maxWidth: 1020, margin: '0 auto', background: 'var(--bg)', border: '1px solid var(--border-color)', borderRadius: 18, overflow: 'hidden', boxShadow: '0 30px 90px rgba(0,0,0,0.65)' }}>
+
+              {/* ── cabeçalho fixo ── */}
+              <div style={{ position: 'sticky', top: 0, zIndex: 6, display: 'flex', alignItems: 'center', gap: 9, padding: '13px 15px', background: 'var(--bg)', borderBottom: '1px solid var(--border-color)', flexWrap: 'wrap' }}>
+                <button className="btn btn-secondary" onClick={() => setDetalheId('')} style={{ padding: '6px 12px' }}>← Voltar</button>
+                <Gamepad2 size={19} color={detalhe.enabled ? '#3ecf8e' : '#71717a'} />
+                <strong style={{ fontSize: 16.5 }}>{detalhe.name}</strong>
+                {detalhe.playerName && <span style={{ ...chip, color: '#3ecf8e', fontWeight: 700 }}>🎮 {detalhe.playerName}</span>}
+                <span className={`status-badge ${detalhe.enabled ? 'connected' : 'disconnected'}`}>{detalhe.enabled ? 'Ativa' : 'Pausa'}</span>
+                {detSlot?.quando && <small style={{ opacity: 0.5, fontSize: 11.5 }}>ciclo {new Date(detSlot.quando).toLocaleString('pt-PT')}</small>}
+                <button className="btn btn-secondary" onClick={() => setDetalheId('')} title="fechar (Esc)" style={{ marginLeft: 'auto', padding: '6px 10px' }}><X size={15} /></button>
+              </div>
+
+              <div style={{ padding: 15, display: 'flex', flexDirection: 'column', gap: 18 }}>
+
+                {/* ── ACÇÕES TODAS ── */}
+                <div>
+                  <div style={sec}>⚡ Acções</div>
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    <button className="btn btn-primary" onClick={runNow} disabled={running}>
+                      {running ? <Loader2 size={15} className="spin" /> : <Play size={15} />} {running ? 'A correr…' : 'Correr agora'}
+                    </button>
+                    <button className="btn btn-secondary" onClick={() => fetchAll(true)}><RefreshCw size={15} /> Actualizar</button>
+                    <button className="btn btn-secondary" onClick={() => { toggle(detalhe); }}><Power size={15} /> {detalhe.enabled ? 'Pausar' : 'Activar'}</button>
+                    <button className="btn btn-secondary" onClick={() => { setOtp(o => ({ ...o, email: detalhe.email || '', step: 1 })); setShowForm(true); setDetalheId(''); }}>
+                      <KeyRound size={15} /> Pedir código
+                    </button>
+                    <button className="btn btn-danger" onClick={() => remove(detalhe)}><Trash2 size={15} /> Apagar</button>
+                  </div>
+
+                  {/* jogar no negócio + plano */}
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8, alignItems: 'center' }}>
+                    {negs.filter(n => n.jogavel !== false).length > 0 && (
+                      <>
+                        <select value={detJogar} onChange={(ev) => setDetJogar(ev.target.value)} style={selSt}>
+                          <option value="">🎲 escolher negócio…</option>
+                          {negs.filter(n => n.jogavel !== false).map((n, i) => <option key={i} value={n.nome}>{n.nome}{n.tipo && TIPO_EMP[n.tipo] ? ` · ${TIPO_EMP[n.tipo].nome}` : ''}</option>)}
+                        </select>
+                        <button className="btn btn-secondary" onClick={() => jogarAgora(detJogar, detalhe)} disabled={jogando || !detJogar}>
+                          {jogando ? <Loader2 size={15} className="spin" /> : <Gamepad2 size={15} />} Jogar10min
+                        </button>
+                      </>
+                    )}
+                    {planoActivo ? (
+                      <>
+                        <span style={{ ...chip, color: '#3ecf8e', fontWeight: 700 }}>
+                          ⚙ {MODOS.find(m => m.id === detalhe.plano.modo)?.icon} {MODOS.find(m => m.id === detalhe.plano.modo)?.label || detalhe.plano.modo} · termina em {planoRestante(detalhe)}
+                        </span>
+                        <button className="btn btn-danger" style={{ padding: '6px 12px', fontSize: 12.5 }} onClick={() => pararPlano(detalhe)} disabled={guardando[detalhe._id]}>
+                          <Square size={12} /> Parar plano
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <select value={(planoSel[detalhe._id] || {}).modo || ''} onChange={(ev) => setPlanoSel({ ...planoSel, [detalhe._id]: { modo: ev.target.value, duracaoMin: (planoSel[detalhe._id] || {}).duracaoMin || 60 } })} style={selSt}>
+                          <option value="">— actividade —</option>
+                          {MODOS.map(m => <option key={m.id} value={m.id}>{m.icon} {m.label}</option>)}
+                        </select>
+                        <select value={(planoSel[detalhe._id] || {}).duracaoMin || 60} onChange={(ev) => setPlanoSel({ ...planoSel, [detalhe._id]: { ...(planoSel[detalhe._id] || { modo: '' }), duracaoMin: +ev.target.value } })} style={selSt}>
+                          {DURACOES.map(d => <option key={d.min} value={d.min}>{d.label}</option>)}
+                        </select>
+                        <button className="btn btn-primary" style={{ padding: '6px 14px', fontSize: 13 }} onClick={() => iniciarPlano(detalhe)} disabled={guardando[detalhe._id] || !(planoSel[detalhe._id]?.modo)}>
+                          {guardando[detalhe._id] ? <Loader2 size={13} className="spin" /> : <Rocket size={13} />} Iniciar plano
+                        </button>
+                      </>
+                    )}
+                    {prog && <small style={{ opacity: 0.65, fontSize: 12 }}>{prog.ultimo}{prog.turnos ? ` · 💼${prog.turnos}` : ''}{prog.passos ? ` · 🎯${prog.passos}` : ''}</small>}
+                  </div>
+                </div>
+
+                {/* ── CARROSSEL DE MÉTRICAS ── */}
+                {metricas.length > 0 && (
+                  <div>
+                    <div style={sec}>📊 Dados do jogo · desliza →</div>
+                    <div style={{ display: 'flex', gap: 9, overflowX: 'auto', paddingBottom: 7, scrollSnapType: 'x mandatory' }}>
+                      {metricas.map((m, i) => (
+                        <div key={i} style={{ minWidth: 124, flexShrink: 0, scrollSnapAlign: 'start', background: 'var(--bg-hover)', border: '1px solid var(--border-color)', borderRadius: 12, padding: '10px 12px' }}>
+                          <div style={{ fontSize: 19 }}>{m.e}</div>
+                          <div style={{ fontSize: 16, fontWeight: 800, fontVariantNumeric: 'tabular-nums', marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{m.v}</div>
+                          <div style={{ fontSize: 11.5, opacity: 0.65 }}>{m.l}</div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* ── ECRÃ AO VIVO + BARRAS ── */}
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: 15 }}>
+                  <div style={{ position: 'relative' }}>
+                    {detShot ? (
+                      <img src={detShot} alt="ecrã do jogo ao vivo" style={{ width: '100%', display: 'block', borderRadius: 12, border: '1px solid var(--border-color)', background: '#000' }} />
+                    ) : (
+                      <div style={{ minHeight: 210, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--bg-hover)', borderRadius: 12, border: '1px dashed var(--border-color)', opacity: 0.7, fontSize: 13, textAlign: 'center', padding: 16 }}>
+                        sem imagem ainda — “Correr agora” gera a primeira
+                      </div>
+                    )}
+                    {detShot && (
+                      <span style={{ position: 'absolute', top: 8, left: 8, background: 'rgba(0,0,0,0.65)', color: '#3ecf8e', fontSize: 11, fontWeight: 700, padding: '3px 9px', borderRadius: 20, display: 'flex', gap: 6, alignItems: 'center' }}>
+                        <span style={{ width: 7, height: 7, borderRadius: 7, background: '#3ecf8e' }} /> AO VIVO
+                      </span>
+                    )}
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    {!j ? (
+                      <small style={{ opacity: 0.6 }}>sem snapshot do jogo — espera do próximo ciclo (ou “Correr agora”).</small>
+                    ) : [
+                      ['fome', 'Fome', '🍽', true], ['humor', 'Humor', '😄', true], ['energia', 'Energia', '⚡', true],
+                      ['saude', 'Saúde', '❤️', true], ['forma', 'Forma', '🏃', true],
+                      ['solidao', 'Solidão', '🧍', false], ['stress', 'Stress', '😰', false], ['sujidade', 'Sujidade', '🧼', false]
+                    ].map(([k, label, ic, positiva]) => {
+                      const v = typeof j[k] === 'number' ? j[k] : null;
+                      if (v == null) return null;
+                      const bom = positiva ? v >= 60 : v <= 35;
+                      const mau = positiva ? v < 35 : v > 60;
+                      const cor = bom ? '#3ecf8e' : mau ? '#e5484d' : '#fbbf24';
+                      return (
+                        <div key={k} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13 }}>
+                          <span style={{ width: 96, opacity: 0.85, flexShrink: 0 }}>{ic} {label}</span>
+                          <div style={{ flex: 1, height: 9, background: 'var(--bg-hover)', borderRadius: 9, overflow: 'hidden' }}>
+                            <div style={{ width: `${Math.max(0, Math.min(100, v))}%`, height: '100%', background: cor, borderRadius: 9, transition: 'width .6s' }} />
+                          </div>
+                          <span style={{ width: 38, textAlign: 'right', fontVariantNumeric: 'tabular-nums', color: cor, fontWeight: 700 }}>{Math.round(v)}</span>
+                        </div>
+                      );
+                    })}
+                    {/* cronómetros */}
+                    {(() => {
+                      const turnoFim = j?.turno?.fim ? new Date(j.turno.fim).getTime() : null;
+                      const turnoMs = turnoFim ? turnoFim - agora : null;
+                      if (turnoMs == null && !planoActivo) return null;
+                      const fmt = (ms) => ms >= 3600000
+                        ? `${Math.floor(ms / 3600000)}h${String(Math.floor((ms % 3600000) / 60000)).padStart(2, '0')}`
+                        : `${Math.floor(ms / 60000)}min`;
+                      return (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 7, marginTop: 4 }}>
+                          {turnoMs != null && (
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 13, background: 'rgba(251,191,36,0.08)', border: '1px solid rgba(251,191,36,0.35)', padding: '7px 11px', borderRadius: 10, flexWrap: 'wrap' }}>
+                              <Clock size={14} color="#fbbf24" /><strong>Turno a decorrer</strong> — termina em{' '}
+                              <strong style={{ color: '#fbbf24', fontVariantNumeric: 'tabular-nums' }}>
+                                {turnoMs > 0 ? `${String(Math.floor(turnoMs / 60000)).padStart(2, '0')}:${String(Math.floor((turnoMs % 60000) / 1000)).padStart(2, '0')}` : 'qualquer momento'}
+                              </strong>
+                            </div>
+                          )}
+                          {planoActivo && (() => {
+                            const inicio = new Date(detalhe.plano.inicio).getTime();
+                            const fim = new Date(detalhe.plano.fim).getTime();
+                            const total = Math.max(1, fim - inicio);
+                            const pct = Math.min(100, ((agora - inicio) / total) * 100);
+                            return (
+                              <div style={{ fontSize: 13, background: 'rgba(62,207,142,0.07)', border: '1px solid rgba(62,207,142,0.35)', padding: '7px 11px', borderRadius: 10 }}>
+                                <div style={{ display: 'flex', gap: 7, alignItems: 'center', flexWrap: 'wrap' }}>
+                                  <Rocket size={14} color="#3ecf8e" /><strong>Plano activo</strong>
+                                  <span style={{ opacity: 0.75 }}>faltam {fmt(Math.max(0, fim - agora))}</span>
+                                  <span style={{ marginLeft: 'auto', fontWeight: 800 }}>{pct.toFixed(0)}%</span>
+                                </div>
+                                <div style={{ height: 7, background: 'var(--bg-hover)', borderRadius: 7, overflow: 'hidden', marginTop: 5 }}>
+                                  <div style={{ width: `${pct}%`, height: '100%', background: 'linear-gradient(90deg,#3ecf8e,#2eb67d)' }} />
+                                </div>
+                              </div>
+                            );
+                          })()}
+                        </div>
+                      );
+                    })()}
+                  </div>
+                </div>
+
+                {/* ── CARROSSEL DE NEGÓCIOS ── */}
+                {negs.length > 0 && (
+                  <div>
+                    <div style={{ ...sec, display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                      <span>🏢 Negócios ({negs.length})</span>
+                      <span style={{ ...chip, textTransform: 'none', letterSpacing: 0 }}>💰 por recolher: <strong>{negs.reduce((s, x) => s + (kbDe(x.caixa) || 0), 0).toLocaleString('pt-PT')}</strong> Kb</span>
+                      <span style={{ ...chip, textTransform: 'none', letterSpacing: 0 }}>🎮 {negs.filter(n => n.jogavel).length}/{negs.length} com minijogo</span>
+                    </div>
+                    <div style={{ display: 'flex', gap: 10, overflowX: 'auto', paddingBottom: 7, scrollSnapType: 'x mandatory' }}>
+                      {negs.map((n, i) => {
+                        const fmt = (v) => v == null ? '?' : Number(v).toLocaleString('pt-PT');
+                        const kbNum = (s) => { const v = Number(String(s || '').replace(/\./g, '').replace(',', '.')); return isNaN(v) ? null : v; };
+                        const lucroDia = kbNum(n.gerir?.ultimoFechoValor);
+                        const maxDia = kbNum(n.gerir?.maxVendasDia);
+                        const tyH = Number(n.gerir?.tycoonHoje || 0);
+                        const tyM = Number(n.gerir?.tycoonMax || 25);
+                        return (
+                          <div key={i} style={{ minWidth: 280, maxWidth: 320, flexShrink: 0, scrollSnapAlign: 'start', display: 'flex', flexDirection: 'column', gap: 8, fontSize: 13, background: 'rgba(62,207,142,0.06)', border: '1px solid rgba(62,207,142,0.3)', borderRadius: 12, padding: '11px 12px' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
+                              <Store size={15} color="#3ecf8e" />
+                              <strong>{n.tipo && TIPO_EMP[n.tipo] ? `${TIPO_EMP[n.tipo].e} ${TIPO_EMP[n.tipo].nome}` : n.titulo}</strong>
+                              {n.tamanho && <span style={{ ...chip, fontSize: 11 }}>{TAM_EMP[n.tamanho] || '📏'} {n.tamanho}</span>}
+                              <span style={{ opacity: 0.75 }}>“{n.nome}”</span>
+                              {n.bairro && <span style={{ fontSize: 11.5, opacity: 0.65 }}>📍 {n.bairro}</span>}
+                              {n.jogavel === true && <span style={{ ...chip, color: '#3ecf8e', fontWeight: 700, fontSize: 11 }}>🎮 Minijogo</span>}
+                              {n.jogavel === false && <span style={{ ...chip, fontSize: 11, opacity: 0.6 }}>sem minijogo</span>}
+                              <span style={{ marginLeft: 'auto', fontWeight: 700 }}>🏦 {n.caixa}</span>
+                            </div>
+                            {n.gerir && (
+                              <div style={{ background: 'var(--bg-hover)', border: '1px solid var(--border-color)', borderRadius: 8, padding: '6px 9px' }}>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11.5, marginBottom: 4 }}>
+                                  <span>🎲 tycoon <strong style={{ color: '#3ecf8e' }}>+{tyH}%</strong>/{tyM}%</span>
+                                  <span style={{ opacity: 0.7 }}>{tc ? `Nv ${tc.nivel || '?'}` : '—'}</span>
+                                </div>
+                                <div style={{ height: 8, background: 'var(--bg)', borderRadius: 8, overflow: 'hidden' }}>
+                                  <div style={{ width: `${Math.min(100, (tyH / Math.max(1, tyM)) * 100)}%`, height: '100%', background: 'linear-gradient(90deg,#3ecf8e,#2eb67d)' }} />
+                                </div>
+                              </div>
+                            )}
+                            <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', fontSize: 11 }}>
+                              {lucroDia != null && <span style={chip}>📗 {fmt(lucroDia)}/dia · {fmt(lucroDia * 7)}/sem · {fmt(lucroDia * 30)}/mês</span>}
+                              {maxDia != null && <span style={chip}>📕 máx {fmt(maxDia)}/dia</span>}
+                              {n.gerir?.fama && <span style={chip}>⭐ fama {n.gerir.fama}/{n.gerir.famaMax}</span>}
+                              {n.gerir?.filiais != null && <span style={chip}>🏪 {n.gerir.filiais}/{n.gerir.filiaisMax} filiais</span>}
+                              {n.gerir?.proximoFecho && <span style={chip}>⏰ {n.gerir.proximoFecho}</span>}
+                              {n.gerir?.vaga && <span style={chip}>👷 {n.gerir.vaga} Kb/turno</span>}
+                            </div>
+                            {n.jogavel !== false && (
+                              <button className="btn btn-secondary" onClick={() => jogarAgora(n.nome, detalhe)} disabled={jogando}
+                                style={{ display: 'inline-flex', gap: 6, alignItems: 'center', justifyContent: 'center', padding: '6px 12px', fontSize: 12.5 }}>
+                                {jogando ? <Loader2 size={14} className="spin" /> : <Gamepad2 size={14} />} Jogar10min
+                              </button>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                    {tipos.length > 0 && (
+                      <div style={{ fontSize: 11.5, opacity: 0.75, display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 4 }}>
+                        <span style={{ fontWeight: 700 }}>📈 Criáveis:</span>
+                        {tipos.map((t, i) => (
+                          <span key={i} style={chip}>{t.nome} · {t.preco} Kb{t.prereq ? ` ⛓${t.prereq}` : ''}</span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* ── FEED SÓ DESTA CONTA ── */}
+                <div>
+                  <div style={{ ...sec, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                    <span>🕒 O que está a acontecer · {detalhe.name}</span>
+                    <span style={{ ...chip, textTransform: 'none', letterSpacing: 0 }}>{feedDet.length} evento(s)</span>
+                    {feedDet.length > 12 && (
+                      <button className="btn btn-secondary" style={{ padding: '3px 10px', fontSize: 11.5, marginLeft: 'auto' }} onClick={() => setDetFeedTudo(v => !v)}>
+                        {detFeedTudo ? 'ver menos' : `ver tudo (${feedDet.length})`}
+                      </button>
+                    )}
+                  </div>
+                  {feedMostrar.length === 0 ? (
+                    <small style={{ opacity: 0.55 }}>Sem eventos desta conta ainda — os próximos ciclos aparecem aqui.</small>
+                  ) : (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 3, maxHeight: 240, overflowY: 'auto' }}>
+                      {feedMostrar.map((f, i) => (
+                        <div key={i} style={{ display: 'flex', gap: 10, fontSize: 12.5, opacity: i === 0 ? 1 : Math.max(0.4, 1 - i * 0.045), padding: '3px 6px', borderRadius: 6, background: i === 0 ? 'rgba(62,207,142,0.08)' : 'transparent' }}>
+                          <span style={{ fontVariantNumeric: 'tabular-nums', opacity: 0.6, flexShrink: 0 }}>{f.t}</span>
+                          <span>{f.s}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* ── ÚLTIMO CICLO ── */}
+                {detSlot && (
+                  <div>
+                    <div style={sec}>🧭 Último ciclo</div>
+                    <div style={{ fontSize: 13, background: 'var(--bg-hover)', border: '1px solid var(--border-color)', borderRadius: 10, padding: '9px 12px', display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+                      {detSlot.erro ? <span style={{ color: '#e5484d' }}>❌ {detSlot.erro}</span>
+                        : detSlot.execucao?.ok ? <span style={{ color: '#3ecf8e' }}>✅ {detSlot.execucao.motivo || 'executado'}</span>
+                        : <span>⏳ {detSlot.recomendacao || '—'}{detSlot.execucao?.motivo ? ` → ${detSlot.execucao.motivo}` : ''}</span>}
+                      {detSlot.quando && <span style={{ opacity: 0.6, marginLeft: 'auto' }}>{new Date(detSlot.quando).toLocaleString('pt-PT')}</span>}
+                    </div>
+                  </div>
+                )}
+
+                {/* ── IP + NOTAS + ESTADO BRUTO ── */}
+                <div>
+                  <div style={sec}>🧾 Dados técnicos</div>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: 10 }}>
+                    <div className="form-group" style={{ marginBottom: 0 }}>
+                      <label><Globe size={13} style={{ marginRight: 5 }} />IP próprio</label>
+                      <input defaultValue={detalhe.proxy || ''} key={detalhe._id + (detalhe.proxy || '')}
+                        placeholder="http://user:pass@host:port"
+                        onBlur={(ev) => salvarProxy(detalhe, ev.target.value)}
+                        disabled={guardando[detalhe._id]}
+                        style={{ width: '100%', padding: '7px 10px', borderRadius: 8, border: '1px solid var(--border-color)', background: 'var(--bg-hover)', color: 'inherit', fontSize: 12.5, fontFamily: 'monospace' }} />
+                    </div>
+                    <div className="form-group" style={{ marginBottom: 0 }}>
+                      <label>Email</label>
+                      <div style={{ fontSize: 13, padding: '7px 0', opacity: 0.85, wordBreak: 'break-all' }}>{detalhe.email || '—'}</div>
+                    </div>
+                    <div className="form-group" style={{ marginBottom: 0 }}>
+                      <label>Notas</label>
+                      <div style={{ fontSize: 13, padding: '7px 0', opacity: 0.85 }}>{detalhe.notes || '—'}</div>
+                    </div>
+                  </div>
+                  <button className="btn btn-secondary" style={{ marginTop: 8, padding: '6px 12px', fontSize: 12.5 }} onClick={() => setDetJson(v => !v)}>
+                    <FileJson size={14} /> {detJson ? 'esconder' : 'ver'} state + ciclo (JSON completo)
+                  </button>
+                  {detJson && (
+                    <pre style={{ marginTop: 8, maxHeight: 320, overflow: 'auto', background: 'var(--bg-hover)', border: '1px solid var(--border-color)', borderRadius: 10, padding: 12, fontSize: 11.5, lineHeight: 1.5, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
+                      {JSON.stringify({ conta: { _id: detalhe._id, name: detalhe.name, email: detalhe.email, playerName: detalhe.playerName, enabled: detalhe.enabled, proxy: detalhe.proxy, notes: detalhe.notes, plano: detalhe.plano, lastRun: detalhe.lastRun, state: detalhe.state }, ciclo: detSlot }, null, 2)}
+                    </pre>
+                  )}
+                </div>
+
+              </div>
+            </motion.div>
+          </div>
+        );
+      })()}
     </div>
   );
 }
