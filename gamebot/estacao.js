@@ -126,7 +126,8 @@ async function getAccounts() {
         email: d.email || '',
         plano: d.plano || null,    // plano activo do dashboard {modo, duracaoMin, fim, ...}
         jogarEmpresa: !!d.jogarEmpresa, // N-m9: pedido "jogar negócio" vindo do dashboard
-        jogarNome: d.jogarNome || ''    // N-m9: negócio alvo (ex.: "Fresquinha")
+        jogarNome: d.jogarNome || '',   // N-m9: negócio alvo (ex.: "Fresquinha")
+        tarefa: d.tarefa || null        // N-m10: tarefa imediata do dashboard (prémio/negócio/app)
       }));
     }
   } catch (e) { diagGet += ' ERRO=' + String(e && e.message || e).slice(0, 140); }
