@@ -677,87 +677,44 @@ async function lerTelemovel(page) {
   return r && Array.isArray(r.apps) ? r : { apps: [], avisos: {} };
 }
 
-// recolher o LUCRO de UM negócio (uma por uma): Empresas → Gerir › → Levantar → máximo → #sim
+// recolher o LUCRO de UM negócio — CAMADA DE DADOS (como os prémios): REST → id → rpc máximo → acao('gerir_empresa')
+// (o botão do jogo faz exactamente isto: gerir('levantar', v) → acao('gerir_empresa', {p_id, p_acao:'levantar', p_valor}))
 async function recolherNegocio(page, nomeAlvo, log) {
-  const nrm = (s) => String(s || '').replace(/\s+/g, ' ').trim();
-  const click = jsClick(page);
-  await fecharTudo(page);
-  if (!await click('Telemóvel')) return { ok: false, msg: 'sem botão Telemóvel' };
-  await sleep(1800);
-  if (!await click('Empresas')) { await fecharTudo(page); return { ok: false, msg: 'sem app Empresas' }; }
-  let t = '';
-  for (let i = 0; i < 10; i++) {
-    await sleep(1200);
-    t = nrm(await page.evaluate(() => document.body.innerText).catch(() => ''));
-    if (t.includes('OS TEUS NEGÓCIOS')) break;
-  }
-  if (!t.includes('OS TEUS NEGÓCIOS')) { await fecharTudo(page); return { ok: false, msg: 'lista de empresas não abriu' }; }
-  // os cartões [data-e] montam DEPOIS do texto da secção → espera activa por eles
-  for (let i = 0; i < 8; i++) {
-    const nc = await page.evaluate(() => document.querySelectorAll('[data-e]').length).catch(() => 0);
-    if (nc > 0) break;
-    await sleep(1200);
-  }
-  const abriu = await page.evaluate((nome) => {
-    const n = (s) => (s || '').replace(/\s+/g, ' ').trim();
-    const norm = (s) => n(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-    const cards = [...document.querySelectorAll('[data-e]')].filter(e => e.offsetParent !== null);
-    const alvo = norm(nome);
-    const card = cards.find(c => norm(c.innerText).includes(alvo))
-      || cards.find(c => { const t = norm(c.innerText); return alvo.split(/\s+/).filter(w => w.length > 3).every(w => t.includes(w)); });
-    if (!card) return `sem-cartao[${cards.length}:${cards.slice(0, 3).map(c => n(c.innerText).slice(0, 40)).join(' | ')}]`;
-    const g = [...card.querySelectorAll('button, a, [role=button], div, span')]
-      .find(e => e.offsetParent !== null && /Gerir\s*›/.test(n(e.innerText)) && n(e.innerText).length < 60);
-    if (g) { (g.closest('button') || g).click(); return true; }
-    return 'sem-gerir';
-  }, nomeAlvo);
-  if (abriu !== true) { await fecharTudo(page); return { ok: false, msg: `“${nomeAlvo}”: ${abriu}` }; }
-  await sleep(2600);
-  if (log) log(`a levantar o lucro de “${nomeAlvo}”…`);
-  const temLev = await page.evaluate(() => {
-    const b = document.querySelector('[data-g="levantar"]');
-    if (b && b.offsetParent !== null) { b.click(); return true; }
-    return false;
-  });
-  if (!temLev) { await fecharTudo(page); return { ok: false, msg: 'botão Levantar lucro não encontrado' }; }
-  // sheet IRT: espera o rpc pronto → põe o MÁXIMO (o jogo reserva o dinheiro dos salários) → Levantar
-  let ok = false; let msg = '';
-  for (let i = 0; i < 14 && !ok && !msg; i++) {
-    await sleep(1000);
-    const r = await page.evaluate(() => {
-      const inp = document.querySelector('#iValor'), btn = document.querySelector('#sim');
-      if (!inp || !btn) return 'sem-sheet';
-      if (btn.disabled) return 'espera';
-      let alvo = parseInt(inp.max, 10);
-      if (!(alvo > 0)) {
-        const m = (document.body.innerText.match(/A caixa tem\s*([\d.,]+)\s*Kb/) || [])[1];
-        if (m) alvo = Math.floor(parseFloat(String(m).replace(/\./g, '').replace(',', '.')));
-      }
-      if (alvo > 0) { inp.value = String(alvo); inp.dispatchEvent(new Event('input', { bubbles: true })); }
-      return 'pronto';
-    });
-    if (r === 'sem-sheet') { msg = 'sheet do levantar sumiu'; break; }
-    if (r === 'pronto') {
-      await sleep(1600); // debounce do IRT (350ms) + rpc simular
-      const clicou = await page.evaluate(() => {
-        const b = document.querySelector('#sim');
-        if (b && !b.disabled) { b.click(); return true; }
-        return false;
-      });
-      if (clicou) {
-        for (let j = 0; j < 10; j++) {
-          await sleep(900);
-          const fim = await page.evaluate(() => !document.querySelector('#sim'));
-          if (fim) { ok = true; break; }
-        }
-        if (!ok) msg = 'sheet não fechou após Levantar';
-        break;
-      }
-    }
-  }
-  await sleep(1500);
-  await fecharTudo(page);
-  return { ok, msg: ok ? `💵 lucro levantado de “${nomeAlvo}” ✓` : (msg || 'não levantou (talvez caixa vazia)') };
+  const r = await Promise.race([
+    page.evaluate(async (nome) => {
+      try {
+        if (typeof acao !== 'function') return { ok: false, msg: 'acao() indisponível' };
+        if (typeof sb === 'undefined' || !sb) return { ok: false, msg: 'sb indisponível' };
+        const k = Object.keys(localStorage).find(x => x.startsWith('sb-') && x.includes('auth-token'));
+        const ses = k ? JSON.parse(localStorage.getItem(k)) : null;
+        const uid = ses && ses.user && ses.user.id;
+        if (!uid) return { ok: false, msg: 'sem sessão' };
+        const q = await sb.from('empresas').select('id,nome,caixa').eq('dono', uid).eq('falida', false);
+        if (q.error || !q.data) return { ok: false, msg: 'REST das empresas falhou' };
+        const norm = (s) => String(s || '').trim().toLowerCase();
+        const alvo = norm(nome);
+        const row = q.data.find(x => norm(x.nome) === alvo) || q.data.find(x => norm(x.nome).includes(alvo) || alvo.includes(norm(x.nome)));
+        if (!row) return { ok: false, msg: `"${nome}" fora do REST (${q.data.length} negócio(s))` };
+        // máximo levantável (o jogo reserva o dinheiro dos salários)
+        let max = null;
+        try {
+          const rr = await sb.rpc('empresa_levantamento_maximo', { p_firm: row.id });
+          if (!rr.error && rr.data != null) {
+            if (typeof rr.data === 'number') max = rr.data;
+            else if (typeof VNBEconomyUI !== 'undefined' && VNBEconomyUI && typeof VNBEconomyUI.maximum === 'function') max = VNBEconomyUI.maximum(rr.data);
+            else if (typeof rr.data.max === 'number') max = rr.data.max;
+          }
+        } catch {}
+        let valor = (typeof max === 'number' && max > 0) ? Math.floor(max)
+          : Math.floor(Number(String(row.caixa || '').replace(/\./g, '').replace(',', '.')) || 0);
+        if (!(valor >= 100)) return { ok: false, msg: `sem valor p/ levantar (caixa ${row.caixa} · max ${max})` };
+        const ok = await acao('gerir_empresa', { p_id: row.id, p_acao: 'levantar', p_valor: valor });
+        return { ok: !!ok, msg: ok ? `💵 levantados  ${valor} Kb de “${row.nome}” (servidor aplica IRT)` : `servidor recusou o levantamento de ${valor} Kb` };
+      } catch (e) { return { ok: false, msg: 'erro: ' + String(e).slice(0, 160) }; }
+    }, nomeAlvo),
+    new Promise((res) => setTimeout(() => res({ ok: false, msg: `timeout ao levantar “${nomeAlvo}”` }), 45000)),
+  ]);
+  return r && typeof r.ok === 'boolean' ? r : { ok: false, msg: 'sem resposta do jogo' };
 }
 
 // abrir um app do telemóvel — a imagem ao vivo do dashboard mostra-o
