@@ -760,6 +760,21 @@ async function recolherNegocio(page, nomeAlvo, log) {
   return r && typeof r.ok === 'boolean' ? r : { ok: false, msg: 'sem resposta do jogo' };
 }
 
+// diagnóstico rápido da página (leituras locais, sempre rápidido)
+async function diagPagina(page) {
+  try {
+    return await page.evaluate(() => ({
+      visitor: !!(window.VNBPlayFirst && VNBPlayFirst.visitor && VNBPlayFirst.visitor()),
+      pfEnabled: !!(window.VNBPlayFirst && VNBPlayFirst.enabled),
+      ocupado: typeof ocupado !== 'undefined' ? ocupado : null,
+      phase: (typeof state !== 'undefined' && state && state.phase) || null,
+      temAcao: typeof acao === 'function',
+      temSb: typeof sb !== 'undefined' && !!sb,
+      temJ: typeof J !== 'undefined' && !!J,
+    }));
+  } catch (e) { return { erro: String(e).slice(0, 80) }; }
+}
+
 // acção genérica em camada de dados (promoção, ligar família…) — devolve a msg exacta do servidor
 async function executarAcao(page, fn, args, okMsg) {
   const r = await Promise.race([
@@ -779,6 +794,10 @@ async function executarAcao(page, fn, args, okMsg) {
     }, { fn, args: args || {}, okMsg }),
     new Promise((res) => setTimeout(() => res({ ok: false, motivo: `timeout: ${okMsg}` }), 35000)),
   ]);
+  if (r && typeof r.ok === 'boolean' && !r.ok && /timeout|sem resposta/.test(String(r.motivo))) {
+    const d = await diagPagina(page);
+    r.motivo += ' · diag ' + JSON.stringify(d);
+  }
   return r && typeof r.ok === 'boolean' ? r : { ok: false, motivo: 'sem resposta' };
 }
 
@@ -856,6 +875,10 @@ async function executarBanho(page) {
     }),
     new Promise((res) => setTimeout(() => res({ ok: false, motivo: 'timeout: banho >30s' }), 30000)),
   ]);
+  if (r && typeof r.ok === 'boolean' && !r.ok && /timeout|sem resposta/.test(String(r.motivo))) {
+    const d = await diagPagina(page);
+    r.motivo += ' · diag ' + JSON.stringify(d);
+  }
   return r && typeof r.ok === 'boolean' ? r : { ok: false, motivo: 'sem resposta' };
 }
 
