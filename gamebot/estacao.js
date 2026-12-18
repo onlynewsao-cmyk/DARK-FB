@@ -918,8 +918,43 @@ async function limparSW(page) {
   } catch (e) { return { erro: String(e).slice(0, 60) }; }
 }
 
+// ── N-m11: IR E ENTRAR EM CASA (o banho só funciona dentro, no andar do móvel) ──
+async function entrarEmCasa(page) {
+  await assentar(page);
+  const r = await Promise.race([
+    page.evaluate(async () => {
+      try {
+        const dorme = (ms) => new Promise((r) => setTimeout(r, ms));
+        const dentro = () => typeof cena !== 'undefined' && cena && (cena.tipo === 'casa' || cena.tipo === 'interior');
+        if (dentro()) return { ok: true, motivo: 'já em casa' };
+        const bCasa = () => document.querySelector('#bCasa');
+        if (bCasa()) bCasa().click();
+        await dorme(2000);
+        for (let i = 0; i < 25; i++) {
+          if (dentro()) return { ok: true, motivo: 'entrou em casa' };
+          // folha de viagem aberta? → escolhe um meio
+          const veil = document.querySelector('.veil');
+          if (veil) {
+            const btns = [...veil.querySelectorAll('button')].filter((x) => x.offsetParent !== null);
+            const alvo = btns.find((x) => /carro|mota|motorista|candongueiro|taxi|kupapata|autocarro|boleia|privado/i.test(x.innerText || ''));
+            if (alvo) { alvo.click(); await dorme(2500); continue; }
+          }
+          // ainda a caminhar / nada aberto → re-empurra o botão Casa de vez em quando
+          if (i % 4 === 3 && bCasa() && !document.querySelector('.veil')) bCasa().click();
+          await dorme(3000);
+        }
+        return { ok: dentro(), motivo: dentro() ? 'entrou em casa' : 'não entrou (cena: ' + (typeof cena !== 'undefined' && cena && cena.tipo ? cena.tipo : '?') + ')' };
+      } catch (e) { return { ok: false, motivo: 'erro: ' + String(e).slice(0, 120) }; }
+    }),
+    new Promise((res) => setTimeout(() => res({ ok: false, motivo: 'timeout: entrar em casa >90s' }), 95000)),
+  ]);
+  return r && typeof r.ok === 'boolean' ? r : { ok: false, motivo: 'sem resposta' };
+}
+
 // ── N-m11: BANHO — usar_movel(chuveiro) pela camada de dados (descobre o id na casa) ──
 async function executarBanho(page) {
+  const casa = await entrarEmCasa(page);
+  if (!casa.ok) return { ok: false, motivo: '🚿 ' + casa.motivo };
   await assentar(page);
   const r = await Promise.race([
     page.evaluate(async () => {
