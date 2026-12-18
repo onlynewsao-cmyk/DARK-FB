@@ -1237,7 +1237,8 @@ async function runCycle() {
         // tem uma sessão MAIS NOVA que a guardada (o refresh rodou e não pode perder-se)
         try {
           if (ctx && acc.id && String(acc.id).length === 24) {
-            const st = await ctx.storageState();
+            const st = await Promise.race([ctx.storageState(), new Promise((r) => setTimeout(() => r(null), 15000))]);
+            if (!st) throw new Error('storageState timeout15s');
             let grava = entrouNoMundo;
             if (!grava) {
               try {
@@ -1254,7 +1255,7 @@ async function runCycle() {
             }
           }
         } catch {}
-        if (browser) await browser.close().catch(() => {});
+        if (browser) await Promise.race([browser.close().catch(() => {}), new Promise((r) => setTimeout(r, 15000))]);
       }
       relatorio.push(entry);
       writeStatus(relatorio);
