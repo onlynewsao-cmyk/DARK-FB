@@ -1427,6 +1427,10 @@ async function runCycle() {
           }
         } catch {}
         if (browser) await Promise.race([browser.close().catch(() => {}), new Promise((r) => setTimeout(r, 15000))]);
+        // N-m12: sweep adiado — se o close acima desistiu (renderer wedge), mata o chromium órfão
+        setTimeout(() => {
+          try { require('child_process').execSync("pkill -9 -f 'headless_shell' 2>/dev/null || true", { timeout: 5000, stdio: 'ignore' }); } catch {}
+        }, 20000);
       }
       relatorio.push(entry);
       writeStatus(relatorio);
