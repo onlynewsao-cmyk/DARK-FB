@@ -1093,6 +1093,7 @@ const RECUP_IDS = ['banho', 'rezar', 'lazer', 'mimos', 'pedir', 'ligar'];
 async function executarRecuperacao(page, acc) {
   const cfg = lerConfig(acc);
   const ordem = cfg.acoes.filter((a) => RECUP_IDS.includes(a.id)); // pela ORDEM do dashboard
+  pushFeed(`(diag) recuperação ordem: ${ordem.map((a) => a.id + (a.on ? '' : '✗')).join(' → ') || 'VAZIA'} · fonte=${acc && acc.config && acc.config.acoes ? 'config' : 'padrao'}`);
   const passos = [];
   let okAlgum = false;
   for (const a of ordem) {
