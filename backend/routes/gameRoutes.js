@@ -67,6 +67,56 @@ router.put('/accounts/:id', async (req, res) => {
   }
 });
 
+// ═══ N-m12 — CENTRO DE DEFINIÇÕES da conta: ordem + tempo das acções + limites ═══
+// PUT /accounts/:id/config { acoes:[{id,on,intervaloMin}…], limites:{…} }
+router.put('/accounts/:id/config', async (req, res) => {
+  try {
+    const { acoes, limites } = req.body || {};
+    const cfg = {};
+    if (Array.isArray(acoes)) {
+      // sanea: só ids conhecidos, on booleano, intervaloMin >=0 — e PRESERVA a ordem recebida
+      cfg.acoes = acoes
+        .filter((a) => a && typeof a.id === 'string' && a.id.length <= 24)
+        .map((a) => ({
+          id: a.id,
+          nome: typeof a.nome === 'string' ? a.nome.slice(0, 40) : undefined,
+          e: typeof a.e === 'string' ? a.e.slice(0, 4) : undefined,
+          on: a.on !== false,
+          intervaloMin: Math.max(0, Math.min(10080, parseInt(a.intervaloMin, 10) || 0)),
+        }));
+    }
+    if (limites && typeof limites === 'object') {
+      const L = {};
+      for (const k of ['stressRecuperar', 'stressMax', 'sujidade', 'fome', 'energia']) {
+        if (limites[k] !== undefined) L[k] = Math.max(0, Math.min(100, Number(limites[k]) || 0));
+      }
+      cfg.limites = L;
+    }
+    const acc = await GameAccount.findByIdAndUpdate(req.params.id, { config: cfg }, { new: true });
+    if (!acc) return res.status(404).json({ error: 'Conta não encontrada' });
+    res.json({ ok: true, config: acc.config });
+  } catch (e) {
+    res.status(500).json({ error: 'Erro ao guardar configuração: ' + e.message });
+  }
+});
+
+// ═══ N-m12 — SCREEN SOB PEDIDO — sessão mini do bot → screenshot do ecrã do jogo ═══
+// Responde já; o frontend passa a ler /game/shot?slot=… (a imagem fica pronta em ~30-50s)
+router.post('/accounts/:id/screenshot', async (req, res) => {
+  try {
+    const acc = await GameAccount.findById(req.params.id);
+    if (!acc) return res.status(404).json({ error: 'Conta não encontrada' });
+    if (!acc.state) return res.status(400).json({ error: 'Conta sem sessão do jogo' });
+    res.json({ ok: true, msg: 'A capturar o ecrã (30-50s) — actualiza a imagem daqui a pouco' });
+    const { capturarShot } = require('../../gamebot/estacao');
+    capturarShot({ name: acc.name, state: acc.state, proxy: acc.proxy, id: String(acc._id) })
+      .then((r) => console.log(`[shot] ${acc.name}:`, r.motivo))
+      .catch((e) => console.error('[shot] erro:', e));
+  } catch (e) {
+    res.status(500).json({ error: 'Erro ao capturar: ' + e.message });
+  }
+});
+
 // ═══ N-m6 — PLANOS de actividade (trabalhar|minijogos|evoluir|bilionario) ═══
 // PUT /accounts/:id/plano { modo, duracaoMin } · modo:'' = parar
 router.put('/accounts/:id/plano', async (req, res) => {

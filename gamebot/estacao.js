@@ -41,6 +41,48 @@ async function shotAoVivo(page, slot) {
   } catch {}
 }
 
+// ── N-m12: SCREEN SOB PEDIDO — sessão mini (login → assenta → screenshot) ──
+// O dashboard chama POST /accounts/:id/screenshot e depois lê /game/shot?slot=…
+async function capturarShot(acc) {
+  let browser; let ctx;
+  try {
+    if (!acc || !acc.state) return { ok: false, motivo: 'sem sessão guardada' };
+    browser = await chromium.launch(launchOpts);
+    const ctxOpts = { ...devices['Pixel 7'], locale: 'pt-PT', storageState: acc.state };
+    if (acc.proxy) ctxOpts.proxy = { server: acc.proxy };
+    ctx = await browser.newContext(ctxOpts);
+    const page = await ctx.newPage();
+    await page.route('**/*', (route) => {
+      const t = route.request().resourceType();
+      if (t === 'font' || t === 'media') return route.abort();
+      route.continue();
+    });
+    page.setDefaultTimeout(9000);
+    page.setDefaultNavigationTimeout(25000);
+    await page.goto('https://vidanabanda.com/', { waitUntil: 'domcontentloaded' });
+    await Promise.race([
+      page.waitForFunction(() => /Kb/.test(document.body.innerText), null, { timeout: 45000 }),
+      new Promise((_, rej) => setTimeout(() => rej(new Error('mundo não abriu (45s)')), 47000)),
+    ]);
+    // assenta (o render 3D satura o main thread) — até ~14s
+    for (let i = 0; i < 7; i++) {
+      const p0 = Date.now();
+      await Promise.race([page.evaluate(() => 1), new Promise((r) => setTimeout(r, 4000))]);
+      if (Date.now() - p0 < 1500) break;
+      await new Promise((r) => setTimeout(r, 1500));
+    }
+    await sleep(3000);
+    lastShotAt[acc.name] = 0; // força shot novo (sem throttle)
+    await shotAoVivo(page, acc.name);
+    return { ok: true, motivo: 'screenshot capturado ✓' };
+  } catch (e) {
+    return { ok: false, motivo: 'screenshot: ' + String(e && e.message || e).slice(0, 140) };
+  } finally {
+    try { if (ctx) await Promise.race([ctx.close(), new Promise((r) => setTimeout(r, 8000))]); } catch {}
+    try { if (browser) await Promise.race([browser.close(), new Promise((r) => setTimeout(r, 8000))]); } catch {}
+  }
+}
+
 const launchOpts = { headless: true, args: ['--disable-dev-shm-usage', '--no-sandbox', '--disable-setuid-sandbox', '--disable-gpu-sandbox'] };
 if (process.env.CHROMIUM_PATH) launchOpts.executablePath = process.env.CHROMIUM_PATH;
 
@@ -197,7 +239,13 @@ async function readState(page) {
 // ── Motor de decisão P0→P5 ──
 // J = snapshot lerJ (energia/fome/stress/kumbu reais) — a Perfil actual já não
 // mostra "Turnos: X/Y" (só "Turnos feitos"), por isso decide-se pelo estado real.
-function decide(S, J, emp, th) {
+function decide(S, J, emp, th, cfg) {
+  const on = (id) => {
+    if (!cfg || !Array.isArray(cfg.acoes) || !cfg.acoes.length) return true;
+    const a = cfg.acoes.find((x) => x.id === id);
+    return !a || a.on !== false;
+  };
+  const lim = (cfg && cfg.limites) || LIMITES_PADRAO;
   if (S.fome) return { acao: 'MANUAL · COMER — overlay de fome; caminhos testados falharam', exec: false };
   const premiosNota = S.premios > 0 ? ` · +${S.premios} prémio(s) p/ recolher` : '';
   const erg = (S.energia !== null && S.energia !== undefined) ? S.energia : (J && typeof J.energia === 'number' ? J.energia : null);
@@ -205,31 +253,31 @@ function decide(S, J, emp, th) {
   const stress = J && typeof J.stress === 'number' ? J.stress : null;
   const suj = J && typeof J.sujidade === 'number' ? J.sujidade : null;
   // P0 — o jogo bloqueia a caminhada com fome/energia <25 (provado)
-  if (fome !== null && fome < 25) return { acao: `COMER · automático — fome ${fome} < 25${premiosNota}`, exec: 'comer' };
-  if (erg !== null && erg < 25) return { acao: `DORMIR · automático — energia ${erg}/100${premiosNota}`, exec: 'dormir' };
+  if (fome !== null && fome < lim.fome) return { acao: `COMER · automático — fome ${fome} < 25${premiosNota}`, exec: 'comer' };
+  if (erg !== null && erg < lim.energia) return { acao: `DORMIR · automático — energia ${erg}/100${premiosNota}`, exec: 'dormir' };
   if (S.energia !== null && S.energia < 30) return { acao: `DORMIR · automático — energia ${S.energia}/100${premiosNota}`, exec: 'dormir' };
   // P1 — ESTABILIZAR: stress≥80 (rende menos; 95=burnout) ou sujidade≥70 → recuperação
-  if ((stress !== null && stress >= 80) || (suj !== null && suj >= 70)) {
-    return { acao: `RECUPERAÇÃO · stress ${stress ?? '?'} · sujidade ${suj ?? '?'} — banho, rezar, lazer, mimos${premiosNota}`, exec: 'recuperar' };
+  if ((stress !== null && stress >= lim.stressRecuperar) || (suj !== null && suj >= lim.sujidade)) {
+    return { acao: `RECUPERAÇÃO · stress ${stress ?? '?'} (≥${lim.stressRecuperar}) · sujidade ${suj ?? '?'} (≥${lim.sujidade}) — pela ordem do dashboard${premiosNota}`, exec: 'recuperar' };
   }
   // P2 — promoção quando o painel diz "Chega para pedir"
   if (S.promoPronta && S.faltam === 0) return { acao: `PROMOÇÃO · pedir ao chefe${premiosNota}`, exec: 'promocao' };
   // tarefas do dia: "Fazer 2 turnos" pendente? → turno primeiro (rápido, dá o bónus +5.000 Kb +1 rep)
   const turnoTarefaPend = !!(th && Array.isArray(th.lista) && th.lista.some((x) => /turno/i.test(String(x.t || '')) && !x.ok));
-  const pode = erg !== null && erg >= 25 && (fome === null || fome >= 25) && (stress === null || stress < 95);
+  const pode = erg !== null && erg >= lim.energia && (fome === null || fome >= lim.fome) && (stress === null || stress < lim.stressMax);
   const [t, tm] = String(S.turnos).split('/').map(Number);
   const temXY = !Number.isNaN(t) && !Number.isNaN(tm);
   if (turnoTarefaPend && pode) return { acao: `TURNO · tarefa do dia "2 turnos" por fazer${premiosNota}`, exec: true };
   // P3 — EMPRESAS JOGÁVEIS antes do resto: meta diária do tycoon (+25%) por bater
-  if (emp && Array.isArray(emp.negocios)) {
+  if (on('empresa') && emp && Array.isArray(emp.negocios)) {
     const pend = emp.negocios.find((n) => n.jogavel && n.gerir && n.gerir.tycoonHoje != null && n.gerir.tycoonMax != null && Number(n.gerir.tycoonHoje) < Number(n.gerir.tycoonMax));
     if (pend) return { acao: `EMPRESA · jogar "${pend.nome}" — tycoon hoje ${pend.gerir.tycoonHoje}% / ${pend.gerir.tycoonMax}%${premiosNota}`, exec: 'empresa-jogar', alvo: pend.nome };
   }
   // P4 — turnos (erg≥25 · fome≥25 · stress<95)
-  if (temXY && t < tm && pode) return { acao: `TURNO · trabalhar (${S.turnos} hoje)${premiosNota}`, exec: true };
+  if (on('turno') && temXY && t < tm && pode) return { acao: `TURNO · trabalhar (${S.turnos} hoje)${premiosNota}`, exec: true };
   if (!temXY) {
     if (pode) return { acao: `TURNO · trabalhar (energia ${erg} · fome ${fome} · stress ${stress})${premiosNota}`, exec: true };
-    if (stress !== null && stress >= 95) return { acao: `RECUPERAÇÃO · burnout stress ${stress}${premiosNota}`, exec: 'recuperar' };
+    if (stress !== null && stress >= lim.stressMax) return { acao: `RECUPERAÇÃO · burnout stress ${stress}${premiosNota}`, exec: 'recuperar' };
     return { acao: `NADA · sem condições para turno${premiosNota}`, exec: false };
   }
   // P5 — tarefas do dia (ligar + pedir + turno) quando não há turno disponível
@@ -1002,13 +1050,66 @@ async function executarBanho(page) {
 }
 
 // ── N-m11: RECUPERAÇÃO/ESTABILIZAÇÃO — banho → rezar → lazer → mimos (um por um, com msg do servidor) ──
-async function executarRecuperacao(page) {
+// ── N-m12: CENTRO DE DEFINIÇÕES — ordem, tempo e limites das acções automatizadas ──
+// O dashboard grava `config` na conta (PUT /accounts/:id/config); o bot lê aqui.
+const ACOES_PADRAO = [
+  { id: 'comer',    nome: 'Comer',              e: '🍽', on: true, intervaloMin: 0 },
+  { id: 'dormir',   nome: 'Dormir',             e: '😴', on: true, intervaloMin: 0 },
+  { id: 'banho',    nome: 'Banho',              e: '🚿', on: true, intervaloMin: 0 },
+  { id: 'rezar',    nome: 'Rezar',              e: '🙏', on: true, intervaloMin: 0 },   // o jogo tem cooldown6h
+  { id: 'mimos',    nome: 'Mimos (pet)',        e: '🐾', on: true, intervaloMin: 120 },
+  { id: 'lazer',    nome: 'Lazer',              e: '🏖', on: true, intervaloMin: 0 },
+  { id: 'pedir',    nome: 'Pedir dinheiro',     e: '💸', on: true, intervaloMin: 1440 }, //1×/dia
+  { id: 'ligar',    nome: 'Ligar família',      e: '📞', on: true, intervaloMin: 1440 }, //1×/dia
+  { id: 'turno',    nome: 'Turno (trabalhar)',  e: '💼', on: true, intervaloMin: 0 },
+  { id: 'empresa',  nome: 'Empresa (tycoon)',   e: '🎮', on: true, intervaloMin: 0 },
+  { id: 'premios',  nome: 'Recolher prémios',   e: '🎁', on: true, intervaloMin: 0 },
+  { id: 'tarefas',  nome: 'Tarefas do dia',     e: '📋', on: true, intervaloMin: 0 },
+];
+const LIMITES_PADRAO = { stressRecuperar: 80, stressMax: 95, sujidade: 70, fome: 25, energia: 25 };
+
+function lerConfig(acc) {
+  const c = (acc && acc.config) || {};
+  const acoes = (Array.isArray(c.acoes) && c.acoes.length ? c.acoes : ACOES_PADRAO).map((a) => {
+    const base = ACOES_PADRAO.find((x) => x.id === a.id) || { id: a.id, nome: a.nome || a.id, e: '•' };
+    return { ...base, ...a, on: a.on !== false, intervaloMin: Math.max(0, Number(a.intervaloMin) || 0) };
+  });
+  return { acoes, limites: { ...LIMITES_PADRAO, ...(c.limites || {}) } };
+}
+// gate de intervalo por acção (última execução em memória — sobrevive aos ciclos do processo)
+const ultimaExec = {};
+function podeExecutar(acc, id, intervaloMin) {
+  if (!intervaloMin) return true;
+  const chave = `${(acc && (acc.id || acc._id)) || 'x'}:${id}`;
+  const ult = ultimaExec[chave] || 0;
+  return Date.now() - ult >= intervaloMin * 60000;
+}
+function marcouExec(acc, id) {
+  ultimaExec[`${(acc && (acc.id || acc._id)) || 'x'}:${id}`] = Date.now();
+}
+// ordem configurada das acções de recuperação/estabilizar
+const RECUP_IDS = ['banho', 'rezar', 'lazer', 'mimos', 'pedir', 'ligar'];
+
+async function executarRecuperacao(page, acc) {
+  const cfg = lerConfig(acc);
+  const ordem = cfg.acoes.filter((a) => RECUP_IDS.includes(a.id)); // pela ORDEM do dashboard
   const passos = [];
-  const b = await executarBanho(page); passos.push(b.motivo);
-  const r = await executarAcao(page, 'rezar', {}, '🙏 rezou (−stress)'); passos.push(r.motivo);
-  const l = await executarAcao(page, 'divertir', { p_lazer: 'praia' }, '🏖️ lazer na praia'); passos.push(l.motivo);
-  const m = await executarAcao(page, 'animal', { p_acao: 'mimar' }, '🐾 mimos ao pet'); passos.push(m.motivo);
-  return { ok: !!(b.ok || r.ok || l.ok || m.ok), motivo: 'recuperação: ' + passos.join(' · ') };
+  let okAlgum = false;
+  for (const a of ordem) {
+    if (!a.on) { passos.push(`${a.e} ${a.nome} (desligada)`); continue; }
+    if (!podeExecutar(acc, a.id, a.intervaloMin)) { passos.push(`${a.e} ${a.nome} (aguarda intervalo)`); continue; }
+    let r = null;
+    if (a.id === 'banho') r = await executarBanho(page);
+    else if (a.id === 'rezar') r = await executarAcao(page, 'rezar', {}, '🙏 rezou (−stress)');
+    else if (a.id === 'lazer') r = await executarAcao(page, 'divertir', { p_lazer: 'praia' }, '🏖️ lazer na praia');
+    else if (a.id === 'mimos') r = await executarAcao(page, 'animal', { p_acao: 'mimar' }, '🐾 mimos ao pet');
+    else if (a.id === 'pedir') r = await executarAcao(page, 'pedir_dinheiro_pais', {}, '💸 pediu dinheiro aos pais');
+    else if (a.id === 'ligar') r = await executarAcao(page, 'ligar_familia', {}, '📞 ligou à família');
+    if (r && r.ok) { okAlgum = true; marcouExec(acc, a.id); }
+    passos.push(r ? r.motivo : `${a.e} ${a.nome} (sem resultado)`);
+    await sleep(1200);
+  }
+  return { ok: okAlgum, motivo: 'recuperação: ' + passos.join(' · ') };
 }
 
 // dispatcher — UMA tarefa por execução (prémios recolhem-se um por um, nunca em bloco)
@@ -1076,7 +1177,7 @@ async function executarTarefa(page, acc, log) {
       return await executarBanho(page);
     }
     if (tipo === 'recuperar') {
-      return await executarRecuperacao(page);
+      return await executarRecuperacao(page, acc);
     }
     if (tipo === 'empresa-jogar') {
       const onTick = (m) => { if (log) log(m); };
@@ -1277,7 +1378,7 @@ async function runCycle() {
           pushFeed(`${acc.name} · ${entry.execucao.ultimo || 'plano terminado'}`);
           console.log(`[${acc.name}] PLANO ${acc.plano.modo} → ${entry.execucao.ultimo || 'ok'}`);
         } else if (!vaiJogar) {
-          const d = decide(S, entry.jogo || null, empLido, entry.tarefasHoje || null);
+          const d = decide(S, entry.jogo || null, empLido, entry.tarefasHoje || null, lerConfig(acc));
           entry.recomendacao = d.acao;
           pushFeed(`${acc.name} · ${d.acao}`);
           entry.execucao = DRY ? { ok: null, motivo: 'dry-run' }
@@ -1285,7 +1386,7 @@ async function runCycle() {
             : d.exec === 'promocao' ? await executarAcao(page, 'pedir_promocao', {}, '📈 promoção pedida')
             : d.exec === 'ligar' ? await executarAcao(page, 'ligar_familia', {}, '📞 ligou à família')
             : d.exec === 'dormir' ? await executarAcao(page, 'dormir', {}, '🛏️ dormiu')
-            : d.exec === 'recuperar' ? await executarRecuperacao(page)
+            : d.exec === 'recuperar' ? await executarRecuperacao(page, acc)
             : d.exec === 'empresa-jogar' ? await jogarNegocio(page, (m) => { pushFeed(`${acc.name} · ${m}`); entry.execucao = { ok: true, ultimo: m }; try { writeStatus([...relatorio, entry]); } catch {} }, 6, d.alvo || null)
             : d.exec ? await execTurno(page)
             : { ok: null, motivo: 'acção não executável' };
@@ -1339,7 +1440,7 @@ function startLoop() {
   setInterval(() => runCycle().catch(() => {}), INTERVAL_MS);
 }
 
-module.exports = { runCycle, startLoop, getAccounts, execTurno, cicloActivo: () => running };
+module.exports = { runCycle, startLoop, getAccounts, execTurno, cicloActivo: () => running, capturarShot, ACOES_PADRAO, LIMITES_PADRAO };
 
 if (require.main === module) {
   if (process.env.LOOP === '1') startLoop();
