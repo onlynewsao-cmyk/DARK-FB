@@ -760,6 +760,19 @@ async function recolherNegocio(page, nomeAlvo, log) {
   return r && typeof r.ok === 'boolean' ? r : { ok: false, msg: 'sem resposta do jogo' };
 }
 
+// espera a página responder rápido (o render 3D do headless satura o main thread)
+async function assentar(page, tentativas) {
+  try {
+    for (let i = 0; i < (tentativas || 10); i++) {
+      const p0 = Date.now();
+      await Promise.race([page.evaluate(() => 1), new Promise((r) => setTimeout(r, 4000))]);
+      if (Date.now() - p0 < 1200) return true;
+      await new Promise((r) => setTimeout(r, 1500));
+    }
+  } catch {}
+  return false;
+}
+
 // diagnóstico rápido da página (leituras locais, sempre rápidido)
 async function diagPagina(page) {
   try {
@@ -806,6 +819,7 @@ async function diagRede(page) {
 
 // acção genérica em camada de dados (promoção, ligar família…) — devolve a msg exacta do servidor
 async function executarAcao(page, fn, args, okMsg) {
+  await assentar(page);
   const r = await Promise.race([
     page.evaluate(async ({ fn, args, okMsg }) => {
       try {
@@ -906,17 +920,31 @@ async function limparSW(page) {
 
 // ── N-m11: BANHO — usar_movel(chuveiro) pela camada de dados (descobre o id na casa) ──
 async function executarBanho(page) {
+  await assentar(page);
   const r = await Promise.race([
     page.evaluate(async () => {
       try {
         if (typeof acao !== 'function') return { ok: false, motivo: 'acao() indisponível' };
         let id = null;
         try {
-          const objs = (typeof cena !== 'undefined' && cena && cena.objetos) || [];
-          const o = objs.find((x) => (x.mv && (x.mv.tipo === 'chuveiro' || x.mv.tipo === 'banheira')) || (x.mb && (x.mb.tipo === 'chuveiro' || x.mb.tipo === 'banheira')));
-          id = (o && ((o.mb && o.mb.id) || (o.mv && o.mv.id))) || null;
+          //1) móveis DA CASA (minhaMobilia) — id numérico (o rpc quer bigint)
+          const cat = (typeof D !== 'undefined' && D && Array.isArray(D.moveis)) ? D.moveis : [];
+          const lista = (typeof minhaMobilia !== 'undefined' && Array.isArray(minhaMobilia)) ? minhaMobilia : [];
+          const m = lista.find((x) => {
+            const def = cat.find((d) => d && d.id === x.movel);
+            const t = def && def.tipo;
+            return t === 'chuveiro' || t === 'banheira';
+          });
+          if (m) id = m.id;
+          //2) fallback: objeto na cena (se estiver dentro de casa)
+          if (id == null) {
+            const objs = (typeof cena !== 'undefined' && cena && cena.objetos) || [];
+            const o = objs.find((x) => (x.mv && (x.mv.tipo === 'chuveiro' || x.mv.tipo === 'banheira')) || (x.mb && (x.mb.tipo === 'chuveiro' || x.mb.tipo === 'banheira')));
+            id = (o && ((o.mb && o.mb.id) || (o.mv && o.mv.id))) || null;
+          }
         } catch {}
-        const args = { p_id: id || 'chuveiro' };
+        if (id == null) return { ok: false, motivo: '🚿 sem chuveiro/banheira na casa (móveis: ' + ((typeof minhaMobilia !== 'undefined' && minhaMobilia && minhaMobilia.length) || 0) + ')' };
+        const args = { p_id: id };
         const res = await acao('usar_movel', args);
         if (res) return { ok: true, motivo: '🚿 banho tomado' };
         let msg = 'recusado';
@@ -1089,7 +1117,6 @@ async function runCycle() {
           } catch (e) { if (t === 1) throw e; console.log(`[${acc.name}] Kb não apareceu — retry de goto`); }
         }
         entrouNoMundo = true; // só agora é seguro persistir o state
-        try { const sw = await limparSW(page); pushFeed(`${acc.name} · SW limpo: ${JSON.stringify(sw)}`); } catch {} // N-m11: SW pendura os rpcs
         // N-m11: o render 3D do headless satura o main thread logo após o mundo carregar —
         // os evaluate/rpc enfileiram e dão timeout à toa. Espera assentar (ping <1.5s).
         try {
@@ -1103,6 +1130,7 @@ async function runCycle() {
           }
           pushFeed(`${acc.name} · página assentou em ${Math.round((Date.now() - tw0) / 1000)}s (ping ${ping}ms)`);
         } catch {}
+        try { const sw = await limparSW(page); pushFeed(`${acc.name} · SW limpo: ${JSON.stringify(sw)}`); } catch {} // N-m11: depois de assentar
         await sleep(2500);
 
         const S = await readState(page);
