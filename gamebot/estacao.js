@@ -979,31 +979,36 @@ async function entrarEmCasa(page) {
         // FAST PATH: irParaCasa directo (o rpc casa_entrar não exige proximidade)
         try {
           if (typeof irParaCasa === 'function' && typeof meuLar === 'function' && meuLar()) {
-            await Promise.race([irParaCasa(meuLar()), dorme(15000)]);
-            await dorme(2500);
-            if (dentro()) return { ok: true, motivo: 'entrou (directo)' };
+            await Promise.race([irParaCasa(meuLar()), dorme(25000)]);
+            for (let k = 0; k < 6; k++) { await dorme(2500); if (dentro()) return { ok: true, motivo: 'entrou (directo)' }; }
           }
         } catch (e) { /* segue para o fluxo com viagem */ }
         const bCasa = () => document.querySelector('#bCasa');
         if (bCasa()) bCasa().click();
         await dorme(2000);
-        for (let i = 0; i < 25; i++) {
+        for (let i = 0; i < 40; i++) {
           if (dentro()) return { ok: true, motivo: 'entrou em casa' };
-          // folha de viagem aberta? → escolhe um meio
           const veil = document.querySelector('.veil');
           if (veil) {
+            // ★ A ABA DO PRÉDIO: botão "Entrar na casa" (data-home) — o utilizador descreveu
+            const home = veil.querySelector('[data-home]');
+            if (home && home.offsetParent !== null) { home.click(); await dorme(4000); continue; }
+            // folha de viagem? → escolhe um meio
             const btns = [...veil.querySelectorAll('button')].filter((x) => x.offsetParent !== null);
             const alvo = btns.find((x) => /carro|mota|motorista|candongueiro|taxi|kupapata|autocarro|boleia|privado/i.test(x.innerText || ''));
             if (alvo) { alvo.click(); await dorme(2500); continue; }
           }
-          // ainda a caminhar / nada aberto → re-empurra o botão Casa de vez em quando
-          if (i % 4 === 3 && bCasa() && !document.querySelector('.veil')) bCasa().click();
+          // num interior/prédio: o botão Casa SAI — primeiro sai, depois entra
+          const emInterior = typeof cena !== 'undefined' && cena && cena.tipo === 'interior';
+          if (emInterior && i % 3 === 0 && bCasa()) { bCasa().click(); await dorme(3000); continue; }
+          // rua: re-empurra o botão Casa (caminha até à porta → irParaCasa)
+          if (!emInterior && i % 3 === 2 && bCasa() && !document.querySelector('.veil')) bCasa().click();
           await dorme(3000);
         }
         return { ok: dentro(), motivo: dentro() ? 'entrou em casa' : 'não entrou (cena: ' + (typeof cena !== 'undefined' && cena && cena.tipo ? cena.tipo : '?') + ')' };
       } catch (e) { return { ok: false, motivo: 'erro: ' + String(e).slice(0, 120) }; }
     }),
-    new Promise((res) => setTimeout(() => res({ ok: false, motivo: 'timeout: entrar em casa >90s' }), 95000)),
+    new Promise((res) => setTimeout(() => res({ ok: false, motivo: 'timeout: entrar em casa >150s' }), 160000)),
   ]);
   return r && typeof r.ok === 'boolean' ? r : { ok: false, motivo: 'sem resposta' };
 }
