@@ -989,6 +989,7 @@ async function entrarEmCasa(page) {
           return t.length ? t[t.length - 1].slice(0, 140) : '';
         };
         if (dentro()) return { ok: true, motivo: 'já em casa' };
+        let ultimaFolha = '', fechouFolha = false;
         const bCasa = () => document.querySelector('#bCasa');
         const casaBairro = meuBairro();
         let directoTentou = false;
@@ -999,9 +1000,18 @@ async function entrarEmCasa(page) {
             // ★ A ABA: "Entrar na casa" (data-home)
             const home = veil.querySelector('[data-home]');
             if (home && home.offsetParent !== null) { home.click(); await dorme(4500); continue; }
-            const btns = [...veil.querySelectorAll('button')].filter((x) => x.offsetParent !== null);
+            const btns = [...veil.querySelectorAll('button')].filter((x) => x.offsetParent !== null && !x.disabled);
             const alvo = btns.find((x) => /carro|mota|motorista|candongueiro|taxi|kupapata|autocarro|boleia|privado/i.test(x.innerText || ''));
             if (alvo) { alvo.click(); await dorme(3000); continue; }
+            // folha não reconhecida → regista o texto (diagnóstico) e FECHA para não bloquear
+            ultimaFolha = (veil.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 170);
+            if (!fechouFolha) {
+              fechouFolha = true;
+              const fc = veil.querySelector('[data-fechar]') || btns.find((b) => /fechar|continuar|ok|feito|✕|×/i.test((b.innerText || '').slice(0, 20)));
+              if (fc) { fc.click(); await dorme(2500); continue; }
+              try { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); } catch (e) {}
+              await dorme(2000);
+            }
           }
           const emInterior = typeof cena !== 'undefined' && cena && cena.tipo === 'interior';
           const meuB = (typeof J !== 'undefined' && J && J.bairro) || null;
@@ -1019,7 +1029,7 @@ async function entrarEmCasa(page) {
           if (bCasa() && !document.querySelector('.veil')) bCasa().click();
           await dorme(3500);
         }
-        const t = ultimoToast();
+        const t = ultimaFolha || ultimoToast();
         return { ok: dentro(), motivo: dentro() ? 'entrou em casa' : 'não entrou (cena: ' + (typeof cena !== 'undefined' && cena && cena.tipo ? cena.tipo : '?') + (t ? ' · jogo: ' + t : '') + ')' };
       } catch (e) { return { ok: false, motivo: 'erro: ' + String(e).slice(0, 120) }; }
     }),
