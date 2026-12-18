@@ -14,6 +14,28 @@ const MODOS = [
   { id: 'evoluir', label: 'Evoluir', icon: '🎓', desc: 'estudar módulos na universidade' },
   { id: 'bilionario', label: 'Bilionário', icon: '💰', desc: 'turnos + investir o excedente' }
 ];
+// N-m12: acções do CENTRO DE DEFINIÇÕES (a mesma lista que o bot usa — ACOES_PADRAO)
+const ACOES_UI = [
+  { id: 'comer',    nome: 'Comer',             e: '🍽' },
+  { id: 'dormir',   nome: 'Dormir',            e: '😴' },
+  { id: 'banho',    nome: 'Banho',             e: '🚿' },
+  { id: 'rezar',    nome: 'Rezar',             e: '🙏' },
+  { id: 'mimos',    nome: 'Mimos (pet)',       e: '🐾' },
+  { id: 'lazer',    nome: 'Lazer',             e: '🏖' },
+  { id: 'pedir',    nome: 'Pedir dinheiro',    e: '💸' },
+  { id: 'ligar',    nome: 'Ligar família',     e: '📞' },
+  { id: 'turno',    nome: 'Turno (trabalhar)', e: '💼' },
+  { id: 'empresa',  nome: 'Empresa (tycoon)',  e: '🎮' },
+  { id: 'premios',  nome: 'Recolher prémios',  e: '🎁' },
+  { id: 'tarefas',  nome: 'Tarefas do dia',    e: '📋' },
+];
+const LIMITES_UI = [
+  ['stressRecuperar', 'stress ≥ recupera'],
+  ['stressMax', 'stress máx (turno)'],
+  ['sujidade', 'sujidade ≥ recupera'],
+  ['fome', 'fome mínima'],
+  ['energia', 'energia mínima'],
+];
 const DURACOES = [
   { min: 30, label: '30 min' }, { min: 60, label: '1 hora' },
   { min: 120, label: '2 horas' }, { min: 240, label: '4 horas' }
@@ -256,6 +278,10 @@ function AccountsPage() {
   const [detFeedTudo, setDetFeedTudo] = useState(false);
   const [detJson, setDetJson] = useState(false);
   const [detJogar, setDetJogar] = useState('');
+  // ── N-m12: CENTRO DE DEFINIÇÕES ──
+  const [cfgLocal, setCfgLocal] = useState(null);
+  const [guardandoCfg, setGuardandoCfg] = useState(false);
+  const [screenA, setScreenA] = useState(false);
   const detalhe = accounts.find(a => a._id === detalheId) || null;
   const detSlot = detalhe ? ((status?.slots || []).find(s => s.slot === detalhe.name) || detalhe.lastRun || null) : null;
 
@@ -289,6 +315,47 @@ function AccountsPage() {
     return () => { vivo = false; clearInterval(t); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [detalhe?._id]);
+
+  // ── N-m12: carrega o config da conta para o centro de definições ──
+  useEffect(() => {
+    if (!detalhe) { setCfgLocal(null); return; }
+    const c = detalhe.config || {};
+    const acoes = (Array.isArray(c.acoes) && c.acoes.length ? c.acoes : ACOES_UI).map((a) => {
+      const base = ACOES_UI.find((x) => x.id === a.id) || { id: a.id, nome: a.nome || a.id, e: '•' };
+      return { ...base, ...a, on: a.on !== false, intervaloMin: Math.max(0, Number(a.intervaloMin) || 0) };
+    });
+    setCfgLocal({ acoes, limites: { stressRecuperar: 80, stressMax: 95, sujidade: 70, fome: 25, energia: 25, ...(c.limites || {}) } });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [detalheId]);
+
+  const editarCfg = (nova) => setCfgLocal((c) => (c ? { ...c, acoes: c.acoes.map((x) => (x.id === nova.id ? nova : x)) } : c));
+  const moverCfg = (i, d) => setCfgLocal((c) => {
+    if (!c) return c;
+    const arr = [...c.acoes];
+    const j = i + d;
+    if (j < 0 || j >= arr.length) return c;
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+    return { ...c, acoes: arr };
+  });
+  const guardarCfg = async () => {
+    if (!detalhe || !cfgLocal) return;
+    setGuardandoCfg(true);
+    try {
+      await axios.put(`/game/accounts/${detalhe._id}/config`, { acoes: cfgLocal.acoes, limites: cfgLocal.limites }, { timeout: 30000 });
+      toast.success('Definições guardadas ✓ — o bot aplica no próximo ciclo');
+      fetchAll(true);
+    } catch (err) { toast.error(err.response?.data?.error || 'Erro ao guardar definições'); }
+    finally { setGuardandoCfg(false); }
+  };
+  const pedirScreen = async () => {
+    if (!detalhe) return;
+    setScreenA(true);
+    try {
+      const r = await axios.post(`/game/accounts/${detalhe._id}/screenshot`, {}, { timeout: 30000 });
+      toast.success(r.data?.msg || 'A capturar o ecrã (30-50s)…');
+      setTimeout(() => setScreenA(false), 50000);
+    } catch (err) { toast.error(err.response?.data?.error || 'Erro ao pedir screen'); setScreenA(false); }
+  };
 
   // fechar com Esc
   useEffect(() => {
@@ -1065,6 +1132,69 @@ function AccountsPage() {
                       </>
                     )}
                     {prog && <small style={{ opacity: 0.65, fontSize: 12 }}>{prog.ultimo}{prog.turnos ? ` · 💼${prog.turnos}` : ''}{prog.passos ? ` · 🎯${prog.passos}` : ''}</small>}
+                  </div>
+                </div>
+
+                {/* ── ⚙️ CENTRO DE DEFINIÇÕES — ORDEM, TEMPO E LIMITES DAS ACÇÕES ── */}
+                <div>
+                  <div style={{ ...sec, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                    <span>⚙️ Centro de definições — acções automatizadas</span>
+                    <button className="btn btn-secondary" style={{ padding: '4px 11px', fontSize: 12.5, marginLeft: 'auto' }}
+                      onClick={pedirScreen} disabled={screenA || !detalhe?.state}
+                      title="capturar o ecrã do jogo agora (30-50s)">
+                      {screenA ? <Loader2 size={13} className="spin" /> : '📷'} {screenA ? 'A capturar…' : 'Screen'}
+                    </button>
+                    <button className="btn btn-primary" style={{ padding: '4px 13px', fontSize: 12.5 }}
+                      onClick={guardarCfg} disabled={guardandoCfg || !cfgLocal}>
+                      {guardandoCfg ? <Loader2 size={13} className="spin" /> : '💾'} Guardar
+                    </button>
+                  </div>
+
+                  {/* imagem do jogo (ecrã) */}
+                  {detShot && (
+                    <div style={{ marginBottom: 10 }}>
+                      <img src={detShot} alt="ecrã do jogo"
+                        style={{ width: '100%', maxWidth: 440, display: 'block', borderRadius: 12, border: '1px solid var(--border-color)', background: '#000' }} />
+                      <small style={{ opacity: 0.55, fontSize: 11.5 }}>🖼 ecrã do jogo · actualiza a cada 10s · 📷 Screen força uma captura nova</small>
+                    </div>
+                  )}
+
+                  {/* ORDEM + LIGAR/DESLIGAR + INTERVALO */}
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    {(cfgLocal?.acoes || []).map((a, i, arr) => (
+                      <div key={a.id} style={{ display: 'flex', gap: 8, alignItems: 'center', background: 'var(--bg-hover)', border: '1px solid var(--border-color)', borderRadius: 10, padding: '7px 10px', opacity: a.on ? 1 : 0.5 }}>
+                        <span style={{ width: 18, fontSize: 12, opacity: 0.6, fontVariantNumeric: 'tabular-nums' }}>{i + 1}</span>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                          <button className="btn btn-secondary" style={{ padding: '0 6px', fontSize: 10.5, lineHeight: '14px' }} disabled={i === 0} onClick={() => moverCfg(i, -1)} title="subir">▲</button>
+                          <button className="btn btn-secondary" style={{ padding: '0 6px', fontSize: 10.5, lineHeight: '14px' }} disabled={i === arr.length - 1} onClick={() => moverCfg(i, 1)} title="descer">▼</button>
+                        </div>
+                        <button className="btn btn-secondary" style={{ padding: '3px 9px', fontSize: 12, borderColor: a.on ? 'rgba(62,207,142,0.5)' : undefined, color: a.on ? '#3ecf8e' : undefined }}
+                          onClick={() => editarCfg({ ...a, on: !a.on })} title="ligar/desligar">{a.on ? '✓' : '✗'}</button>
+                        <span style={{ fontSize: 15 }}>{a.e}</span>
+                        <span style={{ flex: 1, fontSize: 13, fontWeight: 600, minWidth: 90 }}>{a.nome}</span>
+                        <span style={{ fontSize: 11.5, opacity: 0.6 }}>a cada</span>
+                        <input type="number" min={0} max={10080} value={a.intervaloMin}
+                          onChange={(e) => editarCfg({ ...a, intervaloMin: Math.max(0, Math.min(10080, +e.target.value || 0)) })}
+                          style={{ width: 66, padding: '5px 7px', borderRadius: 8, border: '1px solid var(--border-color)', background: 'var(--bg)', color: 'inherit', fontSize: 13, fontVariantNumeric: 'tabular-nums' }} />
+                        <span style={{ fontSize: 11.5, opacity: 0.6 }}>min</span>
+                      </div>
+                    ))}
+                    <small style={{ opacity: 0.55, fontSize: 11.5 }}>↑↓ = ordem de execução · ✓/✗ = ligada/desligada · intervalo mínimo entre execuções (0 = sempre que precisar)</small>
+                  </div>
+
+                  {/* LIMITES DO DECIDE */}
+                  <div style={{ marginTop: 10 }}>
+                    <div style={{ fontSize: 12, fontWeight: 700, opacity: 0.7, marginBottom: 6 }}>🎯 Limites do decide</div>
+                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                      {LIMITES_UI.map(([k, l]) => (
+                        <label key={k} style={{ display: 'flex', flexDirection: 'column', gap: 3, fontSize: 11.5, opacity: 0.85 }}>
+                          {l}
+                          <input type="number" min={0} max={100} value={cfgLocal?.limites?.[k] ?? ''}
+                            onChange={(e) => setCfgLocal((c) => (c ? { ...c, limites: { ...(c.limites || {}), [k]: Math.max(0, Math.min(100, +e.target.value || 0)) } } : c))}
+                            style={{ width: 78, padding: '5px 7px', borderRadius: 8, border: '1px solid var(--border-color)', background: 'var(--bg)', color: 'inherit', fontSize: 13, fontVariantNumeric: 'tabular-nums' }} />
+                        </label>
+                      ))}
+                    </div>
                   </div>
                 </div>
 
