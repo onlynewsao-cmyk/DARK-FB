@@ -773,7 +773,7 @@ async function diagPagina(page) {
       temSb: typeof sb !== 'undefined' && !!sb,
       temJ: typeof J !== 'undefined' && !!J,
     })),
-    new Promise((r) => setTimeout(() => r({ ping: 'timeout10s' }), 10000)),
+    new Promise((r) => setTimeout(() => r({ ping: 'timeout15s' }), 15000)),
     ]);
   } catch (e) { return { erro: String(e).slice(0, 80) }; }
 }
@@ -799,7 +799,7 @@ async function diagRede(page) {
       const jogoPing = await ping('https://vidanabanda.com/', {});
       return { supabase: sbPing, jogo: jogoPing };
     }),
-    new Promise((r) => setTimeout(() => r({ ping: 'timeout25s' }), 25000)),
+    new Promise((r) => setTimeout(() => r({ ping: 'timeout30s' }), 30000)),
     ]);
   } catch (e) { return { erro: String(e).slice(0, 80) }; }
 }
@@ -821,7 +821,7 @@ async function executarAcao(page, fn, args, okMsg) {
         return { ok: false, motivo: `${okMsg} — ${msg}` };
       } catch (e) { return { ok: false, motivo: 'erro: ' + String(e).slice(0, 150) }; }
     }, { fn, args: args || {}, okMsg }),
-    new Promise((res) => setTimeout(() => res({ ok: false, motivo: `timeout: ${okMsg}` }), 35000)),
+    new Promise((res) => setTimeout(() => res({ ok: false, motivo: `timeout: ${okMsg} (>60s)` }), 60000)),
   ]);
   if (r && typeof r.ok === 'boolean' && !r.ok && /timeout|sem resposta/.test(String(r.motivo))) {
     const d = await diagPagina(page);
@@ -928,7 +928,7 @@ async function executarBanho(page) {
         return { ok: false, motivo: `🚿 banho — ${msg}` };
       } catch (e) { return { ok: false, motivo: 'erro: ' + String(e).slice(0, 140) }; }
     }),
-    new Promise((res) => setTimeout(() => res({ ok: false, motivo: 'timeout: banho >30s' }), 30000)),
+    new Promise((res) => setTimeout(() => res({ ok: false, motivo: 'timeout: banho >60s' }), 60000)),
   ]);
   if (r && typeof r.ok === 'boolean' && !r.ok && /timeout|sem resposta/.test(String(r.motivo))) {
     const d = await diagPagina(page);
@@ -1090,6 +1090,19 @@ async function runCycle() {
         }
         entrouNoMundo = true; // só agora é seguro persistir o state
         try { const sw = await limparSW(page); pushFeed(`${acc.name} · SW limpo: ${JSON.stringify(sw)}`); } catch {} // N-m11: SW pendura os rpcs
+        // N-m11: o render 3D do headless satura o main thread logo após o mundo carregar —
+        // os evaluate/rpc enfileiram e dão timeout à toa. Espera assentar (ping <1.5s).
+        try {
+          const tw0 = Date.now(); let ping = 99999;
+          for (let i = 0; i < 30; i++) {
+            const p0 = Date.now();
+            await Promise.race([page.evaluate(() => 1), new Promise((r) => setTimeout(r, 5000))]);
+            ping = Date.now() - p0;
+            if (ping < 1500) break;
+            await new Promise((r) => setTimeout(r, 2000));
+          }
+          pushFeed(`${acc.name} · página assentou em ${Math.round((Date.now() - tw0) / 1000)}s (ping ${ping}ms)`);
+        } catch {}
         await sleep(2500);
 
         const S = await readState(page);
