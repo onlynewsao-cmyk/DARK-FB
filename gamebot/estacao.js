@@ -989,12 +989,18 @@ async function entrarEmCasa(page) {
           return t.length ? t[t.length - 1].slice(0, 140) : '';
         };
         if (dentro()) return { ok: true, motivo: 'já em casa' };
-        let ultimaFolha = '', fechouFolha = false;
+        let ultimaFolha = '', fechouFolha = false, viajarAte = 0;
+        const hist = []; let ultFase = '';
+        const fase = (s) => { if (s !== ultFase) { ultFase = s; hist.push(s); if (hist.length > 10) hist.shift(); } };
         const bCasa = () => document.querySelector('#bCasa');
         const casaBairro = meuBairro();
         let directoTentou = false;
         for (let i = 0; i < 55; i++) { // ~4min
           if (dentro()) return { ok: true, motivo: 'entrou em casa' };
+          const emAgora = typeof cena !== 'undefined' && cena && (cena.tipo || '?');
+          const veilA = document.querySelector('.veil');
+          fase(i + ':' + emAgora + (veilA ? '+folha' : '') + (Date.now() < viajarAte ? '+viagem' : ''));
+          if (Date.now() < viajarAte) { await dorme(3000); continue; } // não interromper a viagem
           const veil = document.querySelector('.veil');
           if (veil) {
             // ★ A ABA: "Entrar na casa" (data-home)
@@ -1002,7 +1008,7 @@ async function entrarEmCasa(page) {
             if (home && home.offsetParent !== null) { home.click(); await dorme(4500); continue; }
             const btns = [...veil.querySelectorAll('button')].filter((x) => x.offsetParent !== null && !x.disabled);
             const alvo = btns.find((x) => /carro|mota|motorista|candongueiro|taxi|kupapata|autocarro|boleia|privado/i.test(x.innerText || ''));
-            if (alvo) { alvo.click(); await dorme(3000); continue; }
+            if (alvo) { alvo.click(); viajarAte = Date.now() + 45000; await dorme(3000); continue; }
             // folha não reconhecida → regista o texto (diagnóstico) e FECHA para não bloquear
             ultimaFolha = (veil.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 170);
             if (!fechouFolha) {
@@ -1030,7 +1036,7 @@ async function entrarEmCasa(page) {
           await dorme(3500);
         }
         const t = ultimaFolha || ultimoToast();
-        return { ok: dentro(), motivo: dentro() ? 'entrou em casa' : 'não entrou (cena: ' + (typeof cena !== 'undefined' && cena && cena.tipo ? cena.tipo : '?') + (t ? ' · jogo: ' + t : '') + ')' };
+        return { ok: dentro(), motivo: dentro() ? 'entrou em casa' : 'não entrou (cena: ' + (typeof cena !== 'undefined' && cena && cena.tipo ? cena.tipo : '?') + ') · fases: ' + hist.join(' > ') + (t ? ' · jogo: ' + t : '') };
       } catch (e) { return { ok: false, motivo: 'erro: ' + String(e).slice(0, 120) }; }
     }),
     new Promise((res) => setTimeout(() => res({ ok: false, motivo: 'timeout: entrar em casa >250s' }), 260000)),
