@@ -36,6 +36,26 @@ const LIMITES_UI = [
   ['fome', 'fome mínima'],
   ['energia', 'energia mínima'],
 ];
+// foto de um passo do banho (esconde se não existir)
+function StepShot({ slot, p, rotulo }) {
+  const [url, setUrl] = useState(null);
+  useEffect(() => {
+    if (!slot) return undefined;
+    let vivo = true;
+    axios.get(`/game/shot?slot=${encodeURIComponent(slot)}&p=${p}`, { responseType: 'blob' })
+      .then((r) => { if (vivo) setUrl((prev) => { if (prev) URL.revokeObjectURL(prev); return URL.createObjectURL(r.data); }); })
+      .catch(() => {});
+    return () => { vivo = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [slot]);
+  if (!url) return null;
+  return (
+    <div style={{ flex: '1 1 150px', minWidth: 140 }}>
+      <img src={url} alt={rotulo} style={{ width: '100%', display: 'block', borderRadius: 10, border: '1px solid var(--border-color)', background: '#000' }} />
+      <small style={{ opacity: 0.6, fontSize: 11 }}>{rotulo}</small>
+    </div>
+  );
+}
 const DURACOES = [
   { min: 30, label: '30 min' }, { min: 60, label: '1 hora' },
   { min: 120, label: '2 horas' }, { min: 240, label: '4 horas' }
@@ -1158,6 +1178,13 @@ function AccountsPage() {
                       <small style={{ opacity: 0.55, fontSize: 11.5 }}>🖼 ecrã do jogo · actualiza a cada 10s · 📷 Screen força uma captura nova</small>
                     </div>
                   )}
+
+                  {/* fotos dos passos do banho (entrada na casa + piso) */}
+                  <div style={{ display: 'flex', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
+                    {[['casa', '🏠 passo1: casa'], ['piso', '🚿 passo2: piso/banho']].map(([sp, rot]) => (
+                      <StepShot key={sp} slot={detalhe?.name} p={sp} rotulo={rot} />
+                    ))}
+                  </div>
 
                   {/* ORDEM + LIGAR/DESLIGAR + INTERVALO */}
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
