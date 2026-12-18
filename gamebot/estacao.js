@@ -763,7 +763,8 @@ async function recolherNegocio(page, nomeAlvo, log) {
 // diagnóstico rápido da página (leituras locais, sempre rápidido)
 async function diagPagina(page) {
   try {
-    return await page.evaluate(() => ({
+    return await Promise.race([
+    page.evaluate(() => ({
       visitor: !!(window.VNBPlayFirst && VNBPlayFirst.visitor && VNBPlayFirst.visitor()),
       pfEnabled: !!(window.VNBPlayFirst && VNBPlayFirst.enabled),
       ocupado: typeof ocupado !== 'undefined' ? ocupado : null,
@@ -771,14 +772,17 @@ async function diagPagina(page) {
       temAcao: typeof acao === 'function',
       temSb: typeof sb !== 'undefined' && !!sb,
       temJ: typeof J !== 'undefined' && !!J,
-    }));
+    })),
+    new Promise((r) => setTimeout(() => r({ ping: 'timeout10s' }), 10000)),
+    ]);
   } catch (e) { return { erro: String(e).slice(0, 80) }; }
 }
 
 // probe de rede DO BROWSER: supabase vs o próprio jogo (8s cada)
 async function diagRede(page) {
   try {
-    return await page.evaluate(async () => {
+    return await Promise.race([
+    page.evaluate(async () => {
       const ping = async (url, hdrs) => {
         const t0 = Date.now();
         try {
@@ -794,7 +798,9 @@ async function diagRede(page) {
       const sbPing = await ping(api + '/rest/v1/', { apikey: key });
       const jogoPing = await ping('https://vidanabanda.com/', {});
       return { supabase: sbPing, jogo: jogoPing };
-    });
+    }),
+    new Promise((r) => setTimeout(() => r({ ping: 'timeout25s' }), 25000)),
+    ]);
   } catch (e) { return { erro: String(e).slice(0, 80) }; }
 }
 
@@ -871,6 +877,31 @@ async function abrirApp(page, appId) {
   }, appId).catch(() => false);
   await sleep(3200);
   return { ok: !!r, msg: r ? `📱 app aberto: ${appId}` : `não abriu o app ${appId}` };
+}
+
+// ── N-m11: limpa o SERVICE WORKER do jogo (registado no boot) — ele intercepta
+//    os fetch/rpc e pendura quando a sua fila de sync está enrrascada ──
+async function limparSW(page) {
+  try {
+    const r = await Promise.race([
+      page.evaluate(async () => {
+        const out = { sw: 0, caches: 0 };
+        try {
+          const regs = await navigator.serviceWorker.getRegistrations();
+          out.sw = regs.length;
+          for (const reg of regs) { try { await reg.unregister(); } catch {} }
+        } catch (e) { out.swErr = String(e).slice(0, 60); }
+        try {
+          const ks = await caches.keys();
+          out.caches = ks.length;
+          for (const k of ks) { try { await caches.delete(k); } catch {} }
+        } catch (e) { out.cacheErr = String(e).slice(0, 60); }
+        return out;
+      }),
+      new Promise((res) => setTimeout(() => res({ timeout: true }), 15000)),
+    ]);
+    return r || {};
+  } catch (e) { return { erro: String(e).slice(0, 60) }; }
 }
 
 // ── N-m11: BANHO — usar_movel(chuveiro) pela camada de dados (descobre o id na casa) ──
@@ -1058,6 +1089,7 @@ async function runCycle() {
           } catch (e) { if (t === 1) throw e; console.log(`[${acc.name}] Kb não apareceu — retry de goto`); }
         }
         entrouNoMundo = true; // só agora é seguro persistir o state
+        try { const sw = await limparSW(page); pushFeed(`${acc.name} · SW limpo: ${JSON.stringify(sw)}`); } catch {} // N-m11: SW pendura os rpcs
         await sleep(2500);
 
         const S = await readState(page);
