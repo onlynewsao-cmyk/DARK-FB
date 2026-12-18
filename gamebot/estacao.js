@@ -974,7 +974,7 @@ async function entrarEmCasa(page) {
     page.evaluate(async () => {
       try {
         const dorme = (ms) => new Promise((r) => setTimeout(r, ms));
-        const dentro = () => typeof cena !== 'undefined' && cena && (cena.tipo === 'casa' || cena.tipo === 'interior');
+        const dentro = () => typeof cena !== 'undefined' && cena && (cena.tipo === 'casa');
         if (dentro()) return { ok: true, motivo: 'já em casa' };
         // FAST PATH: irParaCasa directo (o rpc casa_entrar não exige proximidade)
         try {
