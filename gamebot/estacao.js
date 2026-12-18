@@ -169,7 +169,8 @@ async function getAccounts() {
         plano: d.plano || null,    // plano activo do dashboard {modo, duracaoMin, fim, ...}
         jogarEmpresa: !!d.jogarEmpresa, // N-m9: pedido "jogar negócio" vindo do dashboard
         jogarNome: d.jogarNome || '',   // N-m9: negócio alvo (ex.: "Fresquinha")
-        tarefa: d.tarefa || null        // N-m10: tarefa imediata do dashboard (prémio/negócio/app)
+        tarefa: d.tarefa || null,       // N-m10: tarefa imediata do dashboard (prémio/negócio/app)
+        config: d.config || null        // N-m12: centro de definições (ordem/tempo/limites)
       }));
     }
   } catch (e) { diagGet += ' ERRO=' + String(e && e.message || e).slice(0, 140); }
@@ -1096,7 +1097,9 @@ async function executarRecuperacao(page, acc) {
   pushFeed(`(diag) recuperação ordem: ${ordem.map((a) => a.id + (a.on ? '' : '✗')).join(' → ') || 'VAZIA'} · fonte=${acc && acc.config && acc.config.acoes ? 'config' : 'padrao'}`);
   const passos = [];
   let okAlgum = false;
+  const fimRec = Date.now() + 9 * 60000; //9min — o pior caso6×~160s passaria o watchdog
   for (const a of ordem) {
+    if (Date.now() > fimRec) { passos.push(`⏰ ${a.id}+ (sem tempo —9min)`); continue; }
     if (!a.on) { passos.push(`${a.e} ${a.nome} (desligada)`); continue; }
     if (!podeExecutar(acc, a.id, a.intervaloMin)) { passos.push(`${a.e} ${a.nome} (aguarda intervalo)`); continue; }
     let r = null;
