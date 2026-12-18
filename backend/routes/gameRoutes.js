@@ -319,7 +319,10 @@ router.get('/shot', (req, res) => {
   try {
     const slot = String(req.query.slot || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 40);
     if (!slot) return res.status(400).json({ error: 'slot?' });
-    const f = path.join(__dirname, '..', '..', 'gamebot', `ao-vivo-${slot}.jpg`);
+    // N-m12: &p=casa|piso → fotos dos passos do banho (ao-vivo-<slot>-casa.jpg)
+    const p = String(req.query.p || '').replace(/[^a-z]/g, '');
+    const sufixo = (p === 'casa' || p === 'piso') ? `-${p}` : '';
+    const f = path.join(__dirname, '..', '..', 'gamebot', `ao-vivo-${slot}${sufixo}.jpg`);
     if (!fs.existsSync(f)) return res.status(404).json({ error: 'sem imagem ainda' });
     res.set('Content-Type', 'image/jpeg');
     res.set('Cache-Control', 'no-store');

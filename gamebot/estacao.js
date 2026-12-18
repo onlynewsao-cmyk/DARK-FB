@@ -976,6 +976,14 @@ async function entrarEmCasa(page) {
         const dorme = (ms) => new Promise((r) => setTimeout(r, ms));
         const dentro = () => typeof cena !== 'undefined' && cena && (cena.tipo === 'casa' || cena.tipo === 'interior');
         if (dentro()) return { ok: true, motivo: 'já em casa' };
+        // FAST PATH: irParaCasa directo (o rpc casa_entrar não exige proximidade)
+        try {
+          if (typeof irParaCasa === 'function' && typeof meuLar === 'function' && meuLar()) {
+            await Promise.race([irParaCasa(meuLar()), dorme(15000)]);
+            await dorme(2500);
+            if (dentro()) return { ok: true, motivo: 'entrou (directo)' };
+          }
+        } catch (e) { /* segue para o fluxo com viagem */ }
         const bCasa = () => document.querySelector('#bCasa');
         if (bCasa()) bCasa().click();
         await dorme(2000);
@@ -1001,8 +1009,13 @@ async function entrarEmCasa(page) {
 }
 
 // ── N-m11: BANHO — usar_movel(chuveiro) pela camada de dados (descobre o id na casa) ──
-async function executarBanho(page) {
+async function executarBanho(page, acc) {
+  const san = (acc && acc.name ? String(acc.name) : 'conta').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 40);
+  const foto = async (sufixo) => {
+    try { await Promise.race([page.screenshot({ path: path.join(__dirname, `ao-vivo-${san}-${sufixo}.jpg`), type: 'jpeg', quality: 45 }), new Promise((r) => setTimeout(r, 12000))]); } catch {}
+  };
   const casa = await entrarEmCasa(page);
+  await foto('casa'); // foto do passo1: como ficou ao entrar
   if (!casa.ok) return { ok: false, motivo: '🚿 ' + casa.motivo };
   await assentar(page);
   const r = await Promise.race([
@@ -1019,7 +1032,17 @@ async function executarBanho(page) {
             const t = def && def.tipo;
             return t === 'chuveiro' || t === 'banheira';
           });
-          if (m) id = m.id;
+          if (m) {
+            id = m.id;
+            // PISO: o servidor exige estar no andar do móvel ("vai ao andar do móvel")
+            try {
+              const alvoAndar = m.andar || 0;
+              if (typeof cena !== 'undefined' && cena && (cena.andar || 0) !== alvoAndar && typeof mudarAndar === 'function') {
+                await mudarAndar(alvoAndar);
+                await new Promise((r) => setTimeout(r, 2500));
+              }
+            } catch {}
+          }
           //2) fallback: objeto na cena (se estiver dentro de casa)
           if (id == null) {
             const objs = (typeof cena !== 'undefined' && cena && cena.objetos) || [];
@@ -1042,6 +1065,7 @@ async function executarBanho(page) {
     }),
     new Promise((res) => setTimeout(() => res({ ok: false, motivo: 'timeout: banho >60s' }), 60000)),
   ]);
+  await foto('piso'); // foto do passo2: dentro da casa / depois do attempt
   if (r && typeof r.ok === 'boolean' && !r.ok && /timeout|sem resposta/.test(String(r.motivo))) {
     const d = await diagPagina(page);
     const red = await diagRede(page);
@@ -1103,7 +1127,7 @@ async function executarRecuperacao(page, acc) {
     if (!a.on) { passos.push(`${a.e} ${a.nome} (desligada)`); continue; }
     if (!podeExecutar(acc, a.id, a.intervaloMin)) { passos.push(`${a.e} ${a.nome} (aguarda intervalo)`); continue; }
     let r = null;
-    if (a.id === 'banho') r = await executarBanho(page);
+    if (a.id === 'banho') r = await executarBanho(page, acc);
     else if (a.id === 'rezar') r = await executarAcao(page, 'rezar', {}, '🙏 rezou (−stress)');
     else if (a.id === 'lazer') r = await executarAcao(page, 'divertir', { p_lazer: 'praia' }, '🏖️ lazer na praia');
     else if (a.id === 'mimos') r = await executarAcao(page, 'animal', { p_acao: 'mimar' }, '🐾 mimos ao pet');
@@ -1178,7 +1202,7 @@ async function executarTarefa(page, acc, log) {
       return await executarAcao(page, 'divertir', { p_lazer: al }, `🏖️ lazer: ${al}`);
     }
     if (tipo === 'banho') {
-      return await executarBanho(page);
+      return await executarBanho(page, acc);
     }
     if (tipo === 'recuperar') {
       return await executarRecuperacao(page, acc);
