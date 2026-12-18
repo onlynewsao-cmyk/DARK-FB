@@ -13,6 +13,16 @@ const winston = require('winston');
 const path = require('path');
 const { createLimiters, antiBanMiddleware } = require('./config/rateLimiter');
 
+// N-m11: NUNCA deixar uma rejection/exception solta derrubar o dashboard inteiro
+// (o bot do jogo tem N evaluate/await — uma rejection por apanhar matava o processo
+//  e a instância ficava sem responder no LB)
+process.on('unhandledRejection', (r) => {
+  try { console.error('[unhandledRejection]', (r && r.stack) || r); } catch (e) {}
+});
+process.on('uncaughtException', (e) => {
+  try { console.error('[uncaughtException]', (e && e.stack) || e); } catch (err) {}
+});
+
 // Initialize Express app
 const app = express();
 const server = http.createServer(app);
