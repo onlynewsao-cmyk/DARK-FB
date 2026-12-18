@@ -763,7 +763,7 @@ async function recolherNegocio(page, nomeAlvo, log) {
 // acção genérica em camada de dados (promoção, ligar família…) — devolve a msg exacta do servidor
 async function executarAcao(page, fn, args, okMsg) {
   const r = await Promise.race([
-    page.evaluate(async (fn, args, okMsg) => {
+    page.evaluate(async ({ fn, args, okMsg }) => {
       try {
         if (typeof acao !== 'function') return { ok: false, motivo: 'acao() indisponível' };
         const res = await acao(fn, args || {});
@@ -776,7 +776,7 @@ async function executarAcao(page, fn, args, okMsg) {
         } catch {}
         return { ok: false, motivo: `${okMsg} — ${msg}` };
       } catch (e) { return { ok: false, motivo: 'erro: ' + String(e).slice(0, 150) }; }
-    }, fn, args || {}, okMsg),
+    }, { fn, args: args || {}, okMsg }),
     new Promise((res) => setTimeout(() => res({ ok: false, motivo: `timeout: ${okMsg}` }), 35000)),
   ]);
   return r && typeof r.ok === 'boolean' ? r : { ok: false, motivo: 'sem resposta' };
