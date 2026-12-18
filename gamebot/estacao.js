@@ -1206,6 +1206,12 @@ async function runCycle() {
     }
   }, 15 * 60 * 1000);
   const relatorio = [];
+  // ── N-m12: VARREDURA anti-OOM — o close() com race abandona o processo quando o
+  //    renderer está wedge e o chromium fica vivo a consumir RAM até matar o serviço
+  try {
+    const { execSync } = require('child_process');
+    execSync("pkill -9 -f 'headless_shell' 2>/dev/null || true", { timeout: 5000, stdio: 'ignore' });
+  } catch {}
   try {
     const accounts = await getAccounts();
     console.log(`[estacao] ciclo: ${accounts.length} conta(s)${DRY ? ' (DRY)' : ''}`);
