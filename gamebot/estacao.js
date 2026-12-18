@@ -197,33 +197,43 @@ async function readState(page) {
 // ── Motor de decisão P0→P5 ──
 // J = snapshot lerJ (energia/fome/stress/kumbu reais) — a Perfil actual já não
 // mostra "Turnos: X/Y" (só "Turnos feitos"), por isso decide-se pelo estado real.
-function decide(S, J) {
+function decide(S, J, emp, th) {
   if (S.fome) return { acao: 'MANUAL · COMER — overlay de fome; caminhos testados falharam', exec: false };
-  // prémios NÃO bloqueiam o turno (22/12:2 prémios pararam o ciclo inteiro) — ficam como nota
   const premiosNota = S.premios > 0 ? ` · +${S.premios} prémio(s) p/ recolher` : '';
-  if (S.energia !== null && S.energia < 30) return { acao: `MANUAL · DORMIR — energia ${S.energia}/100${premiosNota}`, exec: false };
-  if (S.promoPronta && S.faltam === 0) return { acao: `PROMOÇÃO · pedir ao chefe${premiosNota}`, exec: 'promocao' };
-  const [t, tm] = String(S.turnos).split('/').map(Number);
-  const temXY = !Number.isNaN(t) && !Number.isNaN(tm);
-  // condições reais: energia≥25 · fome≥25 (abaixo disto o jogo BLOQUEIA a caminhada —10.7 falhou) · stress<95
   const erg = (S.energia !== null && S.energia !== undefined) ? S.energia : (J && typeof J.energia === 'number' ? J.energia : null);
   const fome = J && typeof J.fome === 'number' ? J.fome : null;
   const stress = J && typeof J.stress === 'number' ? J.stress : null;
-  // fome baixa → COME PRIMEIRO (abaixo de25 o jogo bloqueia a caminhada — provado ontem)
-  if (erg !== null && erg < 25) return { acao: `MANUAL · DORMIR — energia ${erg}/100${premiosNota}`, exec: false };
+  const suj = J && typeof J.sujidade === 'number' ? J.sujidade : null;
+  // P0 — o jogo bloqueia a caminhada com fome/energia <25 (provado)
   if (fome !== null && fome < 25) return { acao: `COMER · automático — fome ${fome} < 25${premiosNota}`, exec: 'comer' };
-  const pode = erg !== null && erg >= 25 && (fome === null || fome >= 25) && (stress === null || stress < 95);
-  if (temXY && t < tm && pode) {
-    return { acao: `TURNO · trabalhar (${S.turnos} hoje)${premiosNota}`, exec: true };
+  if (erg !== null && erg < 25) return { acao: `DORMIR · automático — energia ${erg}/100${premiosNota}`, exec: 'dormir' };
+  if (S.energia !== null && S.energia < 30) return { acao: `DORMIR · automático — energia ${S.energia}/100${premiosNota}`, exec: 'dormir' };
+  // P1 — ESTABILIZAR: stress≥80 (rende menos; 95=burnout) ou sujidade≥70 → recuperação
+  if ((stress !== null && stress >= 80) || (suj !== null && suj >= 70)) {
+    return { acao: `RECUPERAÇÃO · stress ${stress ?? '?'} · sujidade ${suj ?? '?'} — banho, rezar, lazer, mimos${premiosNota}`, exec: 'recuperar' };
   }
-  if (!temXY) { // parser "X/Y" falhou (UI mudou) → decide pelo estado real
+  // P2 — promoção quando o painel diz "Chega para pedir"
+  if (S.promoPronta && S.faltam === 0) return { acao: `PROMOÇÃO · pedir ao chefe${premiosNota}`, exec: 'promocao' };
+  // tarefas do dia: "Fazer 2 turnos" pendente? → turno primeiro (rápido, dá o bónus +5.000 Kb +1 rep)
+  const turnoTarefaPend = !!(th && Array.isArray(th.lista) && th.lista.some((x) => /turno/i.test(String(x.t || '')) && !x.ok));
+  const pode = erg !== null && erg >= 25 && (fome === null || fome >= 25) && (stress === null || stress < 95);
+  const [t, tm] = String(S.turnos).split('/').map(Number);
+  const temXY = !Number.isNaN(t) && !Number.isNaN(tm);
+  if (turnoTarefaPend && pode) return { acao: `TURNO · tarefa do dia "2 turnos" por fazer${premiosNota}`, exec: true };
+  // P3 — EMPRESAS JOGÁVEIS antes do resto: meta diária do tycoon (+25%) por bater
+  if (emp && Array.isArray(emp.negocios)) {
+    const pend = emp.negocios.find((n) => n.jogavel && n.gerir && n.gerir.tycoonHoje != null && n.gerir.tycoonMax != null && Number(n.gerir.tycoonHoje) < Number(n.gerir.tycoonMax));
+    if (pend) return { acao: `EMPRESA · jogar "${pend.nome}" — tycoon hoje ${pend.gerir.tycoonHoje}% / ${pend.gerir.tycoonMax}%${premiosNota}`, exec: 'empresa-jogar', alvo: pend.nome };
+  }
+  // P4 — turnos (erg≥25 · fome≥25 · stress<95)
+  if (temXY && t < tm && pode) return { acao: `TURNO · trabalhar (${S.turnos} hoje)${premiosNota}`, exec: true };
+  if (!temXY) {
     if (pode) return { acao: `TURNO · trabalhar (energia ${erg} · fome ${fome} · stress ${stress})${premiosNota}`, exec: true };
-    if (erg !== null && erg < 25) return { acao: `MANUAL · DORMIR — energia ${erg}/100${premiosNota}`, exec: false };
-    if (fome !== null && fome < 25) return { acao: `MANUAL · COMER — fome ${fome} (min25 p/ caminhar)${premiosNota}`, exec: false };
-    if (stress !== null && stress >= 95) return { acao: `MANUAL · DESCANSAR — stress ${stress}${premiosNota}`, exec: false };
+    if (stress !== null && stress >= 95) return { acao: `RECUPERAÇÃO · burnout stress ${stress}${premiosNota}`, exec: 'recuperar' };
     return { acao: `NADA · sem condições para turno${premiosNota}`, exec: false };
   }
-  if (S.hoje !== '?' && S.hoje !== '3/3') return { acao: `MANUAL · tarefas do dia (${S.hoje})${premiosNota}`, exec: false };
+  // P5 — tarefas do dia (ligar + pedir + turno) quando não há turno disponível
+  if (S.hoje !== '?' && S.hoje !== '3/3') return { acao: `TAREFAS DO DIA (${S.hoje}) — ligar, pedir e turno${premiosNota}`, exec: 'tarefas-dia' };
   return { acao: `NADA · dia completo / sem turno disponível${premiosNota}`, exec: false };
 }
 
@@ -820,6 +830,45 @@ async function abrirApp(page, appId) {
   return { ok: !!r, msg: r ? `📱 app aberto: ${appId}` : `não abriu o app ${appId}` };
 }
 
+// ── N-m11: BANHO — usar_movel(chuveiro) pela camada de dados (descobre o id na casa) ──
+async function executarBanho(page) {
+  const r = await Promise.race([
+    page.evaluate(async () => {
+      try {
+        if (typeof acao !== 'function') return { ok: false, motivo: 'acao() indisponível' };
+        let id = null;
+        try {
+          const objs = (typeof cena !== 'undefined' && cena && cena.objetos) || [];
+          const o = objs.find((x) => (x.mv && (x.mv.tipo === 'chuveiro' || x.mv.tipo === 'banheira')) || (x.mb && (x.mb.tipo === 'chuveiro' || x.mb.tipo === 'banheira')));
+          id = (o && ((o.mb && o.mb.id) || (o.mv && o.mv.id))) || null;
+        } catch {}
+        const args = { p_id: id || 'chuveiro' };
+        const res = await acao('usar_movel', args);
+        if (res) return { ok: true, motivo: '🚿 banho tomado' };
+        let msg = 'recusado';
+        try {
+          const rr = await sb.rpc('usar_movel', args);
+          if (rr.error) msg = String(rr.error.message || rr.error.details || '').slice(0, 180);
+          else msg = 'ok';
+        } catch {}
+        return { ok: false, motivo: `🚿 banho — ${msg}` };
+      } catch (e) { return { ok: false, motivo: 'erro: ' + String(e).slice(0, 140) }; }
+    }),
+    new Promise((res) => setTimeout(() => res({ ok: false, motivo: 'timeout: banho >30s' }), 30000)),
+  ]);
+  return r && typeof r.ok === 'boolean' ? r : { ok: false, motivo: 'sem resposta' };
+}
+
+// ── N-m11: RECUPERAÇÃO/ESTABILIZAÇÃO — banho → rezar → lazer → mimos (um por um, com msg do servidor) ──
+async function executarRecuperacao(page) {
+  const passos = [];
+  const b = await executarBanho(page); passos.push(b.motivo);
+  const r = await executarAcao(page, 'rezar', {}, '🙏 rezou (−stress)'); passos.push(r.motivo);
+  const l = await executarAcao(page, 'divertir', { p_lazer: 'praia' }, '🏖️ lazer na praia'); passos.push(l.motivo);
+  const m = await executarAcao(page, 'animal', { p_acao: 'mimar' }, '🐾 mimos ao pet'); passos.push(m.motivo);
+  return { ok: !!(b.ok || r.ok || l.ok || m.ok), motivo: 'recuperação: ' + passos.join(' · ') };
+}
+
 // dispatcher — UMA tarefa por execução (prémios recolhem-se um por um, nunca em bloco)
 async function executarTarefa(page, acc, log) {
   const tf = acc.tarefa || {};
@@ -860,9 +909,36 @@ async function executarTarefa(page, acc, log) {
     }
     if (tipo === 'tarefas-dia') {
       const a = await executarAcao(page, 'ligar_familia', {}, '📞 ligou à família');
+      const pd = await executarAcao(page, 'pedir_dinheiro_pais', {}, '💸 pediu dinheiro aos pais');
       const b = await execTurno(page);
       const bok = b && (b.ok === true || /recebido/i.test(String(b.motivo || b.ultimo || '')));
-      return { ok: !!(a.ok || bok), motivo: `tarefas: ${a.motivo} · turno: ${b ? (b.motivo || b.ultimo || 'feito') : 'falhou'}` };
+      return { ok: !!(a.ok || pd.ok || bok), motivo: `tarefas: ${a.motivo} · ${pd.motivo} · turno: ${b ? (b.motivo || b.ultimo || 'feito') : 'falhou'}` };
+    }
+    if (tipo === 'dormir') {
+      return await executarAcao(page, 'dormir', {}, '🛏️ dormiu');
+    }
+    if (tipo === 'rezar') {
+      return await executarAcao(page, 'rezar', {}, '🙏 rezou (−stress)');
+    }
+    if (tipo === 'mimos') {
+      return await executarAcao(page, 'animal', { p_acao: 'mimar' }, '🐾 mimos ao pet');
+    }
+    if (tipo === 'pedir-dinheiro') {
+      return await executarAcao(page, 'pedir_dinheiro_pais', {}, '💸 pediu dinheiro aos pais');
+    }
+    if (tipo === 'lazer') {
+      const al = alvo || 'praia';
+      return await executarAcao(page, 'divertir', { p_lazer: al }, `🏖️ lazer: ${al}`);
+    }
+    if (tipo === 'banho') {
+      return await executarBanho(page);
+    }
+    if (tipo === 'recuperar') {
+      return await executarRecuperacao(page);
+    }
+    if (tipo === 'empresa-jogar') {
+      const onTick = (m) => { if (log) log(m); };
+      return await jogarNegocio(page, onTick, 6, alvo || null);
     }
     if (tipo === 'abrir-app') {
       const r = await abrirApp(page, alvo);
@@ -1004,9 +1080,11 @@ async function runCycle() {
           } catch {}
         }
         // N-m9: lê os negócios SEMPRE (mesmo com plano ou pedido de jogo) — dashboard organizado
+        let empLido = null;
         if (!DRY) {
           try {
             const emp = await lerEmpresas(page);
+            empLido = emp;
             if (emp && !emp.bloqueado && !emp.erro) {
               entry.empresas = emp;
           if (emp.negocios.length) {
@@ -1043,13 +1121,16 @@ async function runCycle() {
           pushFeed(`${acc.name} · ${entry.execucao.ultimo || 'plano terminado'}`);
           console.log(`[${acc.name}] PLANO ${acc.plano.modo} → ${entry.execucao.ultimo || 'ok'}`);
         } else if (!vaiJogar) {
-          const d = decide(S, entry.jogo || null);
+          const d = decide(S, entry.jogo || null, empLido, entry.tarefasHoje || null);
           entry.recomendacao = d.acao;
           pushFeed(`${acc.name} · ${d.acao}`);
           entry.execucao = DRY ? { ok: null, motivo: 'dry-run' }
             : d.exec === 'comer' ? await executarComer(page)
             : d.exec === 'promocao' ? await executarAcao(page, 'pedir_promocao', {}, '📈 promoção pedida')
             : d.exec === 'ligar' ? await executarAcao(page, 'ligar_familia', {}, '📞 ligou à família')
+            : d.exec === 'dormir' ? await executarAcao(page, 'dormir', {}, '🛏️ dormiu')
+            : d.exec === 'recuperar' ? await executarRecuperacao(page)
+            : d.exec === 'empresa-jogar' ? await jogarNegocio(page, (m) => { pushFeed(`${acc.name} · ${m}`); entry.execucao = { ok: true, ultimo: m }; try { writeStatus([...relatorio, entry]); } catch {} }, 6, d.alvo || null)
             : d.exec ? await execTurno(page)
             : { ok: null, motivo: 'acção não executável' };
           if (entry.execucao && entry.execucao.motivo) pushFeed(`${acc.name} · ${entry.execucao.motivo}`);

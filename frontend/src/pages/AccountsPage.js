@@ -1008,6 +1008,17 @@ function AccountsPage() {
                     </button>
                     <button className="btn btn-secondary" onClick={() => fetchAll(true)}><RefreshCw size={15} /> Actualizar</button>
                     <button className="btn btn-secondary" onClick={() => { toggle(detalhe); }}><Power size={15} /> {detalhe.enabled ? 'Pausar' : 'Activar'}</button>
+                  </div>
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
+                    <button className="btn btn-secondary" onClick={() => mandarTarefa('banho')} disabled={tarefaA} title="Tomar banho (sujidade → 0)">🚿 {tarefaA ? '…' : 'Banho'}</button>
+                    <button className="btn btn-secondary" onClick={() => mandarTarefa('dormir')} disabled={tarefaA} title="Dormir — recupera energia">🛏 {tarefaA ? '…' : 'Dormir'}</button>
+                    <button className="btn btn-secondary" onClick={() => mandarTarefa('rezar')} disabled={tarefaA} title="Rezar na igreja — menos stress e solidão (1x/6h)">🙏 {tarefaA ? '…' : 'Rezar'}</button>
+                    <button className="btn btn-secondary" onClick={() => mandarTarefa('lazer', 'praia')} disabled={tarefaA} title="Lazer na praia — menos stress, mais humor">🏖 {tarefaA ? '…' : 'Praia'}</button>
+                    <button className="btn btn-secondary" onClick={() => mandarTarefa('lazer', 'kizomba')} disabled={tarefaA} title="Discoteca Kizomba — lazer, menos stress">💃 {tarefaA ? '…' : 'Kizomba'}</button>
+                    <button className="btn btn-secondary" onClick={() => mandarTarefa('mimos')} disabled={tarefaA} title="Dar mimos ao pet — humor +8, menos solidão (3 em 3 horas)">🐾 {tarefaA ? '…' : 'Mimos'}</button>
+                    <button className="btn btn-secondary" onClick={() => mandarTarefa('pedir-dinheiro')} disabled={tarefaA} title="Pedir dinheiro aos pais (1x/dia)">💸 {tarefaA ? '…' : 'Pedir'}</button>
+                    <button className="btn btn-secondary" onClick={() => mandarTarefa('recuperar')} disabled={tarefaA} title="Sequência: banho → rezar → lazer → mimos">🧘 {tarefaA ? '…' : 'Recuperar'}</button>
+                    <button className="btn btn-secondary" onClick={() => mandarTarefa('empresa-jogar')} disabled={tarefaA} title="Jogar o negócio (minigame tycoon ~6 min, recolhe e conta para a meta diária)">🎮 {tarefaA ? '…' : 'Jogar negócio'}</button>
                     <button className="btn btn-secondary" onClick={() => mandarTarefa('comer')} disabled={tarefaA} title="Comer automático — a comida mais barata até a barriga encher">
                       🍽 {tarefaA ? '…' : 'Comer'}
                     </button>
