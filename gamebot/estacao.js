@@ -775,6 +775,29 @@ async function diagPagina(page) {
   } catch (e) { return { erro: String(e).slice(0, 80) }; }
 }
 
+// probe de rede DO BROWSER: supabase vs o próprio jogo (8s cada)
+async function diagRede(page) {
+  try {
+    return await page.evaluate(async () => {
+      const ping = async (url, hdrs) => {
+        const t0 = Date.now();
+        try {
+          const ctrl = new AbortController();
+          const to = setTimeout(() => ctrl.abort(), 8000);
+          const r = await fetch(url, { headers: hdrs || {}, signal: ctrl.signal });
+          clearTimeout(to);
+          return { ms: Date.now() - t0, status: r.status };
+        } catch (e) { return { ms: Date.now() - t0, erro: String(e && e.message || e).slice(0, 60) }; }
+      };
+      const api = (typeof sb !== 'undefined' && sb && sb.supabaseUrl) ? sb.supabaseUrl : 'https://indxyzbaiqxmawbdushb.supabase.co';
+      const key = (typeof sb !== 'undefined' && sb && sb.supabaseKey) ? sb.supabaseKey : '';
+      const sbPing = await ping(api + '/rest/v1/', { apikey: key });
+      const jogoPing = await ping('https://vidanabanda.com/', {});
+      return { supabase: sbPing, jogo: jogoPing };
+    });
+  } catch (e) { return { erro: String(e).slice(0, 80) }; }
+}
+
 // acção genérica em camada de dados (promoção, ligar família…) — devolve a msg exacta do servidor
 async function executarAcao(page, fn, args, okMsg) {
   const r = await Promise.race([
@@ -796,7 +819,8 @@ async function executarAcao(page, fn, args, okMsg) {
   ]);
   if (r && typeof r.ok === 'boolean' && !r.ok && /timeout|sem resposta/.test(String(r.motivo))) {
     const d = await diagPagina(page);
-    r.motivo += ' · diag ' + JSON.stringify(d);
+    const red = await diagRede(page);
+    r.motivo += ' · diag ' + JSON.stringify(d) + ' · rede ' + JSON.stringify(red);
   }
   return r && typeof r.ok === 'boolean' ? r : { ok: false, motivo: 'sem resposta' };
 }
@@ -877,7 +901,8 @@ async function executarBanho(page) {
   ]);
   if (r && typeof r.ok === 'boolean' && !r.ok && /timeout|sem resposta/.test(String(r.motivo))) {
     const d = await diagPagina(page);
-    r.motivo += ' · diag ' + JSON.stringify(d);
+    const red = await diagRede(page);
+    r.motivo += ' · diag ' + JSON.stringify(d) + ' · rede ' + JSON.stringify(red);
   }
   return r && typeof r.ok === 'boolean' ? r : { ok: false, motivo: 'sem resposta' };
 }
