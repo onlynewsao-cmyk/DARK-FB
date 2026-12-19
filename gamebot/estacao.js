@@ -970,6 +970,8 @@ async function limparSW(page) {
 // ── N-m11: IR E ENTRAR EM CASA (o banho só funciona dentro, no andar do móvel) ──
 async function entrarEmCasa(page) {
   await assentar(page);
+  // o readState deixa o Perfil/telemóvel ABERTO por cima → o clique em #bCasa nunca chega!
+  try { await Promise.race([fecharTudo(page), new Promise((r) => setTimeout(r, 25000))]); } catch {}
   const r = await Promise.race([
     page.evaluate(async () => {
       try {
