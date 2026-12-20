@@ -966,13 +966,18 @@ async function jogarNegocio(page, log, minutos, alvoNome) {
           // N-m13: DIAGNÓSTICO do motor — o que tem o tycoonAberto.jogo (movimento/servir)?
           try {
             const est = await ev(() => {
-              const t = (typeof tycoonAberto !== 'undefined' && tycoonAberto && tycoonAberto.jogo) || null;
-              if (!t) return null;
-              const out = { chaves: Object.keys(t).slice(0, 24) };
-              try { const i = t.objInfo && t.objInfo(); if (i) out.obj = JSON.stringify(i).slice(0, 260); } catch (e) {}
-              for (const k of ['jogador', 'player', 'eu', 'heroi', 'personagem', 'pos', 'estado', 'fase', 'clientes', 'mesas']) {
-                try { const v = t[k]; if (v && typeof v === 'object') out[k] = JSON.stringify(v).slice(0, 220); else if (typeof v === 'number' || typeof v === 'string') out[k] = v; } catch (e) {}
-              }
+              const out = {};
+              try { out.tycoonAberto = typeof tycoonAberto === 'undefined' ? 'nao-existe' : (tycoonAberto ? ('obj jogo=' + (tycoonAberto.jogo ? 'sim' : 'nao')) : String(tycoonAberto)); } catch (e) { out.tycoonAberto = 'erro'; }
+              try { out.TYCOON = typeof window.TYCOON === 'undefined' ? 'nao' : Object.keys(window.TYCOON).slice(0, 12); } catch (e) {}
+              try {
+                const el = document.querySelector('#tycoon');
+                out.el = el ? (el.tagName + '.' + String(el.className || '').slice(0, 40) + ' :: ' + (el.innerText || '').replace(/\s+/g, ' ').slice(0, 200)) : 'sem-#tycoon';
+              } catch (e) {}
+              try { out.globals = Object.keys(window).filter((k) => /tycoon/i.test(k)).slice(0, 15); } catch (e) {}
+              try {
+                const scripts = [...document.querySelectorAll('script[src]')].map((s) => s.src).filter((s) => /tycoon|minijogo/i.test(s));
+                out.scripts = scripts.slice(0, 5);
+              } catch (e) {}
               return out;
             }, 6000);
             if (est) say('tycoon motor: ' + JSON.stringify(est).slice(0, 620));
