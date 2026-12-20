@@ -142,6 +142,11 @@ function AccountsPage() {
   const mon = (monId && accounts.find(a => a._id === monId && a.state))
     || accounts.find(a => a.state && a.enabled) || accounts.find(a => a.state) || accounts[0] || null;
   const monSlot = mon ? (status?.slots || []).find(s => s.slot === mon.name) || mon.lastRun : null;
+  // lista filtrada pela busca
+  const q = busca.trim().toLowerCase();
+  const contasVisiveis = q
+    ? accounts.filter((a) => (String(a.name || '') + ' ' + String(a.email || '') + ' ' + String(a.playerName || '')).toLowerCase().includes(q))
+    : accounts;
 
   // screenshot do ecrã do jogo — busca a cada10s (auth via interceptor axios)
   useEffect(() => {
@@ -298,6 +303,8 @@ function AccountsPage() {
   const [detFeedTudo, setDetFeedTudo] = useState(false);
   const [detJson, setDetJson] = useState(false);
   const [detJogar, setDetJogar] = useState('');
+  const [detTab, setDetTab] = useState('geral'); // abas da ficha
+  const [busca, setBusca] = useState(''); // filtro da lista de contas
   // ── N-m12: CENTRO DE DEFINIÇÕES ──
   const [cfgLocal, setCfgLocal] = useState(null);
   const [guardandoCfg, setGuardandoCfg] = useState(false);
@@ -345,6 +352,7 @@ function AccountsPage() {
       return { ...base, ...a, on: a.on !== false, intervaloMin: Math.max(0, Number(a.intervaloMin) || 0) };
     });
     setCfgLocal({ acoes, limites: { stressRecuperar: 80, stressMax: 95, sujidade: 70, fome: 25, energia: 25, ...(c.limites || {}) } });
+    setDetTab('geral');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [detalheId]);
 
@@ -811,10 +819,23 @@ function AccountsPage() {
 
       <motion.div className="page-card" initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.08 }} style={{ marginBottom: 16 }}>
         <h3 style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 14 }}>
-          <Users size={18} /> Contas ({accounts.length})
+          <Users size={18} /> Contas ({contasVisiveis.length}{contasVisiveis.length !== accounts.length ? ` de ${accounts.length}` : ''})
           <span style={{ marginLeft: 'auto', fontSize: 12, opacity: 0.5, fontWeight: 400 }}>actualiza a cada 10s</span>
         </h3>
-        {accounts.length === 0 ? (
+        {/* ── busca + resumo ── */}
+        <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }}>
+          <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="🔍 procurar por nome, email ou jogador…"
+            style={{ flex: '1 1 220px', minWidth: 180, padding: '8px 12px', borderRadius: 10, border: '1px solid var(--border-color)', background: 'var(--bg-hover)', color: 'inherit', fontSize: 13 }} />
+          <span style={{ fontSize: 12, padding: '5px 11px', borderRadius: 20, background: 'rgba(62,207,142,0.12)', border: '1px solid rgba(62,207,142,0.4)', color: '#3ecf8e', fontWeight: 700 }}>
+            ✓ {accounts.filter((a) => a.enabled).length} activas
+          </span>
+          <span style={{ fontSize: 12, padding: '5px 11px', borderRadius: 20, background: 'var(--bg-hover)', border: '1px solid var(--border-color)', opacity: 0.75 }}>
+            ⏸ {accounts.filter((a) => !a.enabled).length} pausadas
+          </span>
+          {(() => { const kb = (slots || []).reduce((s, x) => s + (x.estado?.kb ?? x.jogo?.kumbu ?? 0), 0);
+            return kb > 0 ? <span style={{ fontSize: 12, padding: '5px 11px', borderRadius: 20, background: 'rgba(251,191,36,0.12)', border: '1px solid rgba(251,191,36,0.4)', color: '#fbbf24', fontWeight: 700 }}>🪙 {kb.toLocaleString('pt-PT')} Kb</span> : null; })()}
+        </div>
+        {contasVisiveis.length === 0 ? (
           <div className="empty-state">
             <Users size={48} />
             <h3>Sem contas</h3>
@@ -822,7 +843,7 @@ function AccountsPage() {
           </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            {accounts.map((acc) => {
+            {contasVisiveis.map((acc) => {
               const last = slots.find(s => s.slot === acc.name) || acc.lastRun;
               const planoActivo = acc.plano?.estado === 'activo' && acc.plano?.fim && new Date(acc.plano.fim) > new Date();
               const prog = acc.plano?.progresso;
@@ -1027,9 +1048,21 @@ function AccountsPage() {
                 <button className="btn btn-secondary" onClick={() => setDetalheId('')} title="fechar (Esc)" style={{ marginLeft: 'auto', padding: '6px 10px' }}><X size={15} /></button>
               </div>
 
+              {/* ── ABAS da ficha ── */}
+              <div style={{ position: 'sticky', top: 47, zIndex: 5, display: 'flex', gap: 4, padding: '7px 12px', background: 'var(--bg)', borderBottom: '1px solid var(--border-color)', overflowX: 'auto' }}>
+                {[['geral', '🎮 Geral'], ['acoes', '⚡ Acções'], ['defs', '⚙️ Definições'], ['ecra', '📷 Ecrã'], ['feed', '📜 Feed']].map(([id, rot]) => (
+                  <button key={id} onClick={() => setDetTab(id)}
+                    style={{ padding: '6px 13px', borderRadius: 9, fontSize: 13, fontWeight: detTab === id ? 800 : 600, whiteSpace: 'nowrap',
+                      border: `1px solid ${detTab === id ? 'rgba(62,207,142,0.55)' : 'var(--border-color)'}`,
+                      background: detTab === id ? 'rgba(62,207,142,0.14)' : 'transparent', color: detTab === id ? '#3ecf8e' : 'inherit', cursor: 'pointer' }}>
+                    {rot}
+                  </button>
+                ))}
+              </div>
+
               <div style={{ padding: 15, display: 'flex', flexDirection: 'column', gap: 18 }}>
 
-                {/* ── VISÃO GERAL DO JOGO — ver TUDO ── */}
+                {detTab === 'geral' && (<>{/* ── VISÃO GERAL DO JOGO — ver TUDO ── */}
                 <div>
                   <div style={sec}>🎮 Visão geral</div>
                   <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap', marginBottom: 7 }}>
@@ -1051,7 +1084,10 @@ function AccountsPage() {
                   </div>
                 </div>
 
-                {/* ── TAREFAS DO DIA (Objetivos) ── */}
+                
+</>)}
+
+{detTab === 'geral' && (<>{/* ── TAREFAS DO DIA (Objetivos) ── */}
                 {detSlot?.tarefasHoje && (
                   <div>
                     <div style={{ ...sec, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
@@ -1077,7 +1113,10 @@ function AccountsPage() {
                   </div>
                 )}
 
-                {/* ── ACÇÕES TODAS ── */}
+                
+</>)}
+
+{detTab === 'acoes' && (<>{/* ── ACÇÕES TODAS ── */}
                 <div>
                   <div style={sec}>⚡ Acções — fazer tudo</div>
                   <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -1155,7 +1194,10 @@ function AccountsPage() {
                   </div>
                 </div>
 
-                {/* ── ⚙️ CENTRO DE DEFINIÇÕES — ORDEM, TEMPO E LIMITES DAS ACÇÕES ── */}
+                
+</>)}
+
+{detTab === 'defs' && (<>{/* ── ⚙️ CENTRO DE DEFINIÇÕES — ORDEM, TEMPO E LIMITES DAS ACÇÕES ── */}
                 <div>
                   <div style={{ ...sec, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                     <span>⚙️ Centro de definições — acções automatizadas</span>
@@ -1168,6 +1210,15 @@ function AccountsPage() {
                       onClick={guardarCfg} disabled={guardandoCfg || !cfgLocal}>
                       {guardandoCfg ? <Loader2 size={13} className="spin" /> : '💾'} Guardar
                     </button>
+                    <button className="btn btn-secondary" style={{ padding: '4px 11px', fontSize: 12.5 }}
+                      onClick={() => { setCfgLocal({ acoes: ACOES_UI.map((a) => ({ ...a, on: true, intervaloMin: a.id === 'mimos' ? 120 : a.id === 'pedir' || a.id === 'ligar' ? 1440 : 0 })), limites: { stressRecuperar: 80, stressMax: 95, sujidade: 70, fome: 25, energia: 25 } }); toast('Definições restauradas — guarda para aplicar'); }}
+                      title="volta à configuração padrão">↺ Padrão</button>
+                    <button className="btn btn-secondary" style={{ padding: '4px 11px', fontSize: 12.5 }}
+                      onClick={() => { try { navigator.clipboard.writeText(JSON.stringify(cfgLocal || {}, null, 2)); toast.success('Config copiada ✓'); } catch { toast.error('não deu para copiar'); } }}
+                      title="exportar configuração (JSON)">📋 Copiar</button>
+                    <button className="btn btn-secondary" style={{ padding: '4px 11px', fontSize: 12.5 }}
+                      onClick={() => { const t = window.prompt('Cola a configuração (JSON):'); if (!t) return; try { const c = JSON.parse(t); if (!Array.isArray(c.acoes)) throw new Error('sem acoes'); setCfgLocal({ acoes: c.acoes.map((a) => { const base = ACOES_UI.find((x) => x.id === a.id) || a; return { ...base, ...a, on: a.on !== false, intervaloMin: Number(a.intervaloMin) || 0 }; }), limites: { stressRecuperar: 80, stressMax: 95, sujidade: 70, fome: 25, energia: 25, ...(c.limites || {}) } }); toast.success('Config importada — guarda para aplicar'); } catch (e) { toast.error('JSON inválido: ' + e.message); } }}
+                      title="importar configuração (JSON)">📥 Colar</button>
                   </div>
 
                   {/* imagem do jogo (ecrã) */}
@@ -1225,7 +1276,10 @@ function AccountsPage() {
                   </div>
                 </div>
 
-                {/* ── CARROSSEL DE MÉTRICAS ── */}
+                
+</>)}
+
+{detTab === 'geral' && (<>{/* ── CARROSSEL DE MÉTRICAS ── */}
                 {metricas.length > 0 && (
                   <div>
                     <div style={sec}>📊 Dados do jogo · desliza →</div>
@@ -1241,7 +1295,10 @@ function AccountsPage() {
                   </div>
                 )}
 
-                {/* ── PRÉMIOS — UM BOTÃO POR CADA (recolhe um por um) ── */}
+                
+</>)}
+
+{detTab === 'acoes' && (<>{/* ── PRÉMIOS — UM BOTÃO POR CADA (recolhe um por um) ── */}
                 <div>
                   <div style={{ ...sec, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                     <span>🎁 Prémios por recolher ({(detSlot?.premios || []).length})</span>
@@ -1270,7 +1327,10 @@ function AccountsPage() {
                   )}
                 </div>
 
-                {/* ── ECRÃ AO VIVO + BARRAS ── */}
+                
+</>)}
+
+{detTab === 'ecra' && (<>{/* ── ECRÃ AO VIVO + BARRAS ── */}
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: 15 }}>
                   <div style={{ position: 'relative' }}>
                     {detShot ? (
@@ -1351,7 +1411,10 @@ function AccountsPage() {
                   </div>
                 </div>
 
-                {/* ── CARROSSEL DE NEGÓCIOS ── */}
+                
+</>)}
+
+{detTab === 'acoes' && (<>{/* ── CARROSSEL DE NEGÓCIOS ── */}
                 {negs.length > 0 && (
                   <div>
                     <div style={{ ...sec, display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -1427,7 +1490,10 @@ function AccountsPage() {
                   </div>
                 )}
 
-                {/* ── AVISOS & MENSAGENS DO JOGO ── */}
+                
+</>)}
+
+{detTab === 'geral' && (<>{/* ── AVISOS & MENSAGENS DO JOGO ── */}
                 {detSlot?.telemovel && (
                   <div>
                     <div style={sec}>🔔 Avisos & Mensagens</div>
@@ -1472,7 +1538,10 @@ function AccountsPage() {
                   </div>
                 )}
 
-                {/* ── APPS DO TELEMÓVEL — cada conta é individual ── */}
+                
+</>)}
+
+{detTab === 'acoes' && (<>{/* ── APPS DO TELEMÓVEL — cada conta é individual ── */}
                 {(detSlot?.telemovel?.apps || []).length > 0 && (
                   <div>
                     <div style={{ ...sec, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
@@ -1497,7 +1566,10 @@ function AccountsPage() {
                   </div>
                 )}
 
-                {/* ── FEED SÓ DESTA CONTA ── */}
+                
+</>)}
+
+{detTab === 'feed' && (<>{/* ── FEED SÓ DESTA CONTA ── */}
                 <div>
                   <div style={{ ...sec, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                     <span>🕒 O que está a acontecer · {detalhe.name}</span>
@@ -1522,7 +1594,10 @@ function AccountsPage() {
                   )}
                 </div>
 
-                {/* ── ÚLTIMO CICLO ── */}
+                
+</>)}
+
+{detTab === 'geral' && (<>{/* ── ÚLTIMO CICLO ── */}
                 {detSlot && (
                   <div>
                     <div style={sec}>🧭 Último ciclo</div>
@@ -1535,7 +1610,10 @@ function AccountsPage() {
                   </div>
                 )}
 
-                {/* ── IP + NOTAS + ESTADO BRUTO ── */}
+                
+</>)}
+
+{detTab === 'defs' && (<>{/* ── IP + NOTAS + ESTADO BRUTO ── */}
                 <div>
                   <div style={sec}>🧾 Dados técnicos</div>
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: 10 }}>
@@ -1566,7 +1644,10 @@ function AccountsPage() {
                   )}
                 </div>
 
-              </div>
+              
+</>)}
+
+</div>
             </motion.div>
           </div>
         );
