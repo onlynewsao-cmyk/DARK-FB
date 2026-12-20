@@ -963,6 +963,20 @@ async function jogarNegocio(page, log, minutos, alvoNome) {
             const tc2 = await Promise.race([lerTycoon(), new Promise((r3) => setTimeout(() => r3(null), 6000))]);
             if (tc2) say(`a servir: nível ${tc2.nivel || '?'} · faltam ${tc2.faltam || '?'} clientes · recolher ${tc2.recolher || 0}`);
           } catch (e) {}
+          // N-m13: DIAGNÓSTICO do motor — o que tem o tycoonAberto.jogo (movimento/servir)?
+          try {
+            const est = await ev(() => {
+              const t = (typeof tycoonAberto !== 'undefined' && tycoonAberto && tycoonAberto.jogo) || null;
+              if (!t) return null;
+              const out = { chaves: Object.keys(t).slice(0, 24) };
+              try { const i = t.objInfo && t.objInfo(); if (i) out.obj = JSON.stringify(i).slice(0, 260); } catch (e) {}
+              for (const k of ['jogador', 'player', 'eu', 'heroi', 'personagem', 'pos', 'estado', 'fase', 'clientes', 'mesas']) {
+                try { const v = t[k]; if (v && typeof v === 'object') out[k] = JSON.stringify(v).slice(0, 220); else if (typeof v === 'number' || typeof v === 'string') out[k] = v; } catch (e) {}
+              }
+              return out;
+            }, 6000);
+            if (est) say('tycoon motor: ' + JSON.stringify(est).slice(0, 620));
+          } catch (e) {}
         }
       } catch (e) { say('jogar: tick erro ' + String(e && e.message || e).slice(0, 60)); }
     }
