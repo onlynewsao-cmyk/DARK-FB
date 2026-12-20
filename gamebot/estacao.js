@@ -1274,8 +1274,8 @@ async function runCycle() {
   // ── N-m12: VARREDURA anti-OOM — o close() com race abandona o processo quando o
   //    renderer está wedge e o chromium fica vivo a consumir RAM até matar o serviço
   try {
-    const { execSync } = require('child_process');
-    execSync("pkill -9 -f 'headless_shell' 2>/dev/null || true", { timeout: 5000, stdio: 'ignore' });
+    const { execFile } = require('child_process');
+    execFile('pkill', ['-9', '-f', 'headless[_]shell'], () => {}); // assíncrono: NUNCA bloqueia o event loop
   } catch {}
   try {
     const accounts = await getAccounts();
@@ -1494,7 +1494,7 @@ async function runCycle() {
         if (browser) await Promise.race([browser.close().catch(() => {}), new Promise((r) => setTimeout(r, 15000))]);
         // N-m12: sweep adiado — se o close acima desistiu (renderer wedge), mata o chromium órfão
         setTimeout(() => {
-          try { require('child_process').execSync("pkill -9 -f 'headless_shell' 2>/dev/null || true", { timeout: 5000, stdio: 'ignore' }); } catch {}
+          try { require('child_process').execFile('pkill', ['-9', '-f', 'headless[_]shell'], () => {}); } catch {}
         }, 20000);
       }
       relatorio.push(entry);
