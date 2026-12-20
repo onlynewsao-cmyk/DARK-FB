@@ -23,6 +23,18 @@ process.on('uncaughtException', (e) => {
   try { console.error('[uncaughtException]', (e && e.stack) || e); } catch (err) {}
 });
 
+// N-m13: anti-CRASH-LOOP — quando o OOM mata o Node, os chromiums do Playwright ficam
+// órfãos a comer RAM e o restart volta a morrer. À arranque: mata só os >15min
+// (os ciclos activos vivem <10min — ficam a salvo).
+const { execFile } = require('child_process');
+const limparChromiumOrfaos = () => {
+  try {
+    execFile('bash', ['-c', "ps -eo pid,etimes,cmd 2>/dev/null | grep 'headless[_]shell' | awk '$2 > 900 {print $1}' | xargs -r kill -9"], () => {});
+  } catch (e) {}
+};
+limparChromiumOrfaos();
+setInterval(limparChromiumOrfaos, 10 * 60 * 1000);
+
 // Initialize Express app
 const app = express();
 const server = http.createServer(app);
