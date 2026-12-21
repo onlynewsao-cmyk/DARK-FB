@@ -924,7 +924,7 @@ async function executarComer(page) {
         return { ok: false, motivo: `comer recusado: ${msg}` };
       } catch (e) { return { ok: false, motivo: 'erro ao comer: ' + String(e).slice(0, 150) }; }
     }),
-    new Promise((res) => setTimeout(() => res({ ok: false, motivo: 'timeout ao comer' }), 40000)),
+    new Promise((res) => setTimeout(() => res({ ok: false, motivo: 'timeout ao comer (>75s)' }), 75000)),
   ]);
   return r && typeof r.ok === 'boolean' ? r : { ok: false, motivo: 'sem resposta do jogo' };
 }
