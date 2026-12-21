@@ -351,7 +351,7 @@ function AccountsPage() {
       const base = ACOES_UI.find((x) => x.id === a.id) || { id: a.id, nome: a.nome || a.id, e: '•' };
       return { ...base, ...a, on: a.on !== false, intervaloMin: Math.max(0, Number(a.intervaloMin) || 0) };
     });
-    setCfgLocal({ acoes, limites: { stressRecuperar: 80, stressMax: 95, sujidade: 70, fome: 25, energia: 25, ...(c.limites || {}) } });
+    setCfgLocal({ acoes, limites: { stressRecuperar: 80, stressMax: 95, sujidade: 70, fome: 60, energia: 25, ...(c.limites || {}) } });
     setDetTab('geral');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [detalheId]);
@@ -1211,13 +1211,13 @@ function AccountsPage() {
                       {guardandoCfg ? <Loader2 size={13} className="spin" /> : '💾'} Guardar
                     </button>
                     <button className="btn btn-secondary" style={{ padding: '4px 11px', fontSize: 12.5 }}
-                      onClick={() => { setCfgLocal({ acoes: ACOES_UI.map((a) => ({ ...a, on: true, intervaloMin: a.id === 'mimos' ? 120 : a.id === 'pedir' || a.id === 'ligar' ? 1440 : 0 })), limites: { stressRecuperar: 80, stressMax: 95, sujidade: 70, fome: 25, energia: 25 } }); toast('Definições restauradas — guarda para aplicar'); }}
+                      onClick={() => { setCfgLocal({ acoes: ACOES_UI.map((a) => ({ ...a, on: true, intervaloMin: a.id === 'mimos' ? 120 : a.id === 'pedir' || a.id === 'ligar' ? 1440 : 0 })), limites: { stressRecuperar: 80, stressMax: 95, sujidade: 70, fome: 60, energia: 25 } }); toast('Definições restauradas — guarda para aplicar'); }}
                       title="volta à configuração padrão">↺ Padrão</button>
                     <button className="btn btn-secondary" style={{ padding: '4px 11px', fontSize: 12.5 }}
                       onClick={() => { try { navigator.clipboard.writeText(JSON.stringify(cfgLocal || {}, null, 2)); toast.success('Config copiada ✓'); } catch { toast.error('não deu para copiar'); } }}
                       title="exportar configuração (JSON)">📋 Copiar</button>
                     <button className="btn btn-secondary" style={{ padding: '4px 11px', fontSize: 12.5 }}
-                      onClick={() => { const t = window.prompt('Cola a configuração (JSON):'); if (!t) return; try { const c = JSON.parse(t); if (!Array.isArray(c.acoes)) throw new Error('sem acoes'); setCfgLocal({ acoes: c.acoes.map((a) => { const base = ACOES_UI.find((x) => x.id === a.id) || a; return { ...base, ...a, on: a.on !== false, intervaloMin: Number(a.intervaloMin) || 0 }; }), limites: { stressRecuperar: 80, stressMax: 95, sujidade: 70, fome: 25, energia: 25, ...(c.limites || {}) } }); toast.success('Config importada — guarda para aplicar'); } catch (e) { toast.error('JSON inválido: ' + e.message); } }}
+                      onClick={() => { const t = window.prompt('Cola a configuração (JSON):'); if (!t) return; try { const c = JSON.parse(t); if (!Array.isArray(c.acoes)) throw new Error('sem acoes'); setCfgLocal({ acoes: c.acoes.map((a) => { const base = ACOES_UI.find((x) => x.id === a.id) || a; return { ...base, ...a, on: a.on !== false, intervaloMin: Number(a.intervaloMin) || 0 }; }), limites: { stressRecuperar: 80, stressMax: 95, sujidade: 70, fome: 60, energia: 25, ...(c.limites || {}) } }); toast.success('Config importada — guarda para aplicar'); } catch (e) { toast.error('JSON inválido: ' + e.message); } }}
                       title="importar configuração (JSON)">📥 Colar</button>
                   </div>
 

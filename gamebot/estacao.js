@@ -247,14 +247,14 @@ function decide(S, J, emp, th, cfg) {
     return !a || a.on !== false;
   };
   const lim = (cfg && cfg.limites) || LIMITES_PADRAO;
-  if (S.fome) return { acao: 'MANUAL · COMER — overlay de fome; caminhos testados falharam', exec: false };
+  if (S.fome) return { acao: `COMER · overlay de fome no ecrã (fome ${J && J.fome != null ? J.fome : '?'}) — comer já`, exec: 'comer' };
   const premiosNota = S.premios > 0 ? ` · +${S.premios} prémio(s) p/ recolher` : '';
   const erg = (S.energia !== null && S.energia !== undefined) ? S.energia : (J && typeof J.energia === 'number' ? J.energia : null);
   const fome = J && typeof J.fome === 'number' ? J.fome : null;
   const stress = J && typeof J.stress === 'number' ? J.stress : null;
   const suj = J && typeof J.sujidade === 'number' ? J.sujidade : null;
   // P0 — o jogo bloqueia a caminhada com fome/energia <25 (provado)
-  if (fome !== null && fome < lim.fome) return { acao: `COMER · automático — fome ${fome} < 25${premiosNota}`, exec: 'comer' };
+  if (fome !== null && fome < lim.fome) return { acao: `COMER · automático — fome ${fome} < ${lim.fome}${premiosNota}`, exec: 'comer' };
   if (erg !== null && erg < lim.energia) return { acao: `DORMIR · automático — energia ${erg}/100${premiosNota}`, exec: 'dormir' };
   if (S.energia !== null && S.energia < 30) return { acao: `DORMIR · automático — energia ${S.energia}/100${premiosNota}`, exec: 'dormir' };
   // P1 — ESTABILIZAR: stress≥80 (rende menos; 95=burnout) ou sujidade≥70 → recuperação
@@ -907,8 +907,8 @@ async function executarComer(page) {
         const alvo = bons[0];
         const bj = () => (typeof J !== 'undefined' && J && typeof J.fome === 'number') ? J.fome : null;
         let n = 0; let ultimo = null;
-        for (let i = 0; i < 3; i++) {
-          if ((bj() ?? 0) >= 60) break;
+        for (let i = 0; i < 8; i++) {
+          if ((bj() ?? 0) >= 90) break;
           const ok = await acao('comer', { p_comida: alvo.id });
           if (ok) { n++; ultimo = ok; await new Promise(r => setTimeout(r, 700)); }
           else break;
@@ -1129,7 +1129,7 @@ const ACOES_PADRAO = [
   { id: 'premios',  nome: 'Recolher prémios',   e: '🎁', on: true, intervaloMin: 0 },
   { id: 'tarefas',  nome: 'Tarefas do dia',     e: '📋', on: true, intervaloMin: 0 },
 ];
-const LIMITES_PADRAO = { stressRecuperar: 80, stressMax: 95, sujidade: 70, fome: 25, energia: 25 };
+const LIMITES_PADRAO = { stressRecuperar: 80, stressMax: 95, sujidade: 70, fome: 60, energia: 25 };
 
 function lerConfig(acc) {
   const c = (acc && acc.config) || {};
