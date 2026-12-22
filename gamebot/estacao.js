@@ -48,7 +48,7 @@ async function capturarShot(acc) {
   try {
     if (!acc || !acc.state) return { ok: false, motivo: 'sem sessão guardada' };
     browser = await chromium.launch(launchOpts);
-    const ctxOpts = { ...devices['Pixel 7'], locale: 'pt-PT', storageState: acc.state };
+    const ctxOpts = { ...devices['Pixel 7'], locale: 'pt-PT', storageState: acc.state, deviceScaleFactor: 1 }; // N-m13: dpr1 =7x menos píxeis p/ o SwiftShader (a cena3D do tycoon nunca compilava a2.625)
     if (acc.proxy) ctxOpts.proxy = { server: acc.proxy };
     ctx = await browser.newContext(ctxOpts);
     const page = await ctx.newPage();
@@ -1302,7 +1302,7 @@ async function runCycle() {
       let entrouNoMundo = false; // só persiste state se entrou no mundo (nunca gravar a landing!)
       try {
         browser = await chromium.launch(launchOpts);
-        const ctxOpts = { ...devices['Pixel 7'], locale: 'pt-PT', storageState: acc.state };
+        const ctxOpts = { ...devices['Pixel 7'], locale: 'pt-PT', storageState: acc.state, deviceScaleFactor: 1 }; // N-m13: dpr1 =7x menos píxeis p/ o SwiftShader (a cena3D do tycoon nunca compilava a2.625)
         if (acc.proxy) ctxOpts.proxy = { server: acc.proxy }; // IP dedicado por conta
         ctx = await browser.newContext(ctxOpts);
         const page = await ctx.newPage();
