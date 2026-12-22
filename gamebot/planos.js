@@ -733,24 +733,34 @@ async function jogarNegocio(page, log, minutos, alvoNome) {
   // abre Empresas com confirmação da secção (o ecrã pode ficar em branco após o Gerir)
   const abrirEmpresas = async () => {
     await Promise.race([fecharTudo(page).catch(() => {}), new Promise((r) => setTimeout(r, 20000))]);
-    // N-m13: o botão pode trazer emoji ("📱 Telemóvel") — casa por CONTÉM (o menor) e
-    // guarda um diagnóstico do que existe no ecrã se falhar
-    const rT = await Promise.race([page.evaluate(() => {
-      const n = (s) => (s || '').replace(/\s+/g, ' ').trim();
-      const all = [...document.querySelectorAll('button, a, [role=button], [onclick], div, span, label, li')].filter(e => e.offsetParent !== null);
-      const tem = (e) => { const t = n(e.innerText); return t === 'Telemóvel' || t === '📱' || t.includes('Telemóvel') || t.includes('telemóvel'); };
-      const cand = all.filter(tem).sort((a, b) => n(a.innerText).length - n(b.innerText).length)[0];
-      if (cand) { (cand.closest('button') || cand).click(); return true; }
-      window.__telDiag = all.map(e => n(e.innerText)).filter(t => /empres|📱|telem|phone/i.test(t)).slice(0, 8);
+    // N-m13: DIRECTO por JS — o jogo expõe a global abrirTelemovel(appId) e a app
+    // 'empresas' está registada na grelha (telemovel.js). Muito mais fiável do que
+    // clicar (emoji no botão, grelha que não abria, etc.). Fallback = cliques.
+    const rD = await Promise.race([page.evaluate(() => {
+      if (typeof abrirTelemovel === 'function') { try { abrirTelemovel('empresas'); return 'directo'; } catch (e) { return 'erro:' + String(e).slice(0, 60); } }
       return false;
     }), new Promise((x) => setTimeout(() => x(false), 8000))]);
-    if (rT !== true) {
-      const diag = await safeEv(() => window.__telDiag || [], 3000).catch(() => []);
-      return 'sem-telemovel' + (Array.isArray(diag) && diag.length ? ' · ecrã tem: ' + diag.join(' | ').slice(0, 200) : '');
+    if (rD !== 'directo') {
+      const rT = await Promise.race([page.evaluate(() => {
+        const n = (s) => (s || '').replace(/\s+/g, ' ').trim();
+        const all = [...document.querySelectorAll('button, a, [role=button], [onclick], div, span, label, li')].filter(e => e.offsetParent !== null);
+        const tem = (e) => { const t = n(e.innerText); return t === 'Telemóvel' || t === '📱' || t.includes('Telemóvel') || t.includes('telemóvel'); };
+        const cand = all.filter(tem).sort((a, b) => n(a.innerText).length - n(b.innerText).length)[0];
+        if (cand) { (cand.closest('button') || cand).click(); return true; }
+        window.__telDiag = all.map(e => n(e.innerText)).filter(t => /empres|📱|telem|phone/i.test(t)).slice(0, 8);
+        return false;
+      }), new Promise((x) => setTimeout(() => x(false), 8000))]);
+      if (rT !== true) {
+        const diag = await safeEv(() => window.__telDiag || [], 3000).catch(() => []);
+        return 'sem-telemovel' + (Array.isArray(diag) && diag.length ? ' · ecrã tem: ' + diag.join(' | ').slice(0, 200) : '');
+      }
+      await sleep(2000);
+      const rE = await Promise.race([click('Empresas'), new Promise((x) => setTimeout(() => x(false), 8000))]);
+      if (rE !== true) return 'sem-empresas';
+    } else {
+      say('jogar: empresas aberto por JS (abrirTelemovel) ✓');
+      await sleep(2500);
     }
-    await sleep(2000);
-    const rE = await Promise.race([click('Empresas'), new Promise((x) => setTimeout(() => x(false), 8000))]);
-    if (rE !== true) return 'sem-empresas';
     for (let i = 0; i < 14; i++) {
       await sleep(1500);
       const t = await Promise.race([
