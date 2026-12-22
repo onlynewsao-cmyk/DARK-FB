@@ -83,7 +83,7 @@ async function capturarShot(acc) {
   }
 }
 
-const launchOpts = { headless: true, args: ['--disable-dev-shm-usage', '--no-sandbox', '--disable-setuid-sandbox', '--disable-gpu-sandbox'] };
+const launchOpts = { headless: true, args: ['--disable-dev-shm-usage', '--no-sandbox', '--disable-setuid-sandbox', '--disable-gpu-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--enable-webgl', '--ignore-gpu-blocklist'] };
 if (process.env.CHROMIUM_PATH) launchOpts.executablePath = process.env.CHROMIUM_PATH;
 
 // ── SESSÃO SUPABASE: pré-voo de refresh (o token de acesso vive1h; sem isto o jogo

@@ -186,7 +186,7 @@ router.post('/accounts/request-code', async (req, res) => {
       pendingLogins.delete(mail);
     }
     // N-m9 fix: no Render não há chromium em ~/.cache — usa CHROMIUM_PATH (igual ao gamebot)
-    const otpLaunch = { headless: true, args: ['--disable-dev-shm-usage', '--no-sandbox', '--disable-setuid-sandbox', '--disable-gpu-sandbox'] };
+    const otpLaunch = { headless: true, args: ['--disable-dev-shm-usage', '--no-sandbox', '--disable-setuid-sandbox', '--disable-gpu-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--enable-webgl', '--ignore-gpu-blocklist'] };
     if (process.env.CHROMIUM_PATH) otpLaunch.executablePath = process.env.CHROMIUM_PATH;
     const browser = await chromium.launch(otpLaunch);
     const ctx = await browser.newContext({ ...devices['Pixel 7'], locale: 'pt-PT', hasTouch: true });
