@@ -1247,7 +1247,7 @@ async function executarTarefa(page, acc, log) {
     }
     if (tipo === 'empresa-jogar') {
       const onTick = (m) => { if (log) log(m); };
-      return await jogarNegocio(page, onTick, 6, alvo || null);
+      return await jogarNegocio(page, onTick, 10, alvo || null);
     }
     if (tipo === 'abrir-app') {
       const r = await abrirApp(page, alvo);
@@ -1459,7 +1459,7 @@ async function runCycle() {
             : d.exec === 'ligar' ? await executarAcao(page, 'ligar_familia', {}, '📞 ligou à família')
             : d.exec === 'dormir' ? await executarAcao(page, 'dormir', {}, '🛏️ dormiu')
             : d.exec === 'recuperar' ? await executarRecuperacao(page, acc)
-            : d.exec === 'empresa-jogar' ? await jogarNegocio(page, (m) => { pushFeed(`${acc.name} · ${m}`); entry.execucao = { ok: true, ultimo: m }; try { writeStatus([...relatorio, entry]); } catch {} }, 6, d.alvo || null)
+            : d.exec === 'empresa-jogar' ? await jogarNegocio(page, (m) => { pushFeed(`${acc.name} · ${m}`); entry.execucao = { ok: true, ultimo: m }; try { writeStatus([...relatorio, entry]); } catch {} }, 10, d.alvo || null)
             : d.exec ? await execTurno(page)
             : { ok: null, motivo: 'acção não executável' };
           if (entry.execucao && entry.execucao.motivo) pushFeed(`${acc.name} · ${entry.execucao.motivo}`);

@@ -914,7 +914,7 @@ async function jogarNegocio(page, log, minutos, alvoNome) {
   const drag = async (x1, y1, x2, y2, ms) => {
     await page.mouse.move(x1, y1);
     await page.mouse.down();
-    const steps = 10, per = Math.max(40, Math.round(ms / steps));
+    const steps = Math.max(12, Math.round(ms / 110)), per = Math.max(40, Math.round(ms / steps));
     for (let i = 1; i <= steps; i++) {
       await page.mouse.move(x1 + (x2 - x1) * i / steps, y1 + (y2 - y1) * i / steps);
       await sleep(per);
@@ -925,10 +925,14 @@ async function jogarNegocio(page, log, minutos, alvoNome) {
   const W = await safeEv(() => window.innerWidth, 5000) || 1080;
   const H = await safeEv(() => window.innerHeight, 5000) || 2200;
   const cx = Math.round(W / 2), cy = Math.round(H / 2);
+  // N-m13: passadas LONGAS (4-5s de arrasto = o personagem anda a sério até ao
+  // balcão/fogão/mesas) num padrão de varredura + uma paragem no centro (balcão)
   const rotas = [
-    { dx: 0, dy: -150, ms: 1400 }, { dx: 0, dy: 150, ms: 1600 },
-    { dx: -150, dy: 0, ms: 1400 }, { dx: 150, dy: 0, ms: 1400 },
-    { dx: -110, dy: -110, ms: 1200 }, { dx: 110, dy: 110, ms: 1200 },
+    { dx: -W * 0.24, dy: -H * 0.10, ms: 4500 }, { dx: W * 0.24, dy: -H * 0.10, ms: 4500 },
+    { dx: W * 0.24, dy: H * 0.10, ms: 4500 }, { dx: -W * 0.24, dy: H * 0.10, ms: 4500 },
+    { dx: 0, dy: -H * 0.14, ms: 4000 }, { dx: 0, dy: H * 0.14, ms: 4000 },
+    { dx: -W * 0.20, dy: 0, ms: 4000 }, { dx: W * 0.20, dy: 0, ms: 4000 },
+    { dx: 0, dy: 0, ms: 3000 }, // parado no centro — a servir ao pé do balcão
   ];
   const fim = Date.now() + minutos * 60000;
   // ── BLINDAGEM: o renderer do tycoon pode bloquear no servidor (software-GL) —
@@ -955,7 +959,7 @@ async function jogarNegocio(page, log, minutos, alvoNome) {
         const r = rotas[tick % rotas.length];
         await Promise.race([
           drag(cx, cy, cx + r.dx, cy + r.dy, r.ms),
-          new Promise((r2) => setTimeout(() => r2('drag-timeout'), 9000)),
+          new Promise((r2) => setTimeout(() => r2('drag-timeout'), 14000)),
         ]);
         if (tick % 6 === 0) { await ev(() => { for (const t2 of ['Continuar', 'OK', 'Avançar']) { const el = [...document.querySelectorAll('button, [role=button], div, span')].filter(e => e.offsetParent !== null && (e.innerText || '').trim() === t2)[0]; if (el) el.click(); } return true; }, 4000); }
         if (tick % 5 === 0) {
