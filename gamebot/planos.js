@@ -834,7 +834,7 @@ async function jogarNegocio(page, log, minutos, alvoNome) {
     fecharTudo(page).catch(() => {}),
     new Promise((r) => setTimeout(r, 9000)),
   ]);
-  const preDeadline = Date.now() + 240000; //4min — o GL do servidor é lento a abrir a sala
+  const preDeadline = Date.now() + 600000; // N-m13:10min — o GL do servidor (SwiftShader) é MUITO lento a abrir a sala
   // o jogo pode ter aberto o modal "Não foi possível ler o progresso guardado…"
   // no próprio clique Jogar ("tenta novamente antes de jogar") — limpa e segue
   const errAqui = await safeEv(() => {
@@ -855,10 +855,36 @@ async function jogarNegocio(page, log, minutos, alvoNome) {
   // ── ENTRAR:1) directo (span «Jogar» → abrirTycoon);2) fallback PROVADO à mão:
   //    cartão → detalhe → «Entrar na discoteca»;3) espera total até4min ──
   let dentro = false;
+  // N-m13: erros do console + sonda do canvas/GL a cada60s — diagnóstico de "não abre"
+  if (!page._tcLog) {
+    page._tcLog = true;
+    const vistos = [];
+    const anota = (tipo, t) => {
+      t = String(t || '').slice(0, 130);
+      if (!t || vistos.includes(t)) return;
+      vistos.push(t);
+      if (vistos.length <= 8) say('jogar ' + tipo + ': ' + t);
+    };
+    page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') anota('console:' + m.type(), m.text()); });
+    page.on('pageerror', (e) => anota('pageerror', e && e.message || e));
+    page.on('requestfailed', (r) => anota('reqfalhou', (r.url() || '').slice(-90) + ' ' + ((r.failure() || {}).errorText || '')));
+  }
+  let sondaA = 0;
   const esperarTycoon = async (msTotal) => {
     const fim = Date.now() + msTotal;
     while (Date.now() < fim && !dentro) {
       dentro = await safeEv(() => !!document.querySelector('#tycoon'), 5000) === true;
+      if (Date.now() - sondaA > 60000) {
+        sondaA = Date.now();
+        const s = await safeEv(() => {
+          const t = document.querySelector('#tycoon');
+          const c = t && t.querySelector('canvas');
+          let gl = 'nao';
+          try { const d = document.createElement('canvas'); gl = (d.getContext('webgl2') || d.getContext('webgl')) ? 'sim' : 'nao'; } catch (e) { gl = 'erro:' + String(e).slice(0, 40); }
+          return { tem: !!t, canvas: !!c, px: c ? (c.width + 'x' + c.height) : '-', gl, filhos: t ? t.querySelectorAll('*').length : 0, txt: t ? (t.innerText || '').replace(/\s+/g, ' ').slice(0, 140) : '' };
+        }, 5000);
+        say('tycoon sonda: ' + JSON.stringify(s));
+      }
       if (!dentro) await sleep(2000);
     }
     return dentro;
@@ -880,7 +906,7 @@ async function jogarNegocio(page, log, minutos, alvoNome) {
     await esperarTycoon(Math.max(30000, preDeadline - Date.now()));
   }
   if (!dentro) await esperarTycoon(Math.max(0, preDeadline - Date.now()));
-  if (!dentro) { say('jogar: tycoon não abriu em4min (renderer do servidor)'); await safeFechar(); return { ok: null, motivo: 'nao-entrou' }; }
+  if (!dentro) { say('jogar: tycoon não abriu em10min (renderer do servidor) — ver sonda/console acima'); await safeFechar(); return { ok: null, motivo: 'nao-entrou' }; }
   say(`jogar: dentro do tycoon — ${minutos} min a servir`);
   await sleep(2500);
   for (const b of ['Continuar', 'OK', 'Avançar', 'Fechar']) await safeClick(b, 5000); // modais de tutorial
