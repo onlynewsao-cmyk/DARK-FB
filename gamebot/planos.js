@@ -811,6 +811,18 @@ async function jogarNegocio(page, log, minutos, alvoNome) {
     btns[0].click(); return 'ok';
   }, alvo || null);
 
+  // N-m14b: reafirmar os knobs do tycoon antes de abrir (o objeto pode ser recriado)
+  try {
+    const kn = await safeEv(() => {
+      const V = window.VNBPerformance;
+      if (!V) return 'sem-VNB';
+      try { if (V.setPreference) V.setPreference('minimo'); } catch (e) {}
+      try { if (V.useLight) V.useLight(); } catch (e) {}
+      try { Object.defineProperty(V, 'startupTimeout', { get: () => 900000, configurable: true }); } catch (e) {}
+      return 'ok';
+    }, 5000);
+    if (kn) say('jogar: knobs tycoon: ' + kn);
+  } catch {}
   let onde = await abrirEmpresas();
   if (onde !== 'ok') { say('jogar: ' + onde); await fecharTudo(page); return { ok: null, motivo: onde }; }
   let estado = 'sem-botoes';
