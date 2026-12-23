@@ -271,8 +271,25 @@ function decide(S, J, emp, th, cfg) {
   if (turnoTarefaPend && pode) return { acao: `TURNO · tarefa do dia "2 turnos" por fazer${premiosNota}`, exec: true };
   // P3 — EMPRESAS JOGÁVEIS antes do resto: meta diária do tycoon (+25%) por bater
   if (on('empresa') && emp && Array.isArray(emp.negocios)) {
-    const pend = emp.negocios.find((n) => n.jogavel && n.gerir && n.gerir.tycoonHoje != null && n.gerir.tycoonMax != null && Number(n.gerir.tycoonHoje) < Number(n.gerir.tycoonMax));
-    if (pend) return { acao: `EMPRESA · jogar "${pend.nome}" — tycoon hoje ${pend.gerir.tycoonHoje}% / ${pend.gerir.tycoonMax}%${premiosNota}`, exec: 'empresa-jogar', alvo: pend.nome };
+    // N-m14: (a) nunca-jogado conta (tycoonHoje/tycoonMax = null → JOGAR DO ZERO ✓);
+    // (b) prioridade a quem nunca jogou ("aprender do zero"), depois quem falta bater o limite
+    const candidatos = emp.negocios.filter((n) => {
+      if (!n.jogavel || !n.gerir) return false;
+      const th = n.gerir.tycoonHoje, tm = n.gerir.tycoonMax;
+      if (th == null && tm == null) return true;                       // do zero
+      if (th != null && tm != null) return Number(th) < Number(tm);    // falta bater o limite
+      return false;
+    });
+    candidatos.sort((a, b) => {
+      const az = (a.gerir.tycoonHoje == null) ? 0 : 1, bz = (b.gerir.tycoonHoje == null) ? 0 : 1;
+      return az - bz;                                                  // do-zero primeiro
+    });
+    const pend = candidatos[0];
+    if (pend) {
+      const th = pend.gerir.tycoonHoje, tm = pend.gerir.tycoonMax;
+      const rot = (th == null) ? 'do zero (nunca jogou)' : `tycoon hoje ${th}% / ${tm}%`;
+      return { acao: `EMPRESA · jogar "${pend.nome}" — ${rot}${premiosNota}`, exec: 'empresa-jogar', alvo: pend.nome };
+    }
   }
   // P4 — turnos (erg≥25 · fome≥25 · stress<95)
   if (on('turno') && temXY && t < tm && pode) return { acao: `TURNO · trabalhar (${S.turnos} hoje)${premiosNota}`, exec: true };
