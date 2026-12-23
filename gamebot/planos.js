@@ -1098,19 +1098,14 @@ async function jogarNegocio(page, log, minutos, alvoNome) {
               const out = {};
               try { out.tycoonAberto = typeof tycoonAberto === 'undefined' ? 'nao-existe' : (tycoonAberto ? ('obj jogo=' + (tycoonAberto.jogo ? 'sim' : 'nao')) : String(tycoonAberto)); } catch (e) { out.tycoonAberto = 'erro'; }
               try { out.TYCOON = typeof window.TYCOON === 'undefined' ? 'nao' : Object.keys(window.TYCOON).slice(0, 12); } catch (e) {}
-              // N-m14i: API do JOGO (tycoonAberto.jogo) — log DEDICADO sem corte
+              // N-m14i: API do JOGO — a função corre NA PÁGINA (sem `say`!): devolve strings
               try {
                 const j = (typeof tycoonAberto !== 'undefined' && tycoonAberto && tycoonAberto.jogo) ? tycoonAberto.jogo : null;
                 if (j) {
-                  const ks = Object.keys(j);
-                  say('tycoon JOGO keys(' + ks.length + '): ' + ks.join(','));
-                  try {
-                    const est = (typeof j.estado === 'function') ? j.estado() : j.estado;
-                    say('tycoon JOGO estado: ' + JSON.stringify(est).slice(0, 500));
-                  } catch (e) { say('tycoon JOGO estado erro: ' + String(e && e.message || e).slice(0, 80)); }
-                } else say('tycoon JOGO: sem-jogo');
-              } catch (e) { say('tycoon JOGO dump erro: ' + String(e && e.message || e).slice(0, 80)); }
-              try { out.jogo = (typeof tycoonAberto !== 'undefined' && tycoonAberto && tycoonAberto.jogo) ? 'tem' : 'sem'; } catch (e) { out.jogo = 'erro'; }
+                  out.jogoKeys = Object.keys(j).join(',');
+                  try { const e2 = (typeof j.estado === 'function') ? j.estado() : j.estado; out.jogoEstado = JSON.stringify(e2).slice(0, 600); } catch (e) { out.jogoEstado = 'erro:' + String(e && e.message || e).slice(0, 80); }
+                } else { out.jogoKeys = 'sem-jogo'; }
+              } catch (e) { out.jogoKeys = 'dump-erro:' + String(e && e.message || e).slice(0, 60); }
               try {
                 const el = document.querySelector('#tycoon');
                 out.el = el ? (el.tagName + '.' + String(el.className || '').slice(0, 40) + ' :: ' + (el.innerText || '').replace(/\s+/g, ' ').slice(0, 200)) : 'sem-#tycoon';
@@ -1122,7 +1117,11 @@ async function jogarNegocio(page, log, minutos, alvoNome) {
               } catch (e) {}
               return out;
             }, 6000);
-            if (est) say('tycoon motor: ' + JSON.stringify(est).slice(0, 620));
+            if (est) {
+              say('tycoon motor: ' + JSON.stringify(est).slice(0, 620));
+              if (est.jogoKeys) say('tycoon JOGO keys: ' + String(est.jogoKeys).slice(0, 400));
+              if (est.jogoEstado) say('tycoon JOGO estado: ' + String(est.jogoEstado).slice(0, 600));
+            }
           } catch (e) {}
         }
       } catch (e) { say('jogar: tick erro ' + String(e && e.message || e).slice(0, 60)); }
