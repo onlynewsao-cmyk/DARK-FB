@@ -1108,9 +1108,15 @@ async function jogarNegocio(page, log, minutos, alvoNome) {
                   try {
                     const Q = window.TYCOON && window.TYCOON.QUADRADOS;
                     if (Q) {
-                      const ks = Object.keys(Q);
-                      out.quad = 'keys(' + ks.length + '):' + ks.slice(0, 8).join(',') + ' || amostra:' + JSON.stringify(Q[ks[0]] || Q).slice(0, 300);
+                      // LAYOUT COMPLETO: id|nome|x|y de cada tile (45) — para achar balcão/fogão/mesas
+                      const linhas = Object.keys(Q).map((k) => {
+                        const t = Q[k] || {};
+                        return (t.id || k) + ':' + (t.nome || '?') + '@' + (t.x != null ? t.x : '?') + ',' + (t.y != null ? t.y : '?') + (t.mesa ? 'M' : '') + (t.balcao || t.balcão ? 'B' : '') + (t.fogao ? 'F' : '');
+                      });
+                      out.quad = linhas.join(' | ').slice(0, 900);
                     } else out.quad = 'sem-QUADRADOS';
+                    // chaves do estado (para achar a posição do personagem)
+                    try { const e3 = (typeof j.estado === 'function') ? j.estado() : j.estado; out.estadoKeys = e3 && typeof e3 === 'object' ? Object.keys(e3).join(',') : typeof e3; } catch (e) {}
                     const P = window.TYCOON && window.TYCOON.PRATOS;
                     if (P) out.pratos = 'keys:' + Object.keys(P).slice(0, 8).join(',') + ' || ' + JSON.stringify(P).slice(0, 200);
                   } catch (e) { out.quad = 'erro:' + String(e && e.message || e).slice(0, 60); }
@@ -1141,7 +1147,8 @@ async function jogarNegocio(page, log, minutos, alvoNome) {
               if (est.jogoEstado) say('tycoon JOGO estado: ' + String(est.jogoEstado).slice(0, 900));
               if (est.passo && est.passo !== ' | -') say('tycoon TUTORIAL: ' + est.passo);
               if (est.dica && est.dica !== '-') say('tycoon DICA: ' + est.dica.slice(0, 200));
-              if (est.quad) say('tycoon QUADRADOS: ' + String(est.quad).slice(0, 500));
+              if (est.quad) say('tycoon LAYOUT: ' + String(est.quad).slice(0, 950));
+              if (est.estadoKeys) say('tycoon estado keys: ' + String(est.estadoKeys).slice(0, 300));
               if (est.pratos) say('tycoon PRATOS: ' + String(est.pratos).slice(0, 300));
             }
           } catch (e) {}
