@@ -1145,7 +1145,7 @@ async function jogarNegocio(page, log, minutos, alvoNome) {
             [1, 0], [-1, 0], [0, 1], [0, -1],   // os eixos
           ];
           tentDir++;
-          if (tentDir > 3) { dirIdx = (dirIdx + 1) % cands.length; tentDir = 0; } // sem mudança → a próxima
+          if (tentDir > 6) { dirIdx = (dirIdx + 1) % cands.length; tentDir = 0; } // N-m14t: persistência — as mesas distantes precisam de mais arrastos
           const [ux, uy] = cands[dirIdx];
           const lenD = Math.hypot(ux, uy) || 1;
           const arr = 280;
