@@ -1116,7 +1116,8 @@ async function jogarNegocio(page, log, minutos, alvoNome) {
                         const t = Q[k] || {};
                         return (t.id || k) + ':' + (t.nome || '?') + '@' + (t.x != null ? t.x : '?') + ',' + (t.y != null ? t.y : '?') + (t.mesa ? 'M' : '') + (t.balcao || t.balcão ? 'B' : '') + (t.fogao ? 'F' : '');
                       });
-                      out.quad = linhas.join(' | ').slice(0, 900);
+                      out.quadA = linhas.slice(0, 23).join(' | ');
+                      out.quadB = linhas.slice(23).join(' | ');
                     } else out.quad = 'sem-QUADRADOS';
                     // chaves do estado (para achar a posição do personagem)
                     try { const e3 = (typeof j.estado === 'function') ? j.estado() : j.estado; out.estadoKeys = e3 && typeof e3 === 'object' ? Object.keys(e3).join(',') : typeof e3; } catch (e) {}
@@ -1150,7 +1151,8 @@ async function jogarNegocio(page, log, minutos, alvoNome) {
               if (est.jogoEstado) say('tycoon JOGO estado: ' + String(est.jogoEstado).slice(0, 900));
               if (est.passo && est.passo !== ' | -') say('tycoon TUTORIAL: ' + est.passo);
               if (est.dica && est.dica !== '-') say('tycoon DICA: ' + est.dica.slice(0, 200));
-              if (est.quad) say('tycoon LAYOUT: ' + String(est.quad).slice(0, 950));
+              if (est.quadA) say('tycoon LAYOUT A: ' + String(est.quadA).slice(0, 950));
+              if (est.quadB) say('tycoon LAYOUT B: ' + String(est.quadB).slice(0, 950));
               if (est.estadoKeys) say('tycoon estado keys: ' + String(est.estadoKeys).slice(0, 300));
               if (est.movKeys) say('tycoon MOV keys: ' + String(est.movKeys).slice(0, 300));
               if (est.pratos) say('tycoon PRATOS: ' + String(est.pratos).slice(0, 300));
