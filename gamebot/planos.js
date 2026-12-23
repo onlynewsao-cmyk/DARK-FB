@@ -1103,6 +1103,17 @@ async function jogarNegocio(page, log, minutos, alvoNome) {
                 const j = (typeof tycoonAberto !== 'undefined' && tycoonAberto && tycoonAberto.jogo) ? tycoonAberto.jogo : null;
                 if (j) {
                   out.jogoKeys = Object.keys(j).join(',');
+                  // N-m14k: MAPA — TYCOON.QUADRADOS (o chão) e PRATOS (as comidas) para
+                  // achar o BALCÃO (a dica manda: "fica ao pé do balcão para sentar")
+                  try {
+                    const Q = window.TYCOON && window.TYCOON.QUADRADOS;
+                    if (Q) {
+                      const ks = Object.keys(Q);
+                      out.quad = 'keys(' + ks.length + '):' + ks.slice(0, 8).join(',') + ' || amostra:' + JSON.stringify(Q[ks[0]] || Q).slice(0, 300);
+                    } else out.quad = 'sem-QUADRADOS';
+                    const P = window.TYCOON && window.TYCOON.PRATOS;
+                    if (P) out.pratos = 'keys:' + Object.keys(P).slice(0, 8).join(',') + ' || ' + JSON.stringify(P).slice(0, 200);
+                  } catch (e) { out.quad = 'erro:' + String(e && e.message || e).slice(0, 60); }
                   try { const e2 = (typeof j.estado === 'function') ? j.estado() : j.estado; out.jogoEstado = JSON.stringify(e2).slice(0, 900); } catch (e) { out.jogoEstado = 'erro:' + String(e && e.message || e).slice(0, 80); }
                   // N-m14j: TUTORIAL — o texto do passo actual + a dica (é isso que manda no 'do zero')
                   try {
@@ -1130,6 +1141,8 @@ async function jogarNegocio(page, log, minutos, alvoNome) {
               if (est.jogoEstado) say('tycoon JOGO estado: ' + String(est.jogoEstado).slice(0, 900));
               if (est.passo && est.passo !== ' | -') say('tycoon TUTORIAL: ' + est.passo);
               if (est.dica && est.dica !== '-') say('tycoon DICA: ' + est.dica.slice(0, 200));
+              if (est.quad) say('tycoon QUADRADOS: ' + String(est.quad).slice(0, 500));
+              if (est.pratos) say('tycoon PRATOS: ' + String(est.pratos).slice(0, 300));
             }
           } catch (e) {}
         }
