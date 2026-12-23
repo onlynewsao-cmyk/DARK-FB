@@ -71,8 +71,10 @@ router.put('/accounts/:id', async (req, res) => {
 // PUT /accounts/:id/config { acoes:[{id,on,intervaloMin}…], limites:{…} }
 router.put('/accounts/:id/config', async (req, res) => {
   try {
-    const { acoes, limites } = req.body || {};
+    const { acoes, limites, focoTycoon } = req.body || {};
     const cfg = {};
+    // N-m14h: foco do tycoon (o negócio que o decide joga primeiro até ao limite)
+    if (typeof focoTycoon === 'string' && focoTycoon.trim()) cfg.focoTycoon = focoTycoon.trim().slice(0, 120);
     if (Array.isArray(acoes)) {
       // sanea: só ids conhecidos, on booleano, intervaloMin >=0 — e PRESERVA a ordem recebida
       cfg.acoes = acoes
