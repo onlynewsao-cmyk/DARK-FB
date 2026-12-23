@@ -1349,6 +1349,18 @@ async function runCycle() {
           pushFeed(`${acc.name} · página assentou em ${Math.round((Date.now() - tw0) / 1000)}s (ping ${ping}ms)`);
         } catch {}
         // N-m14: NÃO limpar SW/caches — é a cache que guarda os .glb.gz do tycoon; sem ela cada tentativa re-descarrega os modelos e aborta. As URLs do jogo são versionadas (?v=hash) → cache é seguro.
+        // N-m14b: CONTROLOS DO JOGO — o startupTimeout (120s!) aborta os .glb no servidor
+        // lento (ERR_ABORTED). Sobe para15min + modo leve persistido (640x360, menos gente).
+        try {
+          await page.evaluate(() => {
+            const V = window.VNBPerformance;
+            if (!V) return 'sem-VNBPerformance';
+            try { if (V.setPreference) V.setPreference('minimo'); } catch (e) {}
+            try { if (V.useLight) V.useLight(); } catch (e) {}
+            try { Object.defineProperty(V, 'startupTimeout', { get: () => 900000, configurable: true }); } catch (e) {}
+            return 'ok:' + (V.settings && V.settings.name);
+          }).then((r) => pushFeed(`${acc.name} · tycoon knobs: ${r}`)).catch(() => {});
+        } catch {}
         await sleep(2500);
 
         const S = await readState(page);
