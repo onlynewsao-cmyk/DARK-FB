@@ -892,12 +892,9 @@ async function jogarNegocio(page, log, minutos, alvoNome) {
     await safeClick('Tentar novamente', 6000);
     await sleep(3000);
   }
-  for (const lbl of ['Entrar na cantina', 'Entrar na discoteca', 'Entrar no salão', 'Entrar na loja', 'Entrar e gerir']) {
-    if (Date.now() > preDeadline) break;
-    if (await safeClick(lbl)) break;
-  }
-  await sleep(1000);
-  await safeClick('Sim'); await sleep(1200);
+  // N-m14f: REMOVIDO o ciclo de rótulos "Entrar…" aqui — correva ANTES de o detalhe
+  // abrir (5x7s =35s perdidos na lista) e a rota do cartão já tem o seu próprio
+  // Entrar (data-g="tycoon" + rótulos) mais abaixo.
   // ── ENTRAR:1) directo (span «Jogar» → abrirTycoon);2) fallback PROVADO à mão:
   //    cartão → detalhe → «Entrar na discoteca»;3) espera total até4min ──
   let dentro = false;
