@@ -798,6 +798,7 @@ async function jogarNegocio(page, log, minutos, alvoNome) {
                 return 'sem:' + JSON.stringify(todos.map(e => n(e.innerText).replace(/\n/g, ' ').slice(0, 44)).slice(0, 6));
               }, alvo).catch((e) => 'erro:' + String(e && e.message || e).slice(0, 50));
               say('jogar: cartão clicado já → ' + rT);
+              if (String(rT).startsWith('ok')) return 'ok-cartao';
             }
             return 'ok';
           }
@@ -862,12 +863,11 @@ async function jogarNegocio(page, log, minutos, alvoNome) {
     if (kn) say('jogar: knobs tycoon: ' + kn);
   } catch {}
   let onde = await abrirEmpresas(alvoNome);
-  if (onde !== 'ok') { say('jogar: ' + onde); await fecharTudo(page); return { ok: null, motivo: onde }; }
-  let estado = 'sem-botoes';
-  // N-m14e: UMA tentativa rápida só — a lista do TELEMÓVEL não tem botões "Jogar"
-  // (só cartões tocáveis) e a app fecha-se sozinha em ~60s; a tentativa longa
-  // (4x) fazia a lista desaparecer antes de chegar ao cartão.
-  {
+  if (onde !== 'ok' && onde !== 'ok-cartao') { say('jogar: ' + onde); await fecharTudo(page); return { ok: null, motivo: onde }; }
+  // N-m14g: 'ok-cartao' = o cartão do alvo JÁ foi clicado (a lista fecha-se sozinha)
+  // → salta a fase clickJogar (que dava 'sem-botoes' e morria em 'sem-jogar')
+  let estado = onde === 'ok-cartao' ? 'ok' : 'sem-botoes';
+  if (estado !== 'ok') {
     await sleep(1200);
     const rJ = await Promise.race([
       clickJogar(alvoNome),
