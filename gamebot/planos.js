@@ -891,22 +891,30 @@ async function jogarNegocio(page, log, minutos, alvoNome) {
     page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') anota('console:' + m.type(), m.text()); });
     page.on('pageerror', (e) => anota('pageerror', e && e.message || e));
     page.on('requestfailed', (r) => anota('reqfalhou', (r.url() || '').slice(-90) + ' ' + ((r.failure() || {}).errorText || '')));
+    page.on('crash', () => { try { say('💥 PÁGINA CRASHOU (renderer morreu)'); } catch (e) {} });
+    page.on('close', () => { try { say('🔒 página fechada'); } catch (e) {} });
   }
   let sondaA = 0;
   const esperarTycoon = async (msTotal) => {
     const fim = Date.now() + msTotal;
     while (Date.now() < fim && !dentro) {
       dentro = await safeEv(() => !!document.querySelector('#tycoon'), 5000) === true;
-      if (Date.now() - sondaA > 60000) {
+      if (Date.now() - sondaA > 45000) {
         sondaA = Date.now();
-        const s = await safeEv(() => {
-          const t = document.querySelector('#tycoon');
-          const c = t && t.querySelector('canvas');
-          let gl = 'nao';
-          try { const d = document.createElement('canvas'); gl = (d.getContext('webgl2') || d.getContext('webgl')) ? 'sim' : 'nao'; } catch (e) { gl = 'erro:' + String(e).slice(0, 40); }
-          return { tem: !!t, canvas: !!c, px: c ? (c.width + 'x' + c.height) : '-', gl, filhos: t ? t.querySelectorAll('*').length : 0, txt: t ? (t.innerText || '').replace(/\s+/g, ' ').slice(0, 140) : '' };
-        }, 5000);
-        say('tycoon sonda: ' + JSON.stringify(s));
+        const s = await Promise.race([
+          page.evaluate(() => {
+            let vivo;
+            try { vivo = document.readyState; } catch (e) { return { vivo: 'MORTA' }; }
+            const t = document.querySelector('#tycoon');
+            const car = document.querySelector('#tyCarregar');
+            let webgl = 'sem-funcao';
+            try { webgl = (typeof temWebGL === 'function') ? (temWebGL() ? 'sim' : 'NAO-WebGL2') : 'sem-funcao'; } catch (e) { webgl = 'erro:' + String(e).slice(0, 30); }
+            const aberto = (typeof tycoonAberto !== 'undefined') ? !!tycoonAberto : 'sem-var';
+            return { vivo, temTycoon: !!t, carregar: car ? (car.innerText || '').replace(/\s+/g, ' ').slice(0, 90) : '-', webgl, aberto };
+          }),
+          new Promise((r) => setTimeout(() => r({ vivo: 'TIMEOUT-sonde' }), 4500)),
+        ]);
+        say('tycoon sonda2: ' + JSON.stringify(s));
       }
       if (!dentro) await sleep(2000);
     }
