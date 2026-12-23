@@ -1086,7 +1086,7 @@ async function jogarNegocio(page, log, minutos, alvoNome) {
           drag(cx, cy, cx + r.dx, cy + r.dy, r.ms),
           new Promise((r2) => setTimeout(() => r2('drag-timeout'), 14000)),
         ]);
-        if (tick % 6 === 0) { await ev(() => { for (const t2 of ['Continuar', 'OK', 'Avançar']) { const el = [...document.querySelectorAll('button, [role=button], div, span')].filter(e => e.offsetParent !== null && (e.innerText || '').trim() === t2)[0]; if (el) el.click(); } return true; }, 4000); }
+        if (tick % 4 === 0) { await ev(() => { for (const t2 of ['Comprar', 'Comprar agora', 'Confirmar', 'Sim', 'Continuar', 'OK', 'Avançar']) { const el = [...document.querySelectorAll('button, [role=button], div, span')].filter(e => e.offsetParent !== null && (e.innerText || '').trim() === t2)[0]; if (el) { el.click(); return true; } } return true; }, 4000); }
         if (tick % 5 === 0) {
           try {
             const tc2 = await Promise.race([lerTycoon(), new Promise((r3) => setTimeout(() => r3(null), 6000))]);
@@ -1112,12 +1112,11 @@ async function jogarNegocio(page, log, minutos, alvoNome) {
                     const Q = window.TYCOON && window.TYCOON.QUADRADOS;
                     if (Q) {
                       // LAYOUT COMPLETO: id|nome|x|y de cada tile (45) — para achar balcão/fogão/mesas
-                      const linhas = Object.keys(Q).map((k) => {
-                        const t = Q[k] || {};
-                        return (t.id || k) + ':' + (t.nome || '?') + '@' + (t.x != null ? t.x : '?') + ',' + (t.y != null ? t.y : '?') + (t.mesa ? 'M' : '') + (t.balcao || t.balcão ? 'B' : '') + (t.fogao ? 'F' : '');
-                      });
-                      out.quadA = linhas.slice(0, 23).join(' | ');
-                      out.quadB = linhas.slice(23).join(' | ');
+                      const rel = Object.keys(Q).map((k) => ({ k, t: Q[k] || {} }))
+                        .filter(({ t }) => t.preco != null || t.estacao || t.balcao || t.fogao || /balc|fog|caixa|compra|quadrado/i.test(String(t.nome || '') + String(t.id || '')))
+                        .map(({ t }) => (t.id || '?') + ':' + (t.nome || '?') + '@' + (t.x != null ? t.x : '?') + ',' + (t.y != null ? t.y : '?') + (t.preco != null ? '$' + t.preco : '') + (t.estacao ? '[' + t.estacao + ']' : ''));
+                      out.quadA = 'relevantes(' + rel.length + '): ' + rel.slice(0, 10).join(' | ');
+                      out.quadB = rel.slice(10, 20).join(' | ');
                     } else out.quad = 'sem-QUADRADOS';
                     // chaves do estado (para achar a posição do personagem)
                     try { const e3 = (typeof j.estado === 'function') ? j.estado() : j.estado; out.estadoKeys = e3 && typeof e3 === 'object' ? Object.keys(e3).join(',') : typeof e3; } catch (e) {}
