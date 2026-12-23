@@ -843,22 +843,16 @@ async function jogarNegocio(page, log, minutos, alvoNome) {
   let onde = await abrirEmpresas();
   if (onde !== 'ok') { say('jogar: ' + onde); await fecharTudo(page); return { ok: null, motivo: onde }; }
   let estado = 'sem-botoes';
-  for (let att = 0; att < 4 && estado !== 'ok'; att++) {
-    if (att > 0) { // reabre a lista de raiz e tenta outra vez
-      onde = await abrirEmpresas();
-      if (onde !== 'ok') continue;
-    }
-    await sleep(att === 0 ? 2500 : 1500);
-    for (let i = 0; i < 5 && estado !== 'ok'; i++) {
-      const rJ = await Promise.race([
-        clickJogar(alvoNome),
-        new Promise((x) => setTimeout(() => x('timeout'), 8000)),
-      ]);
-      // timeout = o clique foi ENVIADO mas o handler do jogo bloqueou o retorno
-      estado = rJ === 'timeout' ? 'ok' : rJ;
-      if (estado !== 'ok') await sleep(1500);
-    }
-    if (estado === 'sem-alvo') break; // o negócio pedido não tem minijogo — não insiste
+  // N-m14e: UMA tentativa rápida só — a lista do TELEMÓVEL não tem botões "Jogar"
+  // (só cartões tocáveis) e a app fecha-se sozinha em ~60s; a tentativa longa
+  // (4x) fazia a lista desaparecer antes de chegar ao cartão.
+  {
+    await sleep(1200);
+    const rJ = await Promise.race([
+      clickJogar(alvoNome),
+      new Promise((x) => setTimeout(() => x('timeout'), 5000)),
+    ]);
+    estado = rJ === 'timeout' ? 'ok' : rJ;
   }
   if (estado !== 'ok') {
     const msg = estado === 'sem-alvo'
@@ -949,7 +943,7 @@ async function jogarNegocio(page, log, minutos, alvoNome) {
     }
     return dentro;
   };
-  await esperarTycoon(12000);
+  await esperarTycoon(3000); // N-m14e: curta — a lista do telemóvel fecha-se; vai direto ao cartão
   if (!dentro && alvoNome) {
     say('jogar: directo não abriu — tenta cartão → detalhe → Entrar');
     const rCard = await page.evaluate((alvo) => {
