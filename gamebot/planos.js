@@ -1160,10 +1160,10 @@ async function jogarNegocio(page, log, minutos, alvoNome) {
           // directo: X = (Sx/s + 2*Sy/s)/2 com Sy o dyT2 (down+) e a convenção Sy=-s(X+Y)/2
           // → X+Y = -2*dyT2/s ; X-Y = dxT2/s → X = (dxT2/s - 2*dyT2/s)/2 ... ver comentário
           const sx = dxT2 / ISO_S, sy = dyT2 / ISO_S;
-          // sx = X - Y ; sy = -(X + Y)/2 → X = (sx - 2*sy)/2*?  → X = (sx +2*(-sy))/2?  resolver:
           // X - Y = sx ; X + Y = -2*sy → X = (sx - 2*sy)/2 ; Y = (-sx - 2*sy)/2
-          posM[0] += (sx - 2 * sy) / 2;
-          posM[1] += (-sx - 2 * sy) / 2;
+          // N-m14s: amortecido (o arrasto real é menor que o comandado) + CLAMP à sala
+          posM[0] = Math.max(-15, Math.min(14, posM[0] + (sx - 2 * sy) / 2 * 0.5));
+          posM[1] = Math.max(-3, Math.min(13, posM[1] + (-sx - 2 * sy) / 2 * 0.5));
           if (tick % 6 === 0) say(`servo[${fase}]: pos≈(${posM[0].toFixed(1)},${posM[1].toFixed(1)}) alvo=(${alvo[0]},${alvo[1]}) dir=${dirIdx}`);
 
         }
