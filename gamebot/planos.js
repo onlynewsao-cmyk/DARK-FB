@@ -767,7 +767,24 @@ async function jogarNegocio(page, log, minutos, alvoNome) {
         page.evaluate(() => document.body.innerText).catch(() => ''),
         new Promise((r) => setTimeout(() => r(''), 6000)),
       ]) || '';
-      if (t.includes('OS TEUS NEGÓCIOS')) return 'ok';
+      if (t.includes('OS TEUS NEGÓCIOS')) {
+        // N-m14d: o header aparece ANTES dos cartões — o render depende do fetch
+        // resolver e, no servidor, o main thread saturado atrasa-o → espera-os (até90s)
+        for (let c = 0; c < 30; c++) {
+          const rC = await Promise.race([
+            page.evaluate(() => {
+              const n = (s) => (s || '').replace(/\s+/g, ' ').trim();
+              return [...document.querySelectorAll('[data-emp], [data-neg], li, .card, article, [class*=emp], [class*=neg]')]
+                .filter(e => e.offsetParent !== null && n(e.innerText).length > 3 && n(e.innerText).length < 220).length;
+            }).catch(() => 0),
+            new Promise((r2) => setTimeout(() => r2(0), 4000)),
+          ]);
+          if (rC > 0) { say(`jogar: ${rC} cartão(ões) prontos ✓`); return 'ok'; }
+          await sleep(3000);
+        }
+        say('jogar: header ok mas SEM cartões em90s');
+        return 'ok';
+      }
       // erro transitório do jogo no carregamento ("Não foi possível carregar os
       // negócios") — clica "Tentar novamente" e continua à espera
       if (t.includes('Não foi possível') && t.includes('Tentar novamente')) {
