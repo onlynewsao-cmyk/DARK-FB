@@ -1103,7 +1103,14 @@ async function jogarNegocio(page, log, minutos, alvoNome) {
                 const j = (typeof tycoonAberto !== 'undefined' && tycoonAberto && tycoonAberto.jogo) ? tycoonAberto.jogo : null;
                 if (j) {
                   out.jogoKeys = Object.keys(j).join(',');
-                  try { const e2 = (typeof j.estado === 'function') ? j.estado() : j.estado; out.jogoEstado = JSON.stringify(e2).slice(0, 600); } catch (e) { out.jogoEstado = 'erro:' + String(e && e.message || e).slice(0, 80); }
+                  try { const e2 = (typeof j.estado === 'function') ? j.estado() : j.estado; out.jogoEstado = JSON.stringify(e2).slice(0, 900); } catch (e) { out.jogoEstado = 'erro:' + String(e && e.message || e).slice(0, 80); }
+                  // N-m14j: TUTORIAL — o texto do passo actual + a dica (é isso que manda no 'do zero')
+                  try {
+                    const g = (s) => { const el = document.querySelector(s); return el ? (el.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 200) : '-'; };
+                    out.passo = g('#tyPassoN') + ' | ' + g('#tyPassoT');
+                    out.dica = g('#tyDica');
+                    out.bolso = g('#tyBolso');
+                  } catch (e) {}
                 } else { out.jogoKeys = 'sem-jogo'; }
               } catch (e) { out.jogoKeys = 'dump-erro:' + String(e && e.message || e).slice(0, 60); }
               try {
@@ -1120,7 +1127,9 @@ async function jogarNegocio(page, log, minutos, alvoNome) {
             if (est) {
               say('tycoon motor: ' + JSON.stringify(est).slice(0, 620));
               if (est.jogoKeys) say('tycoon JOGO keys: ' + String(est.jogoKeys).slice(0, 400));
-              if (est.jogoEstado) say('tycoon JOGO estado: ' + String(est.jogoEstado).slice(0, 600));
+              if (est.jogoEstado) say('tycoon JOGO estado: ' + String(est.jogoEstado).slice(0, 900));
+              if (est.passo && est.passo !== ' | -') say('tycoon TUTORIAL: ' + est.passo);
+              if (est.dica && est.dica !== '-') say('tycoon DICA: ' + est.dica.slice(0, 200));
             }
           } catch (e) {}
         }
