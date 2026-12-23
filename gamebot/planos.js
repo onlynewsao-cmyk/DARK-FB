@@ -908,7 +908,7 @@ async function jogarNegocio(page, log, minutos, alvoNome) {
             const t = document.querySelector('#tycoon');
             const car = document.querySelector('#tyCarregar');
             let webgl = 'sem-funcao';
-            try { webgl = (typeof temWebGL === 'function') ? (temWebGL() ? 'sim' : 'NAO-WebGL2') : 'sem-funcao'; } catch (e) { webgl = 'erro:' + String(e).slice(0, 30); }
+            try { webgl = (typeof temWebGL === 'function') ? 'funcao-existe' : 'sem-funcao'; } catch (e) { webgl = 'erro'; } // NÃO chamar temWebGL() aqui: cria contexto WebGL e trava a página
             const aberto = (typeof tycoonAberto !== 'undefined') ? !!tycoonAberto : 'sem-var';
             return { vivo, temTycoon: !!t, carregar: car ? (car.innerText || '').replace(/\s+/g, ' ').slice(0, 90) : '-', webgl, aberto };
           }),
