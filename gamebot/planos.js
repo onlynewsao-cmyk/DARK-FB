@@ -1095,10 +1095,12 @@ async function jogarNegocio(page, log, minutos, alvoNome) {
         } else {
           const alvo = /levar|leva|mesa/i.test(dicaAgora) ? [-1.3, 3.6] : [3, 9.9];
           const ix = alvo[0], iy = alvo[1]; // da origem estimada (0,0)
+          // ISO2:1 com o y INVERTIDO — calibrado pela foto do utilizador: o balcão
+          // (gasosa@3,9.9) aparece em CIMA-ESQUERDA → screenY ∝ -(x+y)/2
           const cands = [
-            [ix - iy, (ix + iy) / 2],           // palpite ISO2:1
-            [-(ix - iy), -((ix + iy) / 2)],     // oposto
-            [iy, -ix], [-iy, ix],               // as rotações90/270
+            [ix - iy, -(ix + iy) / 2],          // palpite ISO (a câmara vê do outro lado)
+            [-(ix - iy), (ix + iy) / 2],        // oposto
+            [-iy, ix], [iy, -ix],               // as rotações90/270
             [1, 0], [-1, 0], [0, 1], [0, -1],   // os eixos
           ];
           tentDir++;
@@ -1112,7 +1114,7 @@ async function jogarNegocio(page, log, minutos, alvoNome) {
           ]);
           if (tick % 6 === 0) say(`servo: dica="${dicaAgora.slice(0, 40)}" dir=${dirIdx} tent=${tentDir}`);
         }
-        if (tick % 4 === 0) { await ev(() => { for (const t2 of ['Comprar', 'Comprar agora', 'Confirmar', 'Sim', 'Continuar', 'OK', 'Avançar']) { const el = [...document.querySelectorAll('button, [role=button], div, span')].filter(e => e.offsetParent !== null && (e.innerText || '').trim() === t2)[0]; if (el) { el.click(); return true; } } return true; }, 4000); }
+        if (tick % 4 === 0) { await ev(() => { const n = (s) => (s || '').replace(/\s+/g, ' ').trim(); for (const t2 of ['Comprar', 'Confirmar', 'Sim', 'Continuar', 'OK', 'Avançar']) { const el = [...document.querySelectorAll('button, [role=button], div, span')].filter(e => e.offsetParent !== null && n(e.innerText) === t2)[0] || [...document.querySelectorAll('button, [role=button]')].filter(e => e.offsetParent !== null && n(e.innerText).startsWith(t2) && n(e.innerText).length <= 40)[0]; if (el) { el.click(); return true; } } return true; }, 4000); }
         if (tick % 5 === 0) {
           try {
             const tc2 = await Promise.race([lerTycoon(), new Promise((r3) => setTimeout(() => r3(null), 6000))]);
