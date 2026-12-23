@@ -1071,7 +1071,7 @@ async function jogarNegocio(page, log, minutos, alvoNome) {
 
   const servir = async () => {
     let tick = 0, recolheus = 0;
-    let dicaAntes = '', tentDir = 0, dirIdx = 0, sigAntes = ''; // N-m14m/n: o servo de direcção
+    let dicaAntes = '', tentDir = 0, dirIdx = 0, sigAntes = '', fase = 'balcao'; // N-m14m/n: servo + fases
     while (Date.now() < fim && !crashed) {
       const aberto = await ev(() => !!document.querySelector('#tycoon'));
       if (aberto === false) break; // resposta clara: o minigame terminou
@@ -1095,13 +1095,27 @@ async function jogarNegocio(page, log, minutos, alvoNome) {
           const e5 = await ev(() => { const j2 = (typeof tycoonAberto !== 'undefined' && tycoonAberto && tycoonAberto.jogo); if (!j2) return null; const st2 = (typeof j2.estado === 'function') ? j2.estado() : j2.estado; return st2 ? [st2.caixa, st2.servidos, (st2.pago && st2.pago.gasosa) || 0] : null; }, 3000);
           if (Array.isArray(e5)) {
             const sig = e5.join('/');
-            if (sig !== sigAntes) { if (sigAntes) { say('tycoon SINAL mudou: ' + sigAntes + ' → ' + sig + ' — direcção TRAVADA ✓'); tentDir = 0; /* mantém a direcção */ } sigAntes = sig; }
+            if (sig !== sigAntes) {
+              if (sigAntes) {
+                const [cA, sA, pA] = sigAntes.split('/').map(Number);
+                const [cB, sB, pB] = e5;
+                say('tycoon SINAL: ' + sigAntes + ' → ' + sig);
+                if (pB > pA) { fase = 'entrega'; say('tycoon FASE → ENTREGA (a busca feita — levar à mesa2)'); tentDir = 0; }
+                else if (sB > sA) { fase = 'balcao'; say('tycoon FASE → BALCÃO (serviu! próximo cliente)'); tentDir = 0; }
+                else tentDir = 0; // o dinheiro mudou — mantém a direcção
+              }
+              sigAntes = sig;
+            }
           }
         } catch (e) {}
         if (/comprar|quadrado/i.test(dicaAgora)) {
           if (tick % 4 === 0) say('dica=PARAR (comprar) — a ficar no quadrado');
         } else {
-          const alvo = /levar|leva|mesa/i.test(dicaAgora) ? [-1.3, 3.6] : [3, 9.9];
+          // N-m14n: MÁQUINA DE FASES — a única mesa COMPRADA é a mesa2 (-4.6,7);
+          // a mesa3 é quadrado de compra ($40), não serve. A fase muda pelo SINAL:
+          // o pagamento (pago.gasosa) = a busca feita → ENTREGA na mesa2;
+          // servidos a mudar → volta a BALCÃO (o próximo cliente).
+          const alvo = (fase === 'entrega' || /levar|leva|mesa/i.test(dicaAgora)) ? [-4.6, 7] : [3, 9.9];
           const ix = alvo[0], iy = alvo[1]; // da origem estimada (0,0)
           // ISO2:1 com o y INVERTIDO — calibrado pela foto do utilizador: o balcão
           // (gasosa@3,9.9) aparece em CIMA-ESQUERDA → screenY ∝ -(x+y)/2
@@ -1120,7 +1134,7 @@ async function jogarNegocio(page, log, minutos, alvoNome) {
             drag(cx, cy, cx + Math.round(ux / lenD * arr), cy + Math.round(uy / lenD * arr), 3500),
             new Promise((r2) => setTimeout(() => r2('drag-timeout'), 14000)),
           ]);
-          if (tick % 6 === 0) say(`servo: dica="${dicaAgora.slice(0, 40)}" dir=${dirIdx} tent=${tentDir}`);
+          if (tick % 6 === 0) say(`servo[${fase}]: dica="${dicaAgora.slice(0, 34)}" dir=${dirIdx} tent=${tentDir}`);
         }
         if (tick % 4 === 0) { await ev(() => { const n = (s) => (s || '').replace(/\s+/g, ' ').trim(); for (const t2 of ['Comprar', 'Confirmar', 'Sim', 'Continuar', 'OK', 'Avançar']) { const el = [...document.querySelectorAll('button, [role=button], div, span')].filter(e => e.offsetParent !== null && n(e.innerText) === t2)[0] || [...document.querySelectorAll('button, [role=button]')].filter(e => e.offsetParent !== null && n(e.innerText).startsWith(t2) && n(e.innerText).length <= 40)[0]; if (el) { el.click(); return true; } } return true; }, 4000); }
         if (tick % 5 === 0) {
