@@ -731,7 +731,7 @@ async function jogarNegocio(page, log, minutos, alvoNome) {
     if (el) { (el.closest('button') || el).click(); return true; } return false;
   }, t);
   // abre Empresas com confirmação da secção (o ecrã pode ficar em branco após o Gerir)
-  const abrirEmpresas = async () => {
+  const abrirEmpresas = async (alvo) => {
     await Promise.race([fecharTudo(page).catch(() => {}), new Promise((r) => setTimeout(r, 20000))]);
     // N-m13: DIRECTO por JS — o jogo expõe a global abrirTelemovel(appId) e a app
     // 'empresas' está registada na grelha (telemovel.js). Muito mais fiável do que
@@ -779,7 +779,28 @@ async function jogarNegocio(page, log, minutos, alvoNome) {
             }).catch(() => 0),
             new Promise((r2) => setTimeout(() => r2(0), 4000)),
           ]);
-          if (rC > 0) { say(`jogar: ${rC} cartão(ões) prontos ✓`); return 'ok'; }
+          if (rC > 0) {
+            say(`jogar: ${rC} cartão(ões) prontos ✓`);
+            // N-m14g: a lista do telemóvel fecha-se sozinha em ~30-60s — clica o
+            // cartão do alvo NO INSTANTE em que os cartões aparecem
+            if (alvo) {
+              const rT = await page.evaluate((alvo) => {
+                const n = (s) => (s || '').replace(/\s+/g, ' ').trim();
+                const todos = [...document.querySelectorAll('[data-emp], [data-neg], li, .card, article, [class*=emp], [class*=neg]')]
+                  .filter(e => e.offsetParent !== null && n(e.innerText).length > 3 && n(e.innerText).length < 220);
+                const partes = String(alvo || '').split(/\s+/).filter(Boolean);
+                const ultima = partes[partes.length - 1] || '';
+                const primeiro = partes[0] || '';
+                const el = todos.find(e => n(e.innerText).includes(alvo))
+                  || (ultima && ultima !== alvo ? todos.find(e => n(e.innerText).includes(ultima)) : null)
+                  || (primeiro && primeiro !== alvo ? todos.find(e => n(e.innerText).includes(primeiro)) : null);
+                if (el) { el.click(); return 'ok:' + n(el.innerText).replace(/\n/g, ' / ').slice(0, 70); }
+                return 'sem:' + JSON.stringify(todos.map(e => n(e.innerText).replace(/\n/g, ' ').slice(0, 44)).slice(0, 6));
+              }, alvo).catch((e) => 'erro:' + String(e && e.message || e).slice(0, 50));
+              say('jogar: cartão clicado já → ' + rT);
+            }
+            return 'ok';
+          }
           await sleep(3000);
         }
         say('jogar: header ok mas SEM cartões em90s');
@@ -840,7 +861,7 @@ async function jogarNegocio(page, log, minutos, alvoNome) {
     }, 5000);
     if (kn) say('jogar: knobs tycoon: ' + kn);
   } catch {}
-  let onde = await abrirEmpresas();
+  let onde = await abrirEmpresas(alvoNome);
   if (onde !== 'ok') { say('jogar: ' + onde); await fecharTudo(page); return { ok: null, motivo: onde }; }
   let estado = 'sem-botoes';
   // N-m14e: UMA tentativa rápida só — a lista do TELEMÓVEL não tem botões "Jogar"
