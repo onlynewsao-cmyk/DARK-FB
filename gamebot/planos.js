@@ -937,16 +937,22 @@ async function jogarNegocio(page, log, minutos, alvoNome) {
     say('jogar: directo não abriu — tenta cartão → detalhe → Entrar');
     const rCard = await page.evaluate((alvo) => {
       const n = (s) => (s || '').replace(/\s+/g, ' ').trim();
-      const cards = [...document.querySelectorAll('[data-emp]')].filter(e => e.offsetParent !== null && n(e.innerText).includes(alvo));
-      if (cards[0]) { cards[0].click(); return 'ok:' + n(cards[0].innerText).replace(/\n/g, ' / ').slice(0, 70); }
-      window.__cardDiag = [...document.querySelectorAll('[data-emp]')].map(e => n(e.innerText).replace(/\n/g, ' / ').slice(0, 55)).slice(0, 6);
-      return 'sem-cartao';
-    }, alvoNome).catch(() => 'erro-eval');
+      // candidatos: qualquer elemento clicável que pareça um cartão de negócio
+      const todos = [...document.querySelectorAll('[data-emp], [data-neg], li, .card, article, [class*=emp], [class*=neg]')]
+        .filter(e => e.offsetParent !== null && n(e.innerText).length > 3 && n(e.innerText).length < 220);
+      const visiveis = [...new Set(todos)].slice(0, 14).map(e => n(e.innerText).replace(/\n/g, ' / ').slice(0, 64));
+      const achar = (pred) => todos.find(pred);
+      //1) nome completo2) última palavra (ex.: "Malanje" — a lista pode cortar "· Malanje")
+      const partes = String(alvo || '').split(/\s+/).filter(Boolean);
+      const ultima = partes[partes.length - 1] || '';
+      const primeiro = partes[0] || '';
+      let alvoEl = achar(e => n(e.innerText).includes(alvo))
+        || (ultima && ultima !== alvo ? achar(e => n(e.innerText).includes(ultima)) : null)
+        || (primeiro && primeiro !== alvo ? achar(e => n(e.innerText).includes(primeiro)) : null);
+      if (alvoEl) { alvoEl.click(); return 'ok:' + n(alvoEl.innerText).replace(/\n/g, ' / ').slice(0, 70) + ' || ecrã: ' + JSON.stringify(visiveis).slice(0, 340); }
+      return 'sem-cartao || ecrã: ' + JSON.stringify(visiveis).slice(0, 400);
+    }, alvoNome).catch((e) => 'erro-eval:' + String(e && e.message || e).slice(0, 60));
     say('jogar: cartão → ' + rCard);
-    if (rCard === 'sem-cartao') {
-      const dc = await safeEv(() => window.__cardDiag || [], 3000).catch(() => []);
-      say('jogar: cartões no ecrã: ' + JSON.stringify(dc));
-    }
     await sleep(3000);
     // N-m14c: DIRECTO por data-g="tycoon" (o botão real — empresas.js l402) + diagnóstico
     const rEntrar = await page.evaluate(() => {
