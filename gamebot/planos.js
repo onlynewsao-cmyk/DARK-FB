@@ -1010,8 +1010,17 @@ async function jogarNegocio(page, log, minutos, alvoNome) {
   // N-m14o: linha de base do estado (o jogo já vem com pagos de sessões anteriores!)
   let pagoBase = 0, servBase = 0;
   try {
-    const bl = await Promise.race([lerTycoon(), new Promise((r) => setTimeout(() => r(null), 6000))]);
-    if (bl) { pagoBase = Number((bl.pago && bl.pago.gasosa) || 0); servBase = Number(bl.servidos || 0); say(`tycoon base: pago.gasosa=${pagoBase} servidos=${servBase}`); }
+    const bl = await Promise.race([
+      page.evaluate(() => {
+        const j = (typeof tycoonAberto !== 'undefined' && tycoonAberto && tycoonAberto.jogo);
+        if (!j) return null;
+        const st = (typeof j.estado === 'function') ? j.estado() : j.estado;
+        return st ? [Number((st.pago && st.pago.gasosa) || 0), Number(st.servidos || 0)] : null;
+      }).catch(() => null),
+      new Promise((r) => setTimeout(() => r(null), 6000)),
+    ]);
+    if (Array.isArray(bl)) { pagoBase = bl[0]; servBase = bl[1]; say(`tycoon base: pago.gasosa=${pagoBase} servidos=${servBase}`); }
+    else say('tycoon base: não leu (usa0/0)');
   } catch (e) {}
   await sleep(2500);
   for (const b of ['Continuar', 'OK', 'Avançar', 'Fechar']) await safeClick(b, 5000); // modais de tutorial
@@ -1101,11 +1110,14 @@ async function jogarNegocio(page, log, minutos, alvoNome) {
           const e5 = await ev(() => { const j2 = (typeof tycoonAberto !== 'undefined' && tycoonAberto && tycoonAberto.jogo); if (!j2) return null; const st2 = (typeof j2.estado === 'function') ? j2.estado() : j2.estado; return st2 ? [st2.caixa, st2.servidos, (st2.pago && st2.pago.gasosa) || 0] : null; }, 3000);
           if (Array.isArray(e5)) {
             const sig = e5.join('/');
-            // N-m14o: a fase DERIVADA do estado vs. a base (robusta às leituras falharem)
-            const novaFase = (e5[1] > servBase) ? 'balcao'
-              : (e5[2] > pagoBase) ? 'entrega'
-              : 'balcao';
-            if (novaFase !== fase) { say(`tycoon FASE: ${fase} → ${novaFase}` + (novaFase === 'entrega' ? ' (a busca feita — levar à mesa2)' : ' (serviu/outra — balcão)')); fase = novaFase; tentDir = 0; }
+            // N-m14o/p: a fase com baselines que ACTUALIZAM após cada serve
+            //  · servidos subiu → serviu! → baselines actualizam → volta ao BALCÃO
+            //  · pago subiu (vs. o actual) → a busca feita → ENTREGA na mesa2
+            let novaFase = fase;
+            if (e5[1] > servBase) { novaFase = 'balcao'; servBase = e5[1]; pagoBase = e5[2]; say(`tycoon SERVIU! (servidos=${e5[1]}) — baselines → ${pagoBase}/${servBase}`); }
+            else if (e5[2] > pagoBase) novaFase = 'entrega';
+            else if (fase === 'entrega' && e5[2] === pagoBase) novaFase = 'balcao'; // a entrega não contou — volta a servir
+            if (novaFase !== fase) { say(`tycoon FASE: ${fase} → ${novaFase}` + (novaFase === 'entrega' ? ' (a busca feita — levar à mesa2)' : ' (balcão — sentar/fetch)')); fase = novaFase; tentDir = 0; }
             if (sig !== sigAntes) { if (sigAntes) say('tycoon SINAL: ' + sigAntes + ' → ' + sig); sigAntes = sig; }
           }
         } catch (e) {}
