@@ -1007,6 +1007,12 @@ async function jogarNegocio(page, log, minutos, alvoNome) {
   if (!dentro) await esperarTycoon(Math.max(0, preDeadline - Date.now()));
   if (!dentro) { say('jogar: tycoon não abriu em10min (renderer do servidor) — ver sonda/console acima'); await safeFechar(); return { ok: null, motivo: 'nao-entrou' }; }
   say(`jogar: dentro do tycoon — ${minutos} min a servir`);
+  // N-m14o: linha de base do estado (o jogo já vem com pagos de sessões anteriores!)
+  let pagoBase = 0, servBase = 0;
+  try {
+    const bl = await Promise.race([lerTycoon(), new Promise((r) => setTimeout(() => r(null), 6000))]);
+    if (bl) { pagoBase = Number((bl.pago && bl.pago.gasosa) || 0); servBase = Number(bl.servidos || 0); say(`tycoon base: pago.gasosa=${pagoBase} servidos=${servBase}`); }
+  } catch (e) {}
   await sleep(2500);
   for (const b of ['Continuar', 'OK', 'Avançar', 'Fechar']) await safeClick(b, 5000); // modais de tutorial
   await sleep(800);
@@ -1095,17 +1101,12 @@ async function jogarNegocio(page, log, minutos, alvoNome) {
           const e5 = await ev(() => { const j2 = (typeof tycoonAberto !== 'undefined' && tycoonAberto && tycoonAberto.jogo); if (!j2) return null; const st2 = (typeof j2.estado === 'function') ? j2.estado() : j2.estado; return st2 ? [st2.caixa, st2.servidos, (st2.pago && st2.pago.gasosa) || 0] : null; }, 3000);
           if (Array.isArray(e5)) {
             const sig = e5.join('/');
-            if (sig !== sigAntes) {
-              if (sigAntes) {
-                const [cA, sA, pA] = sigAntes.split('/').map(Number);
-                const [cB, sB, pB] = e5;
-                say('tycoon SINAL: ' + sigAntes + ' → ' + sig);
-                if (pB > pA) { fase = 'entrega'; say('tycoon FASE → ENTREGA (a busca feita — levar à mesa2)'); tentDir = 0; }
-                else if (sB > sA) { fase = 'balcao'; say('tycoon FASE → BALCÃO (serviu! próximo cliente)'); tentDir = 0; }
-                else tentDir = 0; // o dinheiro mudou — mantém a direcção
-              }
-              sigAntes = sig;
-            }
+            // N-m14o: a fase DERIVADA do estado vs. a base (robusta às leituras falharem)
+            const novaFase = (e5[1] > servBase) ? 'balcao'
+              : (e5[2] > pagoBase) ? 'entrega'
+              : 'balcao';
+            if (novaFase !== fase) { say(`tycoon FASE: ${fase} → ${novaFase}` + (novaFase === 'entrega' ? ' (a busca feita — levar à mesa2)' : ' (serviu/outra — balcão)')); fase = novaFase; tentDir = 0; }
+            if (sig !== sigAntes) { if (sigAntes) say('tycoon SINAL: ' + sigAntes + ' → ' + sig); sigAntes = sig; }
           }
         } catch (e) {}
         if (/comprar|quadrado/i.test(dicaAgora)) {
