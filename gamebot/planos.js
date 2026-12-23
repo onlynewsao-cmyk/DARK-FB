@@ -935,15 +935,36 @@ async function jogarNegocio(page, log, minutos, alvoNome) {
   await esperarTycoon(12000);
   if (!dentro && alvoNome) {
     say('jogar: directo não abriu — tenta cartão → detalhe → Entrar');
-    await page.evaluate((alvo) => {
+    const rCard = await page.evaluate((alvo) => {
       const n = (s) => (s || '').replace(/\s+/g, ' ').trim();
       const cards = [...document.querySelectorAll('[data-emp]')].filter(e => e.offsetParent !== null && n(e.innerText).includes(alvo));
-      if (cards[0]) { cards[0].click(); return true; } return false;
-    }, alvoNome).catch(() => {});
+      if (cards[0]) { cards[0].click(); return 'ok:' + n(cards[0].innerText).replace(/\n/g, ' / ').slice(0, 70); }
+      window.__cardDiag = [...document.querySelectorAll('[data-emp]')].map(e => n(e.innerText).replace(/\n/g, ' / ').slice(0, 55)).slice(0, 6);
+      return 'sem-cartao';
+    }, alvoNome).catch(() => 'erro-eval');
+    say('jogar: cartão → ' + rCard);
+    if (rCard === 'sem-cartao') {
+      const dc = await safeEv(() => window.__cardDiag || [], 3000).catch(() => []);
+      say('jogar: cartões no ecrã: ' + JSON.stringify(dc));
+    }
     await sleep(3000);
-    for (const lbl of ['Entrar na discoteca', 'Entrar na cantina', 'Entrar no salão', 'Entrar na loja', 'Entrar e gerir']) {
-      if (await safeClick(lbl, 7000)) break;
-      await sleep(700);
+    // N-m14c: DIRECTO por data-g="tycoon" (o botão real — empresas.js l402) + diagnóstico
+    const rEntrar = await page.evaluate(() => {
+      const b = [...document.querySelectorAll('[data-g="tycoon"]')].find(e => e.offsetParent !== null);
+      if (b) { b.click(); return 'ok-data-g'; }
+      const n = (s) => (s || '').replace(/\s+/g, ' ').trim();
+      const cands = [...document.querySelectorAll('button, a, [role=button]')].filter(e => e.offsetParent !== null && n(e.innerText).startsWith('Entrar'));
+      window.__entrarDiag = cands.map(e => n(e.innerText).replace(/\n/g, ' ').slice(0, 44)).slice(0, 6);
+      return 'sem-bt';
+    }).catch(() => 'erro-eval');
+    say('jogar: entrar → ' + rEntrar);
+    if (rEntrar !== 'ok-data-g') {
+      const diag = await safeEv(() => window.__entrarDiag || [], 3000).catch(() => []);
+      say('jogar: botões Entrar visíveis: ' + JSON.stringify(diag));
+      for (const lbl of ['Entrar na discoteca', 'Entrar na cantina', 'Entrar no salão', 'Entrar na loja', 'Entrar e gerir']) {
+        if (await safeClick(lbl, 7000)) { say('jogar: entrou por rótulo "' + lbl + '"'); break; }
+        await sleep(700);
+      }
     }
     await safeClick('Sim', 5000); await sleep(1500);
     await esperarTycoon(Math.max(30000, preDeadline - Date.now()));
