@@ -1102,7 +1102,10 @@ async function jogarNegocio(page, log, minutos, alvoNome) {
               try {
                 const j = (typeof tycoonAberto !== 'undefined' && tycoonAberto && tycoonAberto.jogo) ? tycoonAberto.jogo : null;
                 if (j) {
-                  out.jogoKeys = Object.keys(j).join(',');
+                  const jk = Object.keys(j);
+                  out.jogoKeys = jk.slice(0, 13).join(',') + ' …RESTA(' + Math.max(0, jk.length - 13) + '):' + jk.slice(13).join(',');
+                  // procura CHAVES de movimento/câmara/personagem
+                  out.movKeys = jk.filter((k) => /andar|mover|cena|camera|player|jogador|pos|servir|fogao|balcao|touch|pointer|input|update|tick/i.test(k)).join(',') || 'nenhuma';
                   // N-m14k: MAPA — TYCOON.QUADRADOS (o chão) e PRATOS (as comidas) para
                   // achar o BALCÃO (a dica manda: "fica ao pé do balcão para sentar")
                   try {
@@ -1143,12 +1146,13 @@ async function jogarNegocio(page, log, minutos, alvoNome) {
             }, 6000);
             if (est) {
               say('tycoon motor: ' + JSON.stringify(est).slice(0, 620));
-              if (est.jogoKeys) say('tycoon JOGO keys: ' + String(est.jogoKeys).slice(0, 400));
+              if (est.jogoKeys) say('tycoon JOGO keys: ' + String(est.jogoKeys).slice(0, 700));
               if (est.jogoEstado) say('tycoon JOGO estado: ' + String(est.jogoEstado).slice(0, 900));
               if (est.passo && est.passo !== ' | -') say('tycoon TUTORIAL: ' + est.passo);
               if (est.dica && est.dica !== '-') say('tycoon DICA: ' + est.dica.slice(0, 200));
               if (est.quad) say('tycoon LAYOUT: ' + String(est.quad).slice(0, 950));
               if (est.estadoKeys) say('tycoon estado keys: ' + String(est.estadoKeys).slice(0, 300));
+              if (est.movKeys) say('tycoon MOV keys: ' + String(est.movKeys).slice(0, 300));
               if (est.pratos) say('tycoon PRATOS: ' + String(est.pratos).slice(0, 300));
             }
           } catch (e) {}
