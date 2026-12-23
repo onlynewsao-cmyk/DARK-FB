@@ -1087,6 +1087,10 @@ async function jogarNegocio(page, log, minutos, alvoNome) {
   const servir = async () => {
     let tick = 0, recolheus = 0;
     let dicaAntes = '', tentDir = 0, dirIdx = 0, sigAntes = '', fase = 'balcao'; // N-m14m/n: servo + fases
+    // N-m14r: DEAD-RECKONING — a posição estimada do personagem (mundo), integrada a
+    // cada arrasto via a ISO inversa (calibrada: s≈12.7px por unidade de mundo)
+    let posM = [0, 5]; // o centro da sala (estimativa inicial)
+    const ISO_S = 12.7;
     while (Date.now() < fim && !crashed) {
       const aberto = await ev(() => !!document.querySelector('#tycoon'));
       if (aberto === false) break; // resposta clara: o minigame terminou
@@ -1129,7 +1133,9 @@ async function jogarNegocio(page, log, minutos, alvoNome) {
           // o pagamento (pago.gasosa) = a busca feita → ENTREGA na mesa2;
           // servidos a mudar → volta a BALCÃO (o próximo cliente).
           const alvo = (fase === 'entrega' || /levar|leva|mesa/i.test(dicaAgora)) ? [-4.6, 7] : [3, 9.9];
-          const ix = alvo[0], iy = alvo[1]; // da origem estimada (0,0)
+          // a direcção DESDE a posição estimada (não da origem!)
+          const ix = alvo[0] - posM[0], iy = alvo[1] - posM[1];
+
           // ISO2:1 com o y INVERTIDO — calibrado pela foto do utilizador: o balcão
           // (gasosa@3,9.9) aparece em CIMA-ESQUERDA → screenY ∝ -(x+y)/2
           const cands = [
@@ -1143,11 +1149,23 @@ async function jogarNegocio(page, log, minutos, alvoNome) {
           const [ux, uy] = cands[dirIdx];
           const lenD = Math.hypot(ux, uy) || 1;
           const arr = 280;
+          const dxT2 = Math.round(ux / lenD * arr), dyT2 = Math.round(uy / lenD * arr);
           await Promise.race([
-            drag(cx, cy, cx + Math.round(ux / lenD * arr), cy + Math.round(uy / lenD * arr), 3500),
+            drag(cx, cy, cx + dxT2, cy + dyT2, 3500),
             new Promise((r2) => setTimeout(() => r2('drag-timeout'), 14000)),
           ]);
-          if (tick % 6 === 0) say(`servo[${fase}]: dica="${dicaAgora.slice(0, 34)}" dir=${dirIdx} tent=${tentDir}`);
+          // N-m14r: integrar a posição — a ISO inversa: Sx=s(X-Y), Sy=-s(X+Y)/2
+          // → X = (Sx - 2*(-Sy... )) hmm: X-Y = Sx/s ; X+Y = -2*Sy/s
+          const dX = (dxT2 / ISO_S - 2 * (-dyT2 / ISO_S)) / 2 * -1; // resolvido abaixo em comentário
+          // directo: X = (Sx/s + 2*Sy/s)/2 com Sy o dyT2 (down+) e a convenção Sy=-s(X+Y)/2
+          // → X+Y = -2*dyT2/s ; X-Y = dxT2/s → X = (dxT2/s - 2*dyT2/s)/2 ... ver comentário
+          const sx = dxT2 / ISO_S, sy = dyT2 / ISO_S;
+          // sx = X - Y ; sy = -(X + Y)/2 → X = (sx - 2*sy)/2*?  → X = (sx +2*(-sy))/2?  resolver:
+          // X - Y = sx ; X + Y = -2*sy → X = (sx - 2*sy)/2 ; Y = (-sx - 2*sy)/2
+          posM[0] += (sx - 2 * sy) / 2;
+          posM[1] += (-sx - 2 * sy) / 2;
+          if (tick % 6 === 0) say(`servo[${fase}]: pos≈(${posM[0].toFixed(1)},${posM[1].toFixed(1)}) alvo=(${alvo[0]},${alvo[1]}) dir=${dirIdx}`);
+
         }
         if (tick % 4 === 0) { await ev(() => { const n = (s) => (s || '').replace(/\s+/g, ' ').trim(); for (const t2 of ['Comprar', 'Confirmar', 'Sim', 'Continuar', 'OK', 'Avançar']) { const el = [...document.querySelectorAll('button, [role=button], div, span')].filter(e => e.offsetParent !== null && n(e.innerText) === t2)[0] || [...document.querySelectorAll('button, [role=button]')].filter(e => e.offsetParent !== null && n(e.innerText).startsWith(t2) && n(e.innerText).length <= 40)[0]; if (el) { el.click(); return true; } } return true; }, 4000); }
         if (tick % 5 === 0) {
