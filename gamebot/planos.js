@@ -1071,7 +1071,7 @@ async function jogarNegocio(page, log, minutos, alvoNome) {
 
   const servir = async () => {
     let tick = 0, recolheus = 0;
-    let dicaAntes = '', tentDir = 0, dirIdx = 0; // N-m14m: o servo de direcção
+    let dicaAntes = '', tentDir = 0, dirIdx = 0, sigAntes = ''; // N-m14m/n: o servo de direcção
     while (Date.now() < fim && !crashed) {
       const aberto = await ev(() => !!document.querySelector('#tycoon'));
       if (aberto === false) break; // resposta clara: o minigame terminou
@@ -1090,6 +1090,14 @@ async function jogarNegocio(page, log, minutos, alvoNome) {
         // A direcção no ecrã: palpite ISO2:1 + busca; TRAVA a que faz a DICA mudar.
         const dicaAgora = await ev(() => { const el = document.querySelector('#tyDica'); return el ? (el.innerText || '') : ''; }, 3000) || '';
         if (dicaAgora && dicaAgora !== dicaAntes) { dicaAntes = dicaAgora; tentDir = 0; /* mudou = a direcção estava a servir */ }
+        // N-m14n: o SINAL REAL é o dinheiro/servidos mudarem (a DICA é pegajosa)
+        try {
+          const e5 = await ev(() => { const j2 = (typeof tycoonAberto !== 'undefined' && tycoonAberto && tycoonAberto.jogo); if (!j2) return null; const st2 = (typeof j2.estado === 'function') ? j2.estado() : j2.estado; return st2 ? [st2.caixa, st2.servidos, (st2.pago && st2.pago.gasosa) || 0] : null; }, 3000);
+          if (Array.isArray(e5)) {
+            const sig = e5.join('/');
+            if (sig !== sigAntes) { if (sigAntes) { say('tycoon SINAL mudou: ' + sigAntes + ' → ' + sig + ' — direcção TRAVADA ✓'); tentDir = 0; /* mantém a direcção */ } sigAntes = sig; }
+          }
+        } catch (e) {}
         if (/comprar|quadrado/i.test(dicaAgora)) {
           if (tick % 4 === 0) say('dica=PARAR (comprar) — a ficar no quadrado');
         } else {
@@ -1148,6 +1156,8 @@ async function jogarNegocio(page, log, minutos, alvoNome) {
                     } else out.quad = 'sem-QUADRADOS';
                     // chaves do estado (para achar a posição do personagem)
                     try { const e3 = (typeof j.estado === 'function') ? j.estado() : j.estado; out.estadoKeys = e3 && typeof e3 === 'object' ? Object.keys(e3).join(',') : typeof e3; } catch (e) {}
+                  // N-m14n: a FILA de pedidos (seq) e os objectivos — a mesa do cliente!
+                  try { const e4 = (typeof j.estado === 'function') ? j.estado() : j.estado; out.seq = e4 && e4.seq != null ? JSON.stringify(e4.seq).slice(0, 500) : String(e4 && e4.seq); } catch (e) { out.seq = 'erro'; }
                     const P = window.TYCOON && window.TYCOON.PRATOS;
                     if (P) out.pratos = 'keys:' + Object.keys(P).slice(0, 8).join(',') + ' || ' + JSON.stringify(P).slice(0, 200);
                   } catch (e) { out.quad = 'erro:' + String(e && e.message || e).slice(0, 60); }
@@ -1181,6 +1191,7 @@ async function jogarNegocio(page, log, minutos, alvoNome) {
               if (est.quadA) say('tycoon LAYOUT A: ' + String(est.quadA).slice(0, 950));
               if (est.quadB) say('tycoon LAYOUT B: ' + String(est.quadB).slice(0, 950));
               if (est.estadoKeys) say('tycoon estado keys: ' + String(est.estadoKeys).slice(0, 300));
+              if (est.seq != null) say('tycoon SEQ: ' + String(est.seq).slice(0, 520));
               if (est.movKeys) say('tycoon MOV keys: ' + String(est.movKeys).slice(0, 300));
               if (est.pratos) say('tycoon PRATOS: ' + String(est.pratos).slice(0, 300));
             }
