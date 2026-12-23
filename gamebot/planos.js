@@ -1098,6 +1098,8 @@ async function jogarNegocio(page, log, minutos, alvoNome) {
               const out = {};
               try { out.tycoonAberto = typeof tycoonAberto === 'undefined' ? 'nao-existe' : (tycoonAberto ? ('obj jogo=' + (tycoonAberto.jogo ? 'sim' : 'nao')) : String(tycoonAberto)); } catch (e) { out.tycoonAberto = 'erro'; }
               try { out.TYCOON = typeof window.TYCOON === 'undefined' ? 'nao' : Object.keys(window.TYCOON).slice(0, 12); } catch (e) {}
+              // N-m14i: API do JOGO (tycoonAberto.jogo) — se tiver andar/servir, usa-se directo
+              try { out.jogo = (typeof tycoonAberto !== 'undefined' && tycoonAberto && tycoonAberto.jogo) ? Object.keys(tycoonAberto.jogo).slice(0, 30) : 'sem-jogo'; } catch (e) { out.jogo = 'erro'; }
               try {
                 const el = document.querySelector('#tycoon');
                 out.el = el ? (el.tagName + '.' + String(el.className || '').slice(0, 40) + ' :: ' + (el.innerText || '').replace(/\s+/g, ' ').slice(0, 200)) : 'sem-#tycoon';
