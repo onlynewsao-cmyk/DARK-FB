@@ -270,13 +270,21 @@ function decide(S, J, emp, th, cfg) {
   if (on('empresa') && emp && Array.isArray(emp.negocios)) {
     // N-m14: (a) nunca-jogado conta (tycoonHoje/tycoonMax = null → JOGAR DO ZERO ✓);
     // (b) prioridade a quem nunca jogou ("aprender do zero"), depois quem falta bater o limite
-    const candidatos = emp.negocios.filter((n) => {
+    // N-m14h: FOCO do utilizador — enquanto o foco tiver por jogar (do-zero ou
+    // abaixo do limite), é ele que joga; quando bater o limite, segue a ordem normal
+    const focoNome = String((cfg && cfg.focoTycoon) || '').trim();
+    const candidatos0 = emp.negocios.filter((n) => {
       if (!n.jogavel || !n.gerir) return false;
       const th = n.gerir.tycoonHoje, tm = n.gerir.tycoonMax;
       if (th == null && tm == null) return true;                       // do zero
       if (th != null && tm != null) return Number(th) < Number(tm);    // falta bater o limite
       return false;
     });
+    let candidatos = candidatos0;
+    if (focoNome) {
+      const noFoco = candidatos0.find((n) => n.nome === focoNome || String(n.nome).includes(focoNome));
+      if (noFoco) candidatos = [noFoco, ...candidatos0.filter((n) => n !== noFoco)];
+    }
     candidatos.sort((a, b) => {
       const az = (a.gerir.tycoonHoje == null) ? 0 : 1, bz = (b.gerir.tycoonHoje == null) ? 0 : 1;
       return az - bz;                                                  // do-zero primeiro
