@@ -191,11 +191,7 @@ router.post('/accounts/request-code', async (req, res) => {
     const browser = await chromium.launch(otpLaunch);
     const ctx = await browser.newContext({ ...devices['Pixel 7'], locale: 'pt-PT', hasTouch: true, deviceScaleFactor: 1 });
     const page = await ctx.newPage();
-    await page.route('**/*', (route) => {
-      const t = route.request().resourceType();
-      if (t === 'font' || t === 'media') return route.abort();
-      route.continue();
-    });
+    // N-m14: sem filtro de rotas (fontes/modelos carregam a full-speed)
     page.setDefaultTimeout(15000);
     const jsClick = jsClickOn(page);
 

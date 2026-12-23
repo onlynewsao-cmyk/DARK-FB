@@ -52,11 +52,8 @@ async function capturarShot(acc) {
     if (acc.proxy) ctxOpts.proxy = { server: acc.proxy };
     ctx = await browser.newContext(ctxOpts);
     const page = await ctx.newPage();
-    await page.route('**/*', (route) => {
-      const t = route.request().resourceType();
-      if (t === 'font' || t === 'media') return route.abort();
-      route.continue();
-    });
+    // N-m14: SEM filtro de rotas — a interceptação atrasava/abortava os .glb.gz do
+    // tycoon (os modelos 3D) e as fontes; tudo carrega a full-speed agora
     page.setDefaultTimeout(9000);
     page.setDefaultNavigationTimeout(25000);
     await page.goto('https://vidanabanda.com/', { waitUntil: 'domcontentloaded' });
@@ -1323,11 +1320,7 @@ async function runCycle() {
         if (acc.proxy) ctxOpts.proxy = { server: acc.proxy }; // IP dedicado por conta
         ctx = await browser.newContext(ctxOpts);
         const page = await ctx.newPage();
-        await page.route('**/*', (route) => {
-          const t = route.request().resourceType();
-          if (t === 'font' || t === 'media') return route.abort();
-          route.continue();
-        });
+        // N-m14: sem filtro de rotas (ver acima)
         page.setDefaultTimeout(9000);
         page.setDefaultNavigationTimeout(20000);
         try { page.on('crash', () => pushFeed(`${acc.name} · ⚠️ página do jogo crashou (renderer)`)); } catch {} // diagnóstico anti-travamento
@@ -1355,7 +1348,7 @@ async function runCycle() {
           }
           pushFeed(`${acc.name} · página assentou em ${Math.round((Date.now() - tw0) / 1000)}s (ping ${ping}ms)`);
         } catch {}
-        try { const sw = await limparSW(page); pushFeed(`${acc.name} · SW limpo: ${JSON.stringify(sw)}`); } catch {} // N-m11: depois de assentar
+        // N-m14: NÃO limpar SW/caches — é a cache que guarda os .glb.gz do tycoon; sem ela cada tentativa re-descarrega os modelos e aborta. As URLs do jogo são versionadas (?v=hash) → cache é seguro.
         await sleep(2500);
 
         const S = await readState(page);
