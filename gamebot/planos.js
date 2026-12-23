@@ -1071,6 +1071,7 @@ async function jogarNegocio(page, log, minutos, alvoNome) {
 
   const servir = async () => {
     let tick = 0, recolheus = 0;
+    let dicaAntes = '', tentDir = 0, dirIdx = 0; // N-m14m: o servo de direcção
     while (Date.now() < fim && !crashed) {
       const aberto = await ev(() => !!document.querySelector('#tycoon'));
       if (aberto === false) break; // resposta clara: o minigame terminou
@@ -1081,19 +1082,35 @@ async function jogarNegocio(page, log, minutos, alvoNome) {
           if (b) { b.click(); return true; } return false;
         }, 5000);
         if (rNotas) { recolheus++; say('recolheu notas ✓'); await sleep(700); }
-        // N-m14l: A DICA MANDA — se o jogo diz "fica em cima do quadrado para comprar"
-        // é porque o personagem JÁ LÁ ESTÁ: PARA (não arrasta!) e deixa o modal-clicker
-        // comprar. Só varre quando a dica é de movimento (balcão/buscar/levar).
+        // N-m14m: SERVO DE DIRECÇÃO guiado pela DICA (não há API de movimento nem
+        // câmara exposta — o motor é interno). A DICA diz o objectivo actual:
+        //  · "comprar/quadrado" → o personagem JÁ LÁ ESTÁ: PARA e compra
+        //  · "balcão/buscar"    → a estação/balcão (3, 9.9) — a geleira fica no balcão
+        //  · "levar/mesa"       → a mesa3 (-1.3, 3.6)
+        // A direcção no ecrã: palpite ISO2:1 + busca; TRAVA a que faz a DICA mudar.
         const dicaAgora = await ev(() => { const el = document.querySelector('#tyDica'); return el ? (el.innerText || '') : ''; }, 3000) || '';
-        const queroParar = /comprar|quadrado/i.test(dicaAgora);
-        if (queroParar) {
+        if (dicaAgora && dicaAgora !== dicaAntes) { dicaAntes = dicaAgora; tentDir = 0; /* mudou = a direcção estava a servir */ }
+        if (/comprar|quadrado/i.test(dicaAgora)) {
           if (tick % 4 === 0) say('dica=PARAR (comprar) — a ficar no quadrado');
         } else {
-          const r = rotas[tick % rotas.length];
+          const alvo = /levar|leva|mesa/i.test(dicaAgora) ? [-1.3, 3.6] : [3, 9.9];
+          const ix = alvo[0], iy = alvo[1]; // da origem estimada (0,0)
+          const cands = [
+            [ix - iy, (ix + iy) / 2],           // palpite ISO2:1
+            [-(ix - iy), -((ix + iy) / 2)],     // oposto
+            [iy, -ix], [-iy, ix],               // as rotações90/270
+            [1, 0], [-1, 0], [0, 1], [0, -1],   // os eixos
+          ];
+          tentDir++;
+          if (tentDir > 3) { dirIdx = (dirIdx + 1) % cands.length; tentDir = 0; } // sem mudança → a próxima
+          const [ux, uy] = cands[dirIdx];
+          const lenD = Math.hypot(ux, uy) || 1;
+          const arr = 280;
           await Promise.race([
-            drag(cx, cy, cx + r.dx, cy + r.dy, r.ms),
+            drag(cx, cy, cx + Math.round(ux / lenD * arr), cy + Math.round(uy / lenD * arr), 3500),
             new Promise((r2) => setTimeout(() => r2('drag-timeout'), 14000)),
           ]);
+          if (tick % 6 === 0) say(`servo: dica="${dicaAgora.slice(0, 40)}" dir=${dirIdx} tent=${tentDir}`);
         }
         if (tick % 4 === 0) { await ev(() => { for (const t2 of ['Comprar', 'Comprar agora', 'Confirmar', 'Sim', 'Continuar', 'OK', 'Avançar']) { const el = [...document.querySelectorAll('button, [role=button], div, span')].filter(e => e.offsetParent !== null && (e.innerText || '').trim() === t2)[0]; if (el) { el.click(); return true; } } return true; }, 4000); }
         if (tick % 5 === 0) {
