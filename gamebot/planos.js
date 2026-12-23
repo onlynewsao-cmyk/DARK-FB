@@ -1174,6 +1174,12 @@ async function jogarNegocio(page, log, minutos, alvoNome) {
                   try {
                     const Q = window.TYCOON && window.TYCOON.QUADRADOS;
                     if (Q) {
+                      // N-m14q: TODOS os ids (45) — procurar o PERSONAGEM (eu/jogador/player)
+                      const todos = Object.keys(Q);
+                      out.idsA = todos.slice(0, 24).join(',');
+                      out.idsB = todos.slice(24).join(',');
+                      const achar = todos.filter((k) => /eu|jog|play|pos|avatar|person|mov/i.test(k));
+                      if (achar.length) out.playerTile = achar.map((k) => { const t = Q[k] || {}; return k + '@' + t.x + ',' + t.y; }).join(' | ');
                       // LAYOUT COMPLETO: id|nome|x|y de cada tile (45) — para achar balcão/fogão/mesas
                       const rel = Object.keys(Q).map((k) => ({ k, t: Q[k] || {} }))
                         .filter(({ t }) => t.preco != null || t.estacao || t.balcao || t.fogao || /balc|fog|caixa|compra|quadrado/i.test(String(t.nome || '') + String(t.id || '')))
@@ -1215,6 +1221,9 @@ async function jogarNegocio(page, log, minutos, alvoNome) {
               if (est.jogoEstado) say('tycoon JOGO estado: ' + String(est.jogoEstado).slice(0, 900));
               if (est.passo && est.passo !== ' | -') say('tycoon TUTORIAL: ' + est.passo);
               if (est.dica && est.dica !== '-') say('tycoon DICA: ' + est.dica.slice(0, 200));
+              if (est.idsA) say('tycoon IDS A: ' + String(est.idsA).slice(0, 400));
+              if (est.idsB) say('tycoon IDS B: ' + String(est.idsB).slice(0, 400));
+              if (est.playerTile) say('tycoon PLAYER TILE: ' + String(est.playerTile).slice(0, 200));
               if (est.quadA) say('tycoon LAYOUT A: ' + String(est.quadA).slice(0, 950));
               if (est.quadB) say('tycoon LAYOUT B: ' + String(est.quadB).slice(0, 950));
               if (est.estadoKeys) say('tycoon estado keys: ' + String(est.estadoKeys).slice(0, 300));
