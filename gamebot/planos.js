@@ -1081,11 +1081,20 @@ async function jogarNegocio(page, log, minutos, alvoNome) {
           if (b) { b.click(); return true; } return false;
         }, 5000);
         if (rNotas) { recolheus++; say('recolheu notas ✓'); await sleep(700); }
-        const r = rotas[tick % rotas.length];
-        await Promise.race([
-          drag(cx, cy, cx + r.dx, cy + r.dy, r.ms),
-          new Promise((r2) => setTimeout(() => r2('drag-timeout'), 14000)),
-        ]);
+        // N-m14l: A DICA MANDA — se o jogo diz "fica em cima do quadrado para comprar"
+        // é porque o personagem JÁ LÁ ESTÁ: PARA (não arrasta!) e deixa o modal-clicker
+        // comprar. Só varre quando a dica é de movimento (balcão/buscar/levar).
+        const dicaAgora = await ev(() => { const el = document.querySelector('#tyDica'); return el ? (el.innerText || '') : ''; }, 3000) || '';
+        const queroParar = /comprar|quadrado/i.test(dicaAgora);
+        if (queroParar) {
+          if (tick % 4 === 0) say('dica=PARAR (comprar) — a ficar no quadrado');
+        } else {
+          const r = rotas[tick % rotas.length];
+          await Promise.race([
+            drag(cx, cy, cx + r.dx, cy + r.dy, r.ms),
+            new Promise((r2) => setTimeout(() => r2('drag-timeout'), 14000)),
+          ]);
+        }
         if (tick % 4 === 0) { await ev(() => { for (const t2 of ['Comprar', 'Comprar agora', 'Confirmar', 'Sim', 'Continuar', 'OK', 'Avançar']) { const el = [...document.querySelectorAll('button, [role=button], div, span')].filter(e => e.offsetParent !== null && (e.innerText || '').trim() === t2)[0]; if (el) { el.click(); return true; } } return true; }, 4000); }
         if (tick % 5 === 0) {
           try {
