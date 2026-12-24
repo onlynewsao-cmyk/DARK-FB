@@ -781,6 +781,20 @@ async function jogarNegocio(page, log, minutos, alvoNome) {
           ]);
           if (rC > 0) {
             say(`jogar: ${rC} cartão(ões) prontos ✓`);
+            // N-m15: dump dos rótulos dos cartões (achar o Casting)
+            try {
+              const nomes = await Promise.race([
+                page.evaluate(() => {
+                  const raiz = document.querySelector('#appEmpresas') || document.body;
+                  const alvos = [...raiz.querySelectorAll('[data-g], [class*=cart], [class*=card]')];
+                  const vistos = [];
+                  for (const a of alvos) { const t = (a.innerText || '').trim().split('\n').filter(Boolean).slice(0, 3).join(' | '); if (t && t.length > 2 && t.length < 120 && !vistos.includes(t)) vistos.push(t); if (vistos.length >= 8) break; }
+                  return vistos;
+                }).catch(() => []),
+                new Promise((r3) => setTimeout(() => r3([]), 4000)),
+              ]);
+              if (Array.isArray(nomes) && nomes.length) say('jogar CARTÕES: ' + nomes.join(' || ').slice(0, 700));
+            } catch (e) {}
             // N-m14g: a lista do telemóvel fecha-se sozinha em ~30-60s — clica o
             // cartão do alvo NO INSTANTE em que os cartões aparecem
             if (alvo) {

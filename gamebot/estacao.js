@@ -293,7 +293,7 @@ function decide(S, J, emp, th, cfg) {
     if (pend) {
       const th = pend.gerir.tycoonHoje, tm = pend.gerir.tycoonMax;
       const rot = (th == null) ? 'do zero (nunca jogou)' : `tycoon hoje ${th}% / ${tm}%`;
-      return { acao: `EMPRESA · jogar "${pend.nome}" — ${rot}${premiosNota}`, exec: 'empresa-jogar', alvo: pend.nome };
+      return { acao: `EMPRESA · jogar "${pend.nome}" — ${rot}${premiosNota}`, exec: 'empresa-jogar', alvo: pend.nome, minutos: Number(pend.minutos) || 0 };
     }
   }
   // P4 — turnos (erg≥25 · fome≥25 · stress<95)
@@ -1489,7 +1489,7 @@ async function runCycle() {
             : d.exec === 'ligar' ? await executarAcao(page, 'ligar_familia', {}, '📞 ligou à família')
             : d.exec === 'dormir' ? await executarAcao(page, 'dormir', {}, '🛏️ dormiu')
             : d.exec === 'recuperar' ? await executarRecuperacao(page, acc)
-            : d.exec === 'empresa-jogar' ? await jogarNegocio(page, (m) => { pushFeed(`${acc.name} · ${m}`); entry.execucao = { ok: true, ultimo: m }; try { writeStatus([...relatorio, entry]); } catch {} }, 10, d.alvo || null)
+            : d.exec === 'empresa-jogar' ? await jogarNegocio(page, (m) => { pushFeed(`${acc.name} · ${m}`); entry.execucao = { ok: true, ultimo: m }; try { writeStatus([...relatorio, entry]); } catch {} }, Number(d.minutos) || 10, d.alvo || null)
             : d.exec ? await execTurno(page)
             : { ok: null, motivo: 'acção não executável' };
           if (entry.execucao && entry.execucao.motivo) pushFeed(`${acc.name} · ${entry.execucao.motivo}`);
