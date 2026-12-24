@@ -785,10 +785,12 @@ async function jogarNegocio(page, log, minutos, alvoNome) {
             try {
               const nomes = await Promise.race([
                 page.evaluate(() => {
-                  const raiz = document.querySelector('#appEmpresas') || document.body;
-                  const alvos = [...raiz.querySelectorAll('[data-g], [class*=cart], [class*=card]')];
+                  // N-m15b: o MESMO selector do clique dos cartões (os nomes das empresas)
+                  const n2 = (s) => (s || '').replace(/\s+/g, ' ').trim();
+                  const alvos = [...document.querySelectorAll('[data-emp], [data-neg], li, .card, article, [class*=emp], [class*=neg]')]
+                    .filter((e) => e.offsetParent !== null && n2(e.innerText).length > 3 && n2(e.innerText).length < 220);
                   const vistos = [];
-                  for (const a of alvos) { const t = (a.innerText || '').trim().split('\n').filter(Boolean).slice(0, 3).join(' | '); if (t && t.length > 2 && t.length < 120 && !vistos.includes(t)) vistos.push(t); if (vistos.length >= 8) break; }
+                  for (const a of alvos) { const t = n2(a.innerText).slice(0, 90); if (t && !vistos.includes(t)) vistos.push(t); if (vistos.length >= 8) break; }
                   return vistos;
                 }).catch(() => []),
                 new Promise((r3) => setTimeout(() => r3([]), 4000)),
