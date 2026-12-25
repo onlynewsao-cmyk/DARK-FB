@@ -1269,7 +1269,7 @@ async function executarTarefa(page, acc, log) {
     }
     if (tipo === 'empresa-jogar') {
       const onTick = (m) => { if (log) log(m); };
-      return await jogarNegocio(page, onTick, 10, alvo || null);
+      return await jogarNegocio(page, onTick, Number(tf.minutos) || 10, alvo || null);
     }
     if (tipo === 'abrir-app') {
       const r = await abrirApp(page, alvo);
