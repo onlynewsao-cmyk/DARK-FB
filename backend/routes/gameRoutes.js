@@ -345,11 +345,12 @@ router.post('/run', async (req, res) => {
 router.post('/accounts/:id/tarefa', async (req, res) => {
   try {
     const tipos = ['recolher-premio', 'recolher-premios', 'recolher-negocio', 'abrir-app', 'comer', 'turno', 'promocao', 'ligar', 'tarefas-dia', 'dormir', 'rezar', 'mimos', 'pedir-dinheiro', 'lazer', 'banho', 'recuperar', 'empresa-jogar'];
-    const { tipo, alvo } = req.body || {};
+    const { tipo, alvo, minutos } = req.body || {};
     if (!tipos.includes(tipo)) return res.status(400).json({ error: 'tipo de tarefa inválido' });
     const acc = await GameAccount.findById(req.params.id);
     if (!acc) return res.status(404).json({ error: 'conta não encontrada' });
-    acc.tarefa = { tipo, alvo: String(alvo || '').slice(0, 120), quando: new Date() };
+    const mins = Number(minutos);
+    acc.tarefa = { tipo, alvo: String(alvo || '').slice(0, 120), minutos: (Number.isFinite(mins) && mins > 0) ? Math.min(180, Math.floor(mins)) : 0, quando: new Date() };
     await acc.save();
     let disparado = false; let espera = false;
     try {
