@@ -1,4 +1,4 @@
-# 🚀 Northflank — DARK-FB
+# 🚀 Northflank — Central Dark
 
 Passo a passo para pôr o **dashboard completo + API + bot do jogo** online na Northflank.
 
@@ -6,9 +6,11 @@ Passo a passo para pôr o **dashboard completo + API + bot do jogo** online na N
 
 Um único **Serviço (Docker)** na Northflank:
 
-- **Dashboard** (React) em `/` — SPA servida pelo backend
+- **Dashboard** (React) em `/` — SPA servida pelo backend (Central Dark)
 - **API** em `/api/*` (posts, mensagens, análises, auth, facebook)
 - **Docs** em `/api-docs` (Swagger)
+- **Gerador de vídeos local** em `/videos` (Flask + TTS + FFmpeg, interno na porta `VIDEO_PORT`, ligado por defeito)
+- **API externa de vídeo** opcional via `VIDEO_API_URL` + `VIDEO_API_KEY` (a chave fica só no servidor)
 - **Bot do jogo** (opcional) via env `GAMEBOT_ENABLED=1` + `LOOP=1`
 
 ## 0. Pré-requisitos
@@ -42,6 +44,10 @@ Northflank → **Create → Service → Repository**:
 | `SESSION_SECRET` | string longa aleatória | ✅ |
 | `CORS_ORIGIN` | `https://dark-fb.northflank.app` (URL do serviço) | ✅ |
 | `FRONTEND_URL` | igual ao `CORS_ORIGIN` | ✅ |
+| `VIDEO_GENERATOR_ENABLED` | `true` (ligar/desligar o gerador local) | ⛔ default ligado |
+| `VIDEO_PORT` | `5001` (porta interna do gerador Python) | ⛔ default 5001 |
+| `VIDEO_API_URL` | URL do endpoint externo de geração de vídeo | ⛔ API externa |
+| `VIDEO_API_KEY` | chave da API externa de vídeo | ⛔ API externa |
 | `GAMEBOT_ENABLED` | `0` (pôr `1` só para ligar turnos) | ⛔ bot |
 | `LOOP` | `1` (relança estação a cada ciclo) | ⛔ bot |
 | `INTERVAL_MS` | `3600000` (1 hora) | ⛔ bot |

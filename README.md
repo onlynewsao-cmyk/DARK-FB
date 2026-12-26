@@ -1,6 +1,6 @@
-# Facebook Bot - Complete Automation Solution
+# Central Dark — Facebook Bot & Video Studio
 
-A comprehensive Facebook automation bot with dashboard, scheduling, messaging, and analytics capabilities.
+Painel unificado (Central Dark) para automação do Facebook e criação de conteúdo: dashboard, agendamento, mensagens, análises e **gerador de vídeos local/gratuito** (narração + cenas + MP4), com opção de API externa de vídeo. Tudo servido a partir de um único serviço.
 
 ## Features
 
@@ -12,6 +12,9 @@ A comprehensive Facebook automation bot with dashboard, scheduling, messaging, a
 - **Real-time Notifications**: Socket.io integration for instant updates
 - **Scheduling**: Advanced scheduling with recurrence options
 - **Analytics Dashboard**: Track engagement, reach, and performance
+- **Central Dark Home**: Unified overview with quick access to every function, live stats and charts
+- **Video Generator (local)**: Free local narration + slides + MP4 export (`/videos`), vertical 9:16 and horizontal 16:9
+- **External Video API**: Optional server-side integration via `VIDEO_API_URL` / `VIDEO_API_KEY` (keys never reach the browser)
 
 ### Technical Stack
 
