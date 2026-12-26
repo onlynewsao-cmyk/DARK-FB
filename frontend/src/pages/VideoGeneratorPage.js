@@ -134,8 +134,9 @@ function VideoGeneratorPage() {
           <div>
             <label htmlFor="vg-voice">Voz</label>
             <select id="vg-voice" className="central-select" value={voice} onChange={(e) => setVoice(e.target.value)}>
-              <option value="antonio">Antonio — masculina</option>
-              <option value="francisca">Francisca — feminina</option>
+              <option value="antonio">Antonio — masculina (BR)</option>
+              <option value="francisca">Francisca — feminina (BR)</option>
+              <option value="duarte">Duarte — masculina (PT)</option>
             </select>
           </div>
           <div>
