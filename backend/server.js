@@ -4,6 +4,7 @@ const mongoose = require('mongoose');
 const cors = require('cors');
 const helmet = require('helmet');
 const morgan = require('morgan');
+const axios = require('axios');
 const cookieParser = require('cookie-parser');
 const session = require('express-session');
 const passport = require('passport');
@@ -11,6 +12,7 @@ const http = require('http');
 const socketIo = require('socket.io');
 const winston = require('winston');
 const path = require('path');
+const fs = require('fs');
 const { createLimiters, antiBanMiddleware } = require('./config/rateLimiter');
 
 // N-m11: NUNCA deixar uma rejection/exception solta derrubar o dashboard inteiro
@@ -26,7 +28,7 @@ process.on('uncaughtException', (e) => {
 // N-m13: anti-CRASH-LOOP — quando o OOM mata o Node, os chromiums do Playwright ficam
 // órfãos a comer RAM e o restart volta a morrer. À arranque: mata só os >15min
 // (os ciclos activos vivem <10min — ficam a salvo).
-const { execFile } = require('child_process');
+const { execFile, spawn } = require('child_process');
 const limparChromiumOrfaos = () => {
   try {
     execFile('bash', ['-c', "ps -eo pid,etimes,cmd 2>/dev/null | grep 'headless[_]shell' | awk '$2 > 900 {print $1}' | xargs -r kill -9"], () => {});
@@ -190,6 +192,7 @@ app.use((req, res, next) => {
 
 // Import routes
 const authRoutes = require('./routes/authRoutes');
+const jwt = require('jsonwebtoken');
 const gameRoutes = require('./routes/gameRoutes');
 const facebookRoutes = require('./routes/facebookRoutes');
 const facebookAccountRoutes = require('./routes/facebookAccountRoutes');
@@ -200,8 +203,9 @@ const scheduledRoutes = require('./routes/scheduledRoutes');
 
 // Apply rate limiting to API routes
 app.use('/api/', (req, res, next) => {
-  // Skip rate limiting for health check
-  if (req.path === '/health' || req.path === '/') {
+  // Skip rate limiting for health check and video status polling (the local
+  // generator is polled every ~1.5s while rendering)
+  if (req.path === '/health' || req.path === '/' || req.path.startsWith('/video')) {
     return next();
   }
   
@@ -223,12 +227,130 @@ app.use('/api/messages', messageRoutes);
 app.use('/api/analytics', analyticsRoutes);
 app.use('/api/scheduled', scheduledRoutes);
 
+// Gerador de vídeos Central Dark — serviço Python local + API externa opcional
+// Verificação leve de JWT (sem escrita na BD) — usada no polling de estado do vídeo
+const requireToken = (req, res, next) => {
+  const header = req.headers.authorization || '';
+  const token = header.startsWith('Bearer ') ? header.slice(7) : req.cookies?.token;
+  if (!token) {
+    return res.status(401).json({ error: 'Not authorized, no token provided' });
+  }
+  try {
+    req.user = jwt.verify(token, process.env.JWT_SECRET);
+    next();
+  } catch (error) {
+    return res.status(401).json({ error: 'Not authorized, token failed' });
+  }
+};
+
+const VIDEO_PORT = parseInt(process.env.VIDEO_PORT || '5001', 10);
+let videoProcess = null;
+
+const startVideoGenerator = () => {
+  if (process.env.VIDEO_GENERATOR_ENABLED === 'false') return;
+  const script = path.join(__dirname, '..', 'video_site', 'app.py');
+  if (!fs.existsSync(script)) {
+    logger.warn('Gerador de vídeo não encontrado; aba local ficará indisponível.');
+    return;
+  }
+  try {
+    videoProcess = spawn(process.env.PYTHON_BIN || 'python3', [script], {
+      env: {
+        ...process.env,
+        PORT: String(VIDEO_PORT),
+        VIDEO_URL_PREFIX: '/api/video/videos'
+      },
+      stdio: ['ignore', 'pipe', 'pipe']
+    });
+    videoProcess.stdout.on('data', (data) => logger.info(`[video] ${data.toString().trim()}`));
+    videoProcess.stderr.on('data', (data) => logger.error(`[video] ${data.toString().trim()}`));
+    videoProcess.on('error', (err) => logger.error(`[video] ${err.message}`));
+    videoProcess.on('exit', (code) => {
+      if (code && process.env.NODE_ENV !== 'test') logger.warn(`[video] processo encerrado com código ${code}`);
+    });
+  } catch (err) {
+    logger.error(`[video] falha ao iniciar: ${err.message}`);
+  }
+};
+
+const stopVideoGenerator = () => {
+  if (videoProcess && !videoProcess.killed) videoProcess.kill('SIGTERM');
+};
+
+app.get('/api/video/external/status', requireToken, (req, res) => {
+  res.json({ configured: Boolean(process.env.VIDEO_API_URL && process.env.VIDEO_API_KEY) });
+});
+
+app.post('/api/video/external/generate', requireToken, async (req, res) => {
+  if (!process.env.VIDEO_API_URL || !process.env.VIDEO_API_KEY) {
+    return res.status(503).json({ error: 'API externa não configurada no servidor.' });
+  }
+  try {
+    const response = await axios.post(process.env.VIDEO_API_URL, req.body || {}, {
+      headers: {
+        Authorization: `Bearer ${process.env.VIDEO_API_KEY}`,
+        'Content-Type': 'application/json'
+      },
+      timeout: parseInt(process.env.VIDEO_API_TIMEOUT_MS || '120000', 10)
+    });
+    res.json(response.data);
+  } catch (error) {
+    logger.error(`[video external] ${error.message}`);
+    res.status(error.response?.status || 502).json({
+      error: 'Falha na API externa de vídeo',
+      details: error.response?.data || error.message
+    });
+  }
+});
+
+const proxyToVideoGenerator = (req, res) => {
+  if (!videoProcess || videoProcess.killed || videoProcess.exitCode !== null) {
+    return res.status(503).json({ error: 'Gerador local indisponível.' });
+  }
+  const suffix = req.originalUrl.replace(/^\/api\/video/, '') || '/';
+  const body = req.method === 'POST' && req.body ? JSON.stringify(req.body) : null;
+  const headers = { host: `127.0.0.1:${VIDEO_PORT}` };
+  if (body) {
+    headers['content-type'] = 'application/json';
+    headers['content-length'] = Buffer.byteLength(body);
+  }
+  const proxyReq = http.request({
+    hostname: '127.0.0.1',
+    port: VIDEO_PORT,
+    path: suffix,
+    method: req.method,
+    headers
+  }, (proxyRes) => {
+    res.status(proxyRes.statusCode || 502);
+    ['content-type', 'content-length', 'accept-ranges', 'cache-control'].forEach((header) => {
+      if (proxyRes.headers[header]) res.setHeader(header, proxyRes.headers[header]);
+    });
+    proxyRes.pipe(res);
+  });
+  proxyReq.on('error', (err) => {
+    logger.error(`[video proxy] ${err.message}`);
+    if (!res.headersSent) res.status(503).json({ error: 'Gerador local indisponível.' });
+  });
+  if (body) proxyReq.write(body);
+  proxyReq.end();
+};
+
+// Ficheiros MP4 gerados ficam públicos por caminho imprevisível (o <video> do
+// navegador não envia o header Authorization); geração/estado exigem token.
+app.use('/api/video', (req, res) => {
+  const isPublicMedia = req.method === 'GET' && /^\/videos\/[A-Za-z0-9]+\.mp4$/.test(req.path);
+  if (isPublicMedia) {
+    return proxyToVideoGenerator(req, res);
+  }
+  return requireToken(req, res, () => proxyToVideoGenerator(req, res));
+});
+
 // Health check endpoint
 app.get('/api/health', (req, res) => {
   res.status(200).json({ 
     status: 'healthy', 
     timestamp: new Date().toISOString(),
-    service: 'dark-fb-api',
+    service: 'central-dark-api',
     version: '2.0.0',
     features: {
       multiAuth: process.env.MULTI_PROVIDER_AUTH === 'true',
@@ -249,7 +371,7 @@ const swaggerOptions = {
   definition: {
     openapi: '3.0.0',
     info: {
-      title: 'DARK-FB API',
+      title: 'Central Dark API',
       version: '2.0.0',
       description: 'Professional Facebook Bot API with Anti-Ban Protection, Multi-Provider Authentication, and Advanced Features',
       contact: {
@@ -292,7 +414,7 @@ const swaggerOptions = {
 const specs = swaggerJsdoc(swaggerOptions);
 app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(specs, {
   customCss: '.swagger-ui .topbar { display: none }',
-  customSiteTitle: 'DARK-FB API Documentation'
+  customSiteTitle: 'Central Dark API Documentation'
 }));
 
 // Error handling middleware
@@ -349,6 +471,7 @@ app.use('*', (req, res) => {
 });
 
 // Start server
+startVideoGenerator();
 const PORT = process.env.PORT || 5000;
 
 server.listen(PORT, async () => {
@@ -356,7 +479,7 @@ server.listen(PORT, async () => {
   
   logger.info(`╔════════════════════════════════════════════════════════════╗`);
   logger.info(`║                                                           ║`);
-  logger.info(`║           🚀 DARK-FB API Server Running 🚀               ║`);
+  logger.info(`║          🚀 Central Dark API Server Running 🚀           ║`);
   logger.info(`║                                                           ║`);
   logger.info(`║   📍 Local:    http://localhost:${PORT}                   ║`);
   logger.info(`║   📖 Docs:     http://localhost:${PORT}/api-docs          ║`);
@@ -390,6 +513,7 @@ if (process.env.GAMEBOT_ENABLED === '1') {
 // Graceful shutdown
 process.on('SIGTERM', async () => {
   logger.info('SIGTERM received. Shutting down gracefully...');
+  stopVideoGenerator();
   
   // Close MongoDB connection
   await mongoose.connection.close();
@@ -409,6 +533,7 @@ process.on('SIGTERM', async () => {
 
 process.on('SIGINT', async () => {
   logger.info('SIGINT received. Shutting down gracefully...');
+  stopVideoGenerator();
   
   await mongoose.connection.close();
   server.close(() => {

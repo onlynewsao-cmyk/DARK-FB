@@ -1,7 +1,7 @@
 {
-  "name": "dark-fb-api",
+  "name": "central-dark-api",
   "version": "2.0.0",
-  "description": "DARK-FB - Professional Facebook Bot API with Anti-Ban Protection, Multi-Provider Auth, and Advanced Features",
+  "description": "Central Dark API — Facebook Bot, automação, vídeo local e API externa",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",

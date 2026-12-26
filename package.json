@@ -1,7 +1,7 @@
 {
-  "name": "dark-fb",
+  "name": "central-dark",
   "version": "2.0.0",
-  "description": "DARK-FB - Professional Facebook Bot with Anti-Ban Protection, Multi-Provider Authentication, and Advanced Features",
+  "description": "Central Dark — painel unificado, Facebook Bot e gerador de vídeos",
   "private": true,
   "workspaces": [
     "backend",

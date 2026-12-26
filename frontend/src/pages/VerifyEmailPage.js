@@ -56,7 +56,7 @@ function VerifyEmailPage() {
         )}
         {state !== 'verifying' && (
           <div style={{ marginTop: 12, fontSize: 13, opacity: 0.6 }}>
-            <MailCheck size={14} /> DARK-FB
+            <MailCheck size={14} /> Central Dark
           </div>
         )}
       </motion.div>

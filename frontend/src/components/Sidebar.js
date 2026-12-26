@@ -2,16 +2,18 @@ import React from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { useAuth } from '../context/AuthContext';
-import { Home, FileText, Calendar, MessageSquare, BarChart3, Settings, LogOut, Facebook, UserPlus, Users, Gamepad2 } from 'lucide-react';
+import { Home, FileText, Calendar, MessageSquare, BarChart3, Settings, LogOut, Facebook, Users, Shield, Video, HelpCircle } from 'lucide-react';
 
 const sidebarItems = [
-  { path: '/dashboard', icon: Home, label: 'Dashboard' },
-  { path: '/accounts', icon: Users, label: 'Contas do jogo' },
+  { path: '/dashboard', icon: Home, label: 'Central' },
   { path: '/posts', icon: FileText, label: 'Publicações' },
   { path: '/scheduled', icon: Calendar, label: 'Agendados' },
   { path: '/messages', icon: MessageSquare, label: 'Mensagens' },
   { path: '/analytics', icon: BarChart3, label: 'Análises' },
+  { path: '/videos', icon: Video, label: 'Gerador de vídeos' },
+  { path: '/accounts', icon: Users, label: 'Contas' },
   { path: '/settings', icon: Settings, label: 'Configurações' },
+  { path: '/help', icon: HelpCircle, label: 'Ajuda' },
 ];
 
 const adminItems = [
@@ -33,8 +35,8 @@ function Sidebar({ open = false, onClose = () => {} }) {
           className="logo"
           whileHover={{ scale: 1.05 }}
         >
-          <Gamepad2 size={24} color="#e5484d" />
-          <span>DARK-FB</span>
+          <Shield size={24} color="#a78bfa" />
+          <span>Central Dark</span>
         </motion.div>
       </div>
 

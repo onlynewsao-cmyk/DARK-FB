@@ -1,8 +1,8 @@
 {
-  "name": "dark-fb-dashboard",
+  "name": "central-dark-dashboard",
   "version": "2.0.0",
   "private": true,
-  "description": "DARK-FB - Professional Dashboard with Multi-Provider Auth and Anti-Ban Features",
+  "description": "Central Dark — dashboard unificado com gerador de vídeos",
   "dependencies": {
     "@react-oauth/google": "^0.12.1",
     "@testing-library/jest-dom": "^5.17.0",

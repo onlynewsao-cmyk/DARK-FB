@@ -39,7 +39,7 @@ function AnalyticsPage() {
       const url = URL.createObjectURL(res.data);
       const a = document.createElement('a');
       a.href = url;
-      a.download = 'analises-dark-fb.csv';
+      a.download = 'analises-central-dark.csv';
       a.click();
       URL.revokeObjectURL(url);
       toast.success('Exportado!');

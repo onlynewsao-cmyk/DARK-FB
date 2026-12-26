@@ -110,7 +110,7 @@ function LoginPage() {
                   <div className="logo-icon">
                     <Facebook size={32} />
                   </div>
-                  <h1>DARK-FB</h1>
+                  <h1>Central Dark</h1>
                 </motion.div>
                 <p className="auth-subtitle">
                   Automatiza a tua presença no Facebook com segurança e profissionalismo

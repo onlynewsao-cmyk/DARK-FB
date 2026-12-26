@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Bell, Search, Facebook, ChevronDown, Menu } from 'lucide-react';
+import { Bell, Search, Shield, ChevronDown, Menu } from 'lucide-react';
 import axios from 'axios';
 import toast from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
@@ -16,21 +16,23 @@ function Navbar({ onMenu }) {
   const { user } = useAuth();
 
   const pageTitles = {
-    '/dashboard': 'Dashboard',
+    '/dashboard': 'Central Dark',
     '/posts': 'Publicações',
     '/posts/create': 'Nova Publicação',
     '/scheduled': 'Agendados',
     '/messages': 'Mensagens',
     '/analytics': 'Análises',
+    '/videos': 'Gerador de vídeos',
+    '/help': 'Ajuda',
     '/settings': 'Configurações',
-    '/accounts': 'Contas do jogo',
+    '/accounts': 'Contas',
     '/connect-facebook': 'Conectar Facebook'
   };
 
   const currentTitle = pageTitles[location.pathname]
     || (location.pathname.startsWith('/posts/') ? 'Publicação'
       : location.pathname.startsWith('/messages/') ? 'Conversa'
-        : 'DARK-FB');
+        : 'Central Dark');
 
   useEffect(() => {
     fetchNotifications();
@@ -96,7 +98,7 @@ function Navbar({ onMenu }) {
           <Menu size={22} />
         </button>
         <div className="breadcrumb">
-          <Facebook size={20} color="#1877f2" />
+          <Shield size={20} color="#a78bfa" />
           <span className="separator">/</span>
           <span className="title">{currentTitle}</span>
         </div>

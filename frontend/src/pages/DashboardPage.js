@@ -168,8 +168,8 @@ function DashboardPage() {
       >
         <div className="page-header">
           <div className="page-title">
-            <h1>Dashboard</h1>
-            <p>Visão geral do DARK-FB</p>
+            <h1>Visão geral</h1>
+            <p>Métricas, publicações e mensagens do Central Dark</p>
           </div>
           <div className="page-actions">
             <motion.button

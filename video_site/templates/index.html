@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gerador de Vídeo com Narração</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: Arial, Helvetica, sans-serif;
+      color: #f8fafc;
+      background: radial-gradient(circle at top left, #1e3a8a 0, #0f172a 42%, #020617 100%);
+    }
+    main { max-width: 980px; margin: 0 auto; padding: 42px 20px 60px; }
+    header { margin-bottom: 26px; }
+    .badge {
+      display: inline-block; padding: 7px 12px; border-radius: 999px;
+      background: #172554; color: #bfdbfe; font-size: 13px; font-weight: 700;
+    }
+    h1 { font-size: clamp(30px, 5vw, 48px); line-height: 1.08; margin: 16px 0 12px; }
+    p { color: #cbd5e1; line-height: 1.55; }
+    .card {
+      background: rgba(15, 23, 42, .88); border: 1px solid #334155;
+      border-radius: 20px; padding: 22px; box-shadow: 0 24px 70px rgba(0,0,0,.28);
+    }
+    label { display: block; font-weight: 700; margin: 18px 0 8px; color: #e2e8f0; }
+    input, textarea, select {
+      width: 100%; border: 1px solid #475569; border-radius: 12px;
+      background: #0f172a; color: #f8fafc; padding: 13px 14px; font: inherit;
+    }
+    textarea { min-height: 250px; resize: vertical; line-height: 1.5; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    button {
+      width: 100%; margin-top: 20px; border: 0; border-radius: 12px;
+      padding: 15px 18px; font: inherit; font-weight: 800; cursor: pointer;
+      color: #0f172a; background: linear-gradient(135deg, #7dd3fc, #a7f3d0);
+    }
+    button:disabled { opacity: .55; cursor: wait; }
+    .note { font-size: 13px; color: #94a3b8; margin-top: 14px; }
+    #status { margin-top: 20px; display: none; }
+    #statusText { font-weight: 700; margin-bottom: 10px; }
+    .track { height: 12px; background: #1e293b; border-radius: 999px; overflow: hidden; }
+    #progress { height: 100%; width: 0; background: linear-gradient(90deg, #38bdf8, #34d399); transition: width .3s; }
+    #result { margin-top: 22px; display: none; }
+    video { width: 100%; max-height: 620px; border-radius: 14px; background: #000; }
+    a.download {
+      display: inline-block; margin-top: 14px; color: #a7f3d0; font-weight: 800;
+    }
+    .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 22px; }
+    .step { background: rgba(15,23,42,.72); border: 1px solid #334155; border-radius: 14px; padding: 15px; }
+    .step strong { display: block; margin-bottom: 6px; color: #7dd3fc; }
+    .step span { font-size: 14px; color: #cbd5e1; line-height: 1.4; }
+    @media (max-width: 650px) { .row, .steps { grid-template-columns: 1fr; } main { padding-top: 26px; } }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <span class="badge">GRATUITO PARA USO • MP4</span>
+    <h1>Crie um vídeo com narração e cenas seguidas</h1>
+    <p>Cole seu roteiro, escolha a voz e gere um vídeo vertical ou horizontal. A narração usa português brasileiro e o vídeo é montado automaticamente com as cenas do seu texto.</p>
+  </header>
+
+  <section class="card">
+    <form id="form">
+      <label for="title">Título do vídeo</label>
+      <input id="title" value="Como começar do zero com pouco dinheiro" maxlength="90">
+
+      <label for="script">Roteiro</label>
+      <textarea id="script" placeholder="Escreva seu roteiro aqui. Separe as cenas com uma linha em branco.">{{ default_script }}</textarea>
+
+      <div class="row">
+        <div>
+          <label for="voice">Voz</label>
+          <select id="voice">
+            <option value="antonio">Antonio — masculina</option>
+            <option value="francisca">Francisca — feminina</option>
+          </select>
+        </div>
+        <div>
+          <label for="aspect">Formato</label>
+          <select id="aspect">
+            <option value="vertical">Vertical 9:16</option>
+            <option value="horizontal">Horizontal 16:9</option>
+          </select>
+        </div>
+      </div>
+
+      <button id="generate" type="submit">Gerar vídeo</button>
+      <p class="note">Gratuito para uso, mas a narração depende de um serviço online. O vídeo é criado no servidor; não é necessário ElevenLabs nem assinatura.</p>
+    </form>
+
+    <div id="status">
+      <div id="statusText">Preparando...</div>
+      <div class="track"><div id="progress"></div></div>
+    </div>
+
+    <div id="result">
+      <video id="video" controls playsinline></video>
+      <a class="download" id="download" download>Baixar vídeo MP4</a>
+    </div>
+  </section>
+
+  <section class="steps">
+    <div class="step"><strong>1. Escreva</strong><span>Separe os blocos do roteiro com uma linha em branco.</span></div>
+    <div class="step"><strong>2. Gere</strong><span>A narração e as cenas são criadas automaticamente.</span></div>
+    <div class="step"><strong>3. Baixe</strong><span>Assista ao vídeo e baixe o arquivo MP4.</span></div>
+  </section>
+</main>
+
+<script>
+  const form = document.getElementById('form');
+  const button = document.getElementById('generate');
+  const statusBox = document.getElementById('status');
+  const statusText = document.getElementById('statusText');
+  const progress = document.getElementById('progress');
+  const result = document.getElementById('result');
+  const video = document.getElementById('video');
+  const download = document.getElementById('download');
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    button.disabled = true;
+    result.style.display = 'none';
+    statusBox.style.display = 'block';
+    statusText.textContent = 'Enviando roteiro...';
+    progress.style.width = '0%';
+
+    try {
+      const response = await fetch('/generate', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          title: document.getElementById('title').value,
+          script: document.getElementById('script').value,
+          voice: document.getElementById('voice').value,
+          aspect: document.getElementById('aspect').value
+        })
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Falha ao iniciar a geração.');
+      poll(data.job_id);
+    } catch (error) {
+      statusText.textContent = error.message;
+      button.disabled = false;
+    }
+  });
+
+  async function poll(jobId) {
+    try {
+      const response = await fetch('/status/' + jobId);
+      const job = await response.json();
+      if (!response.ok) throw new Error(job.error || 'Falha ao consultar o status.');
+      statusText.textContent = job.status;
+      progress.style.width = Math.max(0, job.progress) + '%';
+
+      if (job.progress === 100 && job.video_url) {
+        video.src = job.video_url;
+        download.href = job.video_url;
+        result.style.display = 'block';
+        button.disabled = false;
+        return;
+      }
+      if (job.progress < 0) throw new Error(job.error || 'Erro na geração.');
+      setTimeout(() => poll(jobId), 1500);
+    } catch (error) {
+      statusText.textContent = error.message;
+      button.disabled = false;
+    }
+  }
+</script>
+</body>
+</html>

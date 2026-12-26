@@ -9,7 +9,7 @@ import { useCookies } from 'react-cookie';
 // Pages
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
-import DashboardPage from './pages/DashboardPage';
+import CentralDarkPage from './pages/CentralDarkPage';
 import PostsPage from './pages/PostsPage';
 import CreatePostPage from './pages/CreatePostPage';
 import ScheduledPostsPage from './pages/ScheduledPostsPage';
@@ -24,6 +24,8 @@ import VerifyEmailPage from './pages/VerifyEmailPage';
 import ForgotPasswordPage from './pages/ForgotPasswordPage';
 import ResetPasswordPage from './pages/ResetPasswordPage';
 import AccountsPage from './pages/AccountsPage';
+import VideoGeneratorPage from './pages/VideoGeneratorPage';
+import HelpPage from './pages/HelpPage';
 
 // Components
 import Sidebar from './components/Sidebar';
@@ -39,10 +41,22 @@ import { ThemeProvider } from './context/ThemeContext';
 // Styles
 import './styles/App.css';
 import './styles/Theme.css';
+import './styles/CentralDark.css';
 
-// Set axios base URL
-axios.defaults.baseURL = process.env.REACT_APP_API_URL ||
+// Set axios base URL. O gerador local usa o proxy /api/video no mesmo origin,
+// enquanto as rotas de API continuam em /api/*.
+const apiUrl = process.env.REACT_APP_API_URL ||
   (process.env.NODE_ENV === 'production' ? '/api' : 'http://localhost:5000/api');
+const videoApiUrl = process.env.REACT_APP_VIDEO_URL ||
+  (process.env.NODE_ENV === 'production' ? '/api/video' : 'http://localhost:5000/api/video');
+axios.defaults.baseURL = apiUrl;
+axios.interceptors.request.use((config) => {
+  if (typeof config.url === 'string' && config.url.startsWith('/video/')) {
+    config.url = `${videoApiUrl}${config.url.slice('/video'.length)}`;
+    config.baseURL = '';
+  }
+  return config;
+});
 
 // Add auth token to requests
 axios.interceptors.request.use((config) => {
@@ -158,7 +172,9 @@ function AppContent() {
               </PrivateRoute>
             }>
               <Route index element={<Navigate to="/dashboard" />} />
-              <Route path="dashboard" element={<DashboardPage />} />
+              <Route path="dashboard" element={<CentralDarkPage />} />
+              <Route path="videos" element={<VideoGeneratorPage />} />
+              <Route path="help" element={<HelpPage />} />
               <Route path="accounts" element={<AccountsPage />} />
               <Route path="posts" element={<PostsPage />} />
               <Route path="posts/create" element={<CreatePostPage />} />

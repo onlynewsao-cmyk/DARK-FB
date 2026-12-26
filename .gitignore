@@ -55,3 +55,10 @@ gamebot/shots/
 # Segredos locais
 uploads/text-2.txt
 conta.txt
+
+# Gerador de vídeos Central Dark
+video_site/output/
+video_site/__pycache__/
+video_site/templates/__pycache__/
+*.pyc
+__pycache__/
