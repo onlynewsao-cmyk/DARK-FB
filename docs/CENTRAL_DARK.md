@@ -16,7 +16,7 @@ Dashboard unificado com identidade visual própria e abas para:
 
 A aba **Gerador de vídeos** oferece duas opções:
 
-1. **Local gratuito**: React → API Node → proxy para o serviço Python em `video_site` → narração `edge-tts` + cenas Pillow + montagem MP4 com FFmpeg.
+1. **Local gratuito**: React → API Node → proxy para o serviço Python em `video_site` → narração `edge-tts` (pt-BR/pt-PT) + slides Pillow premium (gradiente diagonal, glows, vinheta, tipografia centrada, marca d'água numérica e barra de progresso) + movimento Ken Burns no FFmpeg (zoom/pan alternado, fade in/out) + pad ambiente opcional (`AMBIENT_MUSIC=false` desliga) → MP4 H.264 1080×1920 (ou 1280×720).
 2. **API externa opcional**: o backend usa `VIDEO_API_URL` e `VIDEO_API_KEY`; a chave nunca é exposta no frontend.
 
 ### Variáveis de ambiente
