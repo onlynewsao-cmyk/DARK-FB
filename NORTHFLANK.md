@@ -1,5 +1,7 @@
 # 🚀 Northflank — Central Dark
 
+> ⚠️ **Nota de estado (2026-12-27)**: o domínio `dark-fb.northflank.app` deixou de resolver (NXDOMAIN via DoH) — provavelmente por esgotamento de créditos/trial da conta Northflank (a mesma barreira dos $50 do GPU). O código está seguro no GitHub (`main`); para voltar ao ar: Northflank → Settings → Billing (adicionar crédito / rever o plano) e, se necessário, recriar o serviço pela secção 1 abaixo. Confirmar o estado no painel antes de assumir que está no ar.
+
 Passo a passo para pôr o **dashboard completo + API + bot do jogo** online na Northflank.
 
 ## O que vai online

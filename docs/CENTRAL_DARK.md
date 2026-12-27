@@ -57,7 +57,7 @@ O backend inicia o serviço Python automaticamente quando `VIDEO_GENERATOR_ENABL
 
 ### Docker / Northflank
 
-O `Dockerfile` instala Python, pip, ffmpeg-free (via imageio-ffmpeg), `fonts-liberation` e `fonts-dejavu-core` (necessárias para queimar as legendas ASS) e as dependências do gerador. O backend inicia o serviço Python internamente e expõe a API pelo proxy `/api/video` (`/generate`, `/status`, `/videos/*`, `/upload`, `/voice-preview`, `/quote`).
+O `Dockerfile` instala Python, pip, ffmpeg-free (via imageio-ffmpeg), `fonts-liberation`, `fonts-dejavu-core` e `fonts-noto-color-emoji` (necessárias para queimar as legendas ASS, incluindo emojis) e as dependências do gerador. O backend inicia o serviço Python internamente e expõe a API pelo proxy `/api/video` (`/generate`, `/status`, `/videos/*`, `/upload`, `/voice-preview`, `/quote`).
 
 ## Limitações honestas
 
