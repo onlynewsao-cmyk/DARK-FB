@@ -188,6 +188,14 @@ function VideoGeneratorPage() {
   const [aiGenerating, setAiGenerating] = useState(false);
   const [aiResult, setAiResult] = useState(null);
 
+  // B-roll grátis (Pexels — vídeos reais com crédito do autor)
+  const [brollQuery, setBrollQuery] = useState('business');
+  const [brollResults, setBrollResults] = useState([]);
+  const [brollSearching, setBrollSearching] = useState(false);
+  const [brollAttribution, setBrollAttribution] = useState(null);
+  const [brollError, setBrollError] = useState('');
+  const [downloadingBroll, setDownloadingBroll] = useState('');
+
   // Formato e fundo
   const [aspect, setAspect] = useState('vertical');
   const [background, setBackground] = useState('gradient');
@@ -494,6 +502,48 @@ function VideoGeneratorPage() {
       setError(err.response?.data?.error || 'Não foi possível gerar agora — o plano gratuito permite ~1 imagem a cada 45 segundos.');
     } finally {
       setAiGenerating(false);
+    }
+  };
+
+  const searchBroll = async () => {
+    const q = brollQuery.trim();
+    if (q.length < 2) {
+      setBrollError('Escreva pelo menos 2 letras para pesquisar.');
+      return;
+    }
+    setBrollSearching(true);
+    setBrollError('');
+    try {
+      const response = await axios.get('/video/broll/search', { params: { q, aspect } });
+      const results = response.data.results || [];
+      setBrollResults(results);
+      if (results.length === 0) {
+        setBrollError('Sem resultados — tente outras palavras (ex.: business, city, market, money).');
+      }
+    } catch (err) {
+      setBrollError(err.response?.data?.error || 'Pesquisa indisponível agora — tente novamente.');
+    } finally {
+      setBrollSearching(false);
+    }
+  };
+
+  const useBroll = async (item) => {
+    setDownloadingBroll(item.url);
+    setBrollError('');
+    try {
+      const response = await axios.post('/video/broll/download', {
+        url: item.url,
+        author: item.author,
+        author_url: item.author_url,
+        page_url: item.page_url,
+      });
+      setReferenceImage({ file: response.data.file, kind: 'video', name: `B-roll · ${item.author}`, preview: item.thumbnail });
+      setBrollAttribution({ author: item.author, page_url: item.page_url || item.author_url });
+      setBackground('image');
+    } catch (err) {
+      setBrollError(err.response?.data?.error || 'Falha ao baixar o vídeo.');
+    } finally {
+      setDownloadingBroll('');
     }
   };
 
@@ -838,6 +888,52 @@ function VideoGeneratorPage() {
                       <Info size={14} /> Crédito: {imageAttribution.author} · {imageAttribution.license} ·{' '}
                       <a href={imageAttribution.descriptionurl || 'https://commons.wikimedia.org'} target="_blank" rel="noreferrer">Wikimedia Commons</a>.
                       Verifique a licença de cada imagem antes de publicar.
+                    </div>
+                  )}
+                </section>
+              )}
+
+              {/* ===== B-roll grátis (Pexels) ===== */}
+              {advanced && (
+                <section className="vg-section">
+                  <div className="vg-section-head">
+                    <div className="vg-section-icon"><Clapperboard size={20} /></div>
+                    <div>
+                      <h2>B-roll grátis (Pexels)</h2>
+                      <p>Vídeo real em movimento como fundo — o salto de slideshow para minidocumentário. Key grátis em pexels.com/api (200 pedidos/h).</p>
+                    </div>
+                    <span className="vg-badge free">GRÁTIS</span>
+                  </div>
+                  <div className="vg-image-search-row">
+                    <input className="central-input" value={brollQuery} onChange={(e) => setBrollQuery(e.target.value)}
+                      onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); searchBroll(); } }}
+                      placeholder="ex.: business, city, market, money…" aria-label="Pesquisar vídeo b-roll" />
+                    <button type="button" className="central-button secondary" onClick={searchBroll} disabled={brollSearching}>
+                      {brollSearching ? <span className="vg-spinner dark" /> : <Wand2 size={15} />} Buscar
+                    </button>
+                  </div>
+                  {brollError && <p className="vg-microcopy">{brollError}</p>}
+                  {brollResults.length > 0 && (
+                    <div className="vg-image-grid">
+                      {brollResults.map((item) => (
+                        <figure key={item.id} className="vg-image-card">
+                          <img src={item.thumbnail} alt={item.author || 'B-roll Pexels'} loading="lazy" />
+                          <figcaption>
+                            <strong>{item.duration}s · {item.width}px</strong>
+                            <span>{item.author}</span>
+                          </figcaption>
+                          <button type="button" className="vg-image-use" onClick={() => useBroll(item)} disabled={downloadingBroll === item.url}>
+                            {downloadingBroll === item.url ? 'A baixar…' : 'Usar como fundo'}
+                          </button>
+                        </figure>
+                      ))}
+                    </div>
+                  )}
+                  {brollAttribution && (
+                    <div className="vg-image-credit">
+                      <Info size={14} /> Crédito: {brollAttribution.author} ·{' '}
+                      <a href={brollAttribution.page_url} target="_blank" rel="noreferrer">Pexels</a>.
+                      Verifique o uso permitido de cada vídeo antes de publicar.
                     </div>
                   )}
                 </section>

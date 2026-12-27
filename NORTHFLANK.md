@@ -48,6 +48,7 @@ Northflank → **Create → Service → Repository**:
 | `VIDEO_PORT` | `5001` (porta interna do gerador Python) | ⛔ default 5001 |
 | `VIDEO_API_URL` | URL do endpoint externo de geração de vídeo | ⛔ API externa |
 | `VIDEO_API_KEY` | chave da API externa de vídeo | ⛔ API externa |
+| `PEXELS_API_KEY` | chave grátis de pexels.com/api — liga a secção "B-roll grátis (Pexels)" do estúdio | ⛔ grátis |
 | `GAMEBOT_ENABLED` | `0` (pôr `1` só para ligar turnos) | ⛔ bot |
 | `LOOP` | `1` (relança estação a cada ciclo) | ⛔ bot |
 | `INTERVAL_MS` | `3600000` (1 hora) | ⛔ bot |

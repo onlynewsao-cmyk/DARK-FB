@@ -36,7 +36,8 @@ jobs_lock = threading.Lock()
 
 ALLOWED_IMAGE_EXT = {".png", ".jpg", ".jpeg", ".webp"}
 ALLOWED_AUDIO_EXT = {".mp3", ".wav", ".m4a"}
-UPLOAD_NAME_RE = re.compile(r"^[a-f0-9]{12}\.(png|jpg|jpeg|webp|mp3|wav|m4a)$")
+ALLOWED_VIDEO_EXT = {".mp4", ".webm", ".mkv", ".mov", ".ogv", ".m4v"}
+UPLOAD_NAME_RE = re.compile(r"^[a-f0-9]{12}\.(png|jpg|jpeg|webp|mp3|wav|m4a|mp4|webm|mkv|mov|ogv|m4v)$")
 ALLOWED_VOICES = {
     "antonio": "pt-BR-AntonioNeural",
     "francisca": "pt-BR-FranciscaNeural",
@@ -592,6 +593,37 @@ AMBIENT_SETS = [
 ]
 
 
+def music_chain(command, music, music_file_path, scene_index, duration):
+    """Anexa os inputs de música/voz a `command` e devolve (filtro, label da fonte).
+
+    Convenção: a narração é sempre o input [1:a]; a música entra a partir do input 2.
+    """
+    audio_filter = "[1:a]aformat=sample_rates=24000:channel_layouts=mono[vox]"
+    if music == "file" and music_file_path:
+        command += ["-stream_loop", "-1", "-i", str(music_file_path)]
+        audio_filter += (
+            ";[2:a]volume=0.16,lowpass=f=14000[amb]"
+            ";[vox][amb]amix=inputs=2:duration=first:normalize=0[aout]"
+        )
+        return audio_filter, "[aout]"
+    if music == "ambient" and AMBIENT_MUSIC:
+        f1, f2, f3 = AMBIENT_SETS[scene_index % len(AMBIENT_SETS)]
+        command += [
+            "-f", "lavfi", "-i", f"sine=frequency={f1:.3f}:duration={duration:.3f}:sample_rate=24000",
+            "-f", "lavfi", "-i", f"sine=frequency={f2:.3f}:duration={duration:.3f}:sample_rate=24000",
+            "-f", "lavfi", "-i", f"sine=frequency={f3:.3f}:duration={duration:.3f}:sample_rate=24000",
+        ]
+        audio_filter += (
+            ";[2:a]volume=0.045,lowpass=f=520[a1]"
+            ";[3:a]volume=0.030,lowpass=f=520[a2]"
+            ";[4:a]volume=0.018,lowpass=f=520[a3]"
+            ";[a1][a2][a3]amix=inputs=3:normalize=0[amb]"
+            ";[vox][amb]amix=inputs=2:duration=first:normalize=0[aout]"
+        )
+        return audio_filter, "[aout]"
+    return audio_filter, "[vox]"
+
+
 def build_segment_command(slide_path, wav_path, segment_path, scene_index, width, height, duration,
                            ass_path=None, music="ambient", music_file_path=None, motion="cinematic", cut="fade"):
     fps = 30
@@ -607,32 +639,63 @@ def build_segment_command(slide_path, wav_path, segment_path, scene_index, width
         "-loop", "1", "-framerate", str(fps), "-i", str(slide_path),
         "-i", str(wav_path),
     ]
-    audio_filter = "[1:a]aformat=sample_rates=24000:channel_layouts=mono[vox]"
-    music_inputs = []
-    if music == "file" and music_file_path:
-        command += ["-stream_loop", "-1", "-i", str(music_file_path)]
-        audio_filter += (
-            ";[2:a]volume=0.16,lowpass=f=14000[amb]"
-            ";[vox][amb]amix=inputs=2:duration=first:normalize=0[aout]"
+    audio_filter, audio_out = music_chain(command, music, music_file_path, scene_index, duration)
+    audio_filter += f";{audio_out}loudnorm=I=-16:TP=-1.5:LRA=11[af]"
+    audio_out = "[af]"
+
+    command += [
+        "-filter_complex", f"{audio_filter}",
+        "-map", "0:v", "-map", audio_out,
+        "-vf", vf,
+        "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
+        "-c:a", "aac", "-b:a", "192k",
+        "-pix_fmt", "yuv420p", "-r", str(fps),
+        "-t", f"{duration:.3f}",
+        str(segment_path),
+    ]
+    return command
+
+
+def build_broll_segment_command(clip_path, wav_path, segment_path, scene_index, total_scenes, width, height, duration,
+                                ass_path=None, music="ambient", music_file_path=None, cut="fade", watermark=True):
+    """Fundo em vídeo real (B-roll): o clip cobre o frame (cover, centrado) e é
+    escurecido para as legendas respirarem; loop até à duração da narração.
+    Sem slide: marca própria desenhada diretamente no vf (drawtext/drawbox)."""
+    fps = 30
+    vf = (
+        f"scale={width}:{height}:force_original_aspect_ratio=increase,"
+        f"crop={width}:{height},setsar=1,eq=brightness=-0.14"
+    )
+    if cut == "fade":
+        vf += f",fade=t=in:st=0:d=0.35,fade=t=out:st={max(0.0, duration - 0.35):.2f}:d=0.35"
+    if watermark:
+        side = int(width * 0.078)
+        small = int(height * 0.0165)
+        tiny = int(height * 0.012)
+        bar_h = max(4, int(height * 0.0032))
+        track_y = int(height * 0.946)
+        track_w = width - 2 * side
+        fill_w = max(bar_h, int(track_w * (scene_index + 1) / max(1, total_scenes)))
+        font = "Liberation Sans"
+        vf += (
+            f",drawtext=text='CENTRAL DARK':x={side}:y={int(height * 0.052)}:fontsize={small}:"
+            f"fontcolor=white@0.9:font='{font}':borderw=2:bordercolor=black@0.55,"
+            f"drawtext=text='{scene_index + 1:02d} / {total_scenes:02d}':x=w-tw-{side}:y={int(height * 0.052)}:"
+            f"fontsize={small}:fontcolor=white@0.9:font='{font}':borderw=2:bordercolor=black@0.55,"
+            f"drawtext=text='@centraldark':x=w-tw-{side}:y={int(height * 0.905)}:fontsize={tiny}:"
+            f"fontcolor=white@0.75:font='{font}':borderw=1:bordercolor=black@0.5,"
+            f"drawbox=x={side}:y={track_y}:w={track_w}:h={bar_h}:color=0xFFFFFF@0.13:t=fill,"
+            f"drawbox=x={side}:y={track_y}:w={fill_w}:h={bar_h}:color=0x38BDF8@0.95:t=fill"
         )
-        audio_out = "[aout]"
-    elif music == "ambient" and AMBIENT_MUSIC:
-        f1, f2, f3 = AMBIENT_SETS[scene_index % len(AMBIENT_SETS)]
-        command += [
-            "-f", "lavfi", "-i", f"sine=frequency={f1:.3f}:duration={duration:.3f}:sample_rate=24000",
-            "-f", "lavfi", "-i", f"sine=frequency={f2:.3f}:duration={duration:.3f}:sample_rate=24000",
-            "-f", "lavfi", "-i", f"sine=frequency={f3:.3f}:duration={duration:.3f}:sample_rate=24000",
-        ]
-        audio_filter += (
-            ";[2:a]volume=0.045,lowpass=f=520[a1]"
-            ";[3:a]volume=0.030,lowpass=f=520[a2]"
-            ";[4:a]volume=0.018,lowpass=f=520[a3]"
-            ";[a1][a2][a3]amix=inputs=3:normalize=0[amb]"
-            ";[vox][amb]amix=inputs=2:duration=first:normalize=0[aout]"
-        )
-        audio_out = "[aout]"
-    else:
-        audio_out = "[vox]"
+    if ass_path:
+        vf += f",ass='{ass_path}'"
+
+    command = [
+        FFMPEG, "-y",
+        "-stream_loop", "-1", "-i", str(clip_path),
+        "-i", str(wav_path),
+    ]
+    audio_filter, audio_out = music_chain(command, music, music_file_path, scene_index, duration)
     audio_filter += f";{audio_out}loudnorm=I=-16:TP=-1.5:LRA=11[af]"
     audio_out = "[af]"
 
@@ -745,15 +808,21 @@ async def process_job(job_id, title, script, voice_key, aspect, options):
         cursor += duration
 
         update_job(job_id, f"Criando a cena {index + 1} de {total}", int(45 + 45 * index / total))
-        slide_path = job_dir / f"cena_{index:03d}.png"
         caption_zone = ass_cfg["position"] if captions_on else "bottom"
-        make_slide(scene, index, total, title, aspect, slide_path,
-                   reference_image=reference_image, watermark=watermark, caption_zone=caption_zone)
+        video_ref = bool(reference_image) and Path(reference_image).suffix.lower() in ALLOWED_VIDEO_EXT
 
         segment_path = job_dir / f"segmento_{index:03d}.mp4"
         cut = "fade" if transition == "none" else "cut"
-        run_command(build_segment_command(slide_path, wav_path, segment_path, index, width, height,
-                                          duration, ass_path, music, music_file_path, motion, cut))
+        if video_ref:
+            run_command(build_broll_segment_command(reference_image, wav_path, segment_path, index, total,
+                                                      width, height, duration, ass_path, music, music_file_path,
+                                                      cut=cut, watermark=watermark))
+        else:
+            slide_path = job_dir / f"cena_{index:03d}.png"
+            make_slide(scene, index, total, title, aspect, slide_path,
+                       reference_image=reference_image, watermark=watermark, caption_zone=caption_zone)
+            run_command(build_segment_command(slide_path, wav_path, segment_path, index, width, height,
+                                              duration, ass_path, music, music_file_path, motion, cut))
         segments.append(segment_path)
         segment_durations.append(duration)
         mp3_path.unlink(missing_ok=True)
@@ -832,8 +901,8 @@ def generate():
         if not UPLOAD_NAME_RE.match(name):
             return None
         ext = Path(name).suffix.lower()
-        ok = (ext in ALLOWED_IMAGE_EXT) if kinds == "image" else (ext in ALLOWED_AUDIO_EXT)
-        if not ok:
+        allowed = {"image": ALLOWED_IMAGE_EXT, "audio": ALLOWED_AUDIO_EXT, "video": ALLOWED_VIDEO_EXT}.get(kinds, ALLOWED_IMAGE_EXT)
+        if ext not in allowed:
             return None
         candidate = UPLOAD_DIR / name
         return str(candidate) if candidate.exists() else None
@@ -854,7 +923,7 @@ def generate():
         "caption_style": data.get("caption_style") if data.get("caption_style") in CAPTION_STYLES else "destaque",
         "motion": data.get("motion") if data.get("motion") in ("cinematic", "dynamic", "none") else "cinematic",
         "transition": data.get("transition") if data.get("transition") in ("none",) + XFADE_TRANSITIONS else "none",
-        "reference_image_path": valid_upload(reference_name, "image") if background == "image" else None,
+        "reference_image_path": (valid_upload(reference_name, "image") or valid_upload(reference_name, "video")) if background == "image" else None,
         "music": music,
         "music_file_path": valid_upload(music_file_name, "audio") if music == "file" else None,
         "watermark": bool(data.get("watermark", True)),
@@ -883,8 +952,10 @@ def upload():
         kind = "image"
     elif suffix in ALLOWED_AUDIO_EXT:
         kind = "audio"
+    elif suffix in ALLOWED_VIDEO_EXT:
+        kind = "video"
     else:
-        return jsonify({"error": "Formato não suportado (imagem: png/jpg/webp; áudio: mp3/wav/m4a)."}), 400
+        return jsonify({"error": "Formato não suportado (imagem: png/jpg/webp; áudio: mp3/wav/m4a; vídeo: mp4/webm/mkv/mov/ogv/m4v)."}), 400
 
     name = f"{uuid.uuid4().hex[:12]}{suffix}"
     target = UPLOAD_DIR / name
@@ -1258,6 +1329,115 @@ def images_download():
         "descriptionurl": (data.get("descriptionurl") or "")[:300],
     }
     return jsonify({"file": name, "kind": "image", "size": total, "attribution": attribution})
+
+
+# ===== B-roll de vídeo (Pexels / Wikimedia Commons) =====
+# Vídeos de stock CC/gratuitos para usar como FUNDO em movimento real — o
+# salto de "slideshow" para "minidocumentário". Crédito do autor obrigatório,
+# igual à Wikimedia. Chave grátis em pexels.com/api (registo instantâneo).
+PEXELS_API_KEY = os.environ.get("PEXELS_API_KEY", "")
+PEXELS_API = "https://api.pexels.com/v1"
+PEXELS_UA = "CentralDark/2.0 (faceless studio)"
+BROLL_ALLOWED_HOSTS = ("pexels.com", "wikimedia.org")
+BROLL_ALLOWED_EXT = {".mp4": ".mp4", ".webm": ".webm", ".mkv": ".mkv", ".mov": ".mov", ".ogv": ".ogv", ".m4v": ".m4v"}
+
+
+def pexels_search_videos(query, aspect, limit=8):
+    if not PEXELS_API_KEY:
+        raise RuntimeError("PEXELS_API_KEY não configurada")
+    orientation = {"vertical": "portrait", "horizontal": "landscape", "square": "square"}.get(aspect, "portrait")
+    target_w = {"vertical": 1080, "horizontal": 1920, "square": 1080}.get(aspect, 1080)
+    params = urllib.parse.urlencode({
+        "query": query[:80],
+        "per_page": str(max(1, min(limit, 12))),
+        "orientation": orientation,
+    })
+    req = urllib.request.Request(
+        f"{PEXELS_API}/videos/search?{params}",
+        headers={"Authorization": PEXELS_API_KEY, "User-Agent": PEXELS_UA},
+    )
+    with urllib.request.urlopen(req, timeout=20) as resp:
+        payload = json.loads(resp.read().decode("utf-8"))
+    results = []
+    for vid in (payload.get("videos") or []):
+        files = [f for f in (vid.get("video_files") or []) if (f.get("file_type") or "").endswith("mp4")]
+        if not files:
+            continue
+        best = min(files, key=lambda f: (abs((f.get("width") or 0) - target_w), f.get("width") or 10 ** 9))
+        width = int(best.get("width") or 0)
+        if not width or width > 4096:
+            continue
+        results.append({
+            "id": vid.get("id"),
+            "url": best.get("link"),
+            "width": width,
+            "height": int(best.get("height") or 0),
+            "thumbnail": vid.get("image"),
+            "duration": vid.get("duration"),
+            "author": (vid.get("user") or {}).get("name") or "Pexels",
+            "author_url": (vid.get("user") or {}).get("url") or "https://www.pexels.com",
+            "page_url": vid.get("url"),
+        })
+    return results
+
+
+@app.route("/broll/search")
+def broll_search():
+    query = (request.args.get("q") or "").strip()[:80]
+    aspect = request.args.get("aspect") if request.args.get("aspect") in ASPECTS else "vertical"
+    if len(query) < 2:
+        return jsonify({"error": "Escreva pelo menos 2 letras para pesquisar."}), 400
+    if not PEXELS_API_KEY:
+        return jsonify({"error": "B-roll (Pexels) ainda não está ligado — falta configurar PEXELS_API_KEY no serviço (chave grátis em pexels.com/api)."}), 503
+    try:
+        results = pexels_search_videos(query, aspect, limit=8)
+    except Exception as exc:
+        app.logger.warning("pexels search failed: %s", exc)
+        return jsonify({"error": "Pesquisa indisponível agora. Tente novamente."}), 502
+    return jsonify({"query": query, "results": results})
+
+
+@app.route("/broll/download", methods=["POST"])
+def broll_download():
+    data = request.get_json(silent=True) or {}
+    url = (data.get("url") or "").strip()
+    parsed = urllib.parse.urlparse(url)
+    if parsed.scheme != "https":
+        return jsonify({"error": "Só aceitamos URLs https."}), 400
+    host = parsed.hostname or ""
+    if not any(host == h or host.endswith("." + h) for h in BROLL_ALLOWED_HOSTS):
+        return jsonify({"error": "Só aceitamos vídeos de pexels.com ou wikimedia.org."}), 400
+    suffix = Path(parsed.path).suffix.lower()
+    if suffix not in BROLL_ALLOWED_EXT:
+        suffix = ".mp4"
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": PEXELS_UA})
+        with urllib.request.urlopen(req, timeout=180) as resp:
+            content_type = (resp.headers.get("Content-Type") or "").lower()
+            if not any(t in content_type for t in ("video", "mp4", "octet-stream", "webm", "matroska")):
+                return jsonify({"error": "O ficheiro remoto não é um vídeo."}), 400
+            chunks, total = [], 0
+            while True:
+                chunk = resp.read(1 << 16)
+                if not chunk:
+                    break
+                total += len(chunk)
+                if total > 150 * 1024 * 1024:
+                    return jsonify({"error": "O vídeo excede 150 MB."}), 400
+                chunks.append(chunk)
+        name = f"{uuid.uuid4().hex[:12]}{suffix}"
+        (UPLOAD_DIR / name).write_bytes(b"".join(chunks))
+    except Exception as exc:
+        app.logger.warning("broll download failed: %s", exc)
+        return jsonify({"error": "Não foi possível descarregar o vídeo. Tente outro."}), 502
+    attribution = {
+        "author": (data.get("author") or "")[:120],
+        "author_url": (data.get("author_url") or "")[:300],
+        "page_url": (data.get("page_url") or url[:300])[:300],
+        "provider": "pexels.com" if "pexels.com" in host else "wikimedia.org",
+    }
+    return jsonify({"file": name, "kind": "video", "size": total, "attribution": attribution})
+
 
 
 @app.route("/images/generate", methods=["POST"])
