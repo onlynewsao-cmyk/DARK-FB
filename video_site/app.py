@@ -16,6 +16,8 @@ from PIL import Image, ImageDraw, ImageFont, ImageFilter
 BASE_DIR = Path(__file__).resolve().parent
 OUTPUT_DIR = BASE_DIR / "output"
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+UPLOAD_DIR = OUTPUT_DIR / "uploads"
+UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 VIDEO_URL_PREFIX = os.environ.get("VIDEO_URL_PREFIX", "/videos").rstrip("/") or "/videos"
 BRAND_NAME = os.environ.get("BRAND_NAME", "CENTRAL DARK")
 BRAND_FOOTER = os.environ.get("BRAND_FOOTER", "Central Dark · Dinheiro & Trabalho")
@@ -24,14 +26,24 @@ VOICE_RATE = os.environ.get("VOICE_RATE", "+6%")
 AMBIENT_MUSIC = os.environ.get("AMBIENT_MUSIC", "true").lower() != "false"
 
 app = Flask(__name__)
+app.config["MAX_CONTENT_LENGTH"] = 32 * 1024 * 1024
 jobs = {}
 jobs_lock = threading.Lock()
 
-VOICES = {
+ALLOWED_IMAGE_EXT = {".png", ".jpg", ".jpeg", ".webp"}
+ALLOWED_AUDIO_EXT = {".mp3", ".wav", ".m4a"}
+UPLOAD_NAME_RE = re.compile(r"^[a-f0-9]{12}\.(png|jpg|jpeg|webp|mp3|wav|m4a)$")
+ALLOWED_VOICES = {
     "antonio": "pt-BR-AntonioNeural",
     "francisca": "pt-BR-FranciscaNeural",
+    "thalita": "pt-BR-ThalitaMultilingualNeural",
     "duarte": "pt-PT-DuarteNeural",
+    "raquel": "pt-PT-RaquelNeural",
+    "ava": "en-US-AvaMultilingualNeural",
+    "andrew": "en-US-AndrewMultilingualNeural",
 }
+
+VOICES = ALLOWED_VOICES
 
 DEFAULT_SCRIPT = """Você acha que precisa de muito dinheiro para começar? Não precisa. O primeiro passo é escolher um problema que as pessoas já têm e oferecer uma solução simples.
 
@@ -72,6 +84,20 @@ def run_command(command):
     result = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     if result.returncode != 0:
         raise RuntimeError((result.stderr or "Falha no ffmpeg")[-1800:])
+
+
+ASPECTS = {
+    "vertical": (1080, 1920, 260),
+    "horizontal": (1280, 720, 180),
+    "square": (1080, 1080, 200),
+}
+
+
+def clamp_int(value, low, high, default):
+    try:
+        return max(low, min(high, int(value)))
+    except (TypeError, ValueError):
+        return default
 
 
 def split_scenes(script, max_chars):
@@ -196,68 +222,100 @@ def draw_letterspaced(draw, xy, text, font, fill, spacing=6):
         x += draw.textlength(ch, font=font) + spacing
 
 
-def make_slide(scene, index, total, title, aspect, path):
-    vertical = aspect == "vertical"
-    width, height = (1080, 1920) if vertical else (1280, 720)
+def cover_crop(image, width, height):
+    """Recorta (centrado) a imagem para preencher width×height."""
+    src_w, src_h = image.size
+    target = width / height
+    source = src_w / src_h
+    if source > target:  # mais larga que o alvo
+        new_h = height
+        new_w = int(src_w * (height / src_h))
+        scaled = image.resize((new_w, new_h), Image.LANCZOS)
+        left = (new_w - width) // 2
+        return scaled.crop((left, 0, left + width, height))
+    new_w = width
+    new_h = int(src_h * (width / src_w))
+    scaled = image.resize((new_w, new_h), Image.LANCZOS)
+    top = (new_h - height) // 2
+    return scaled.crop((0, top, width, top + height))
+
+
+def make_slide(scene, index, total, title, aspect, path, reference_image=None, watermark=True, caption_zone="bottom"):
+    width, height, _ = ASPECTS.get(aspect, ASPECTS["vertical"])
+    vertical = height > width
+    square = width == height
     top, bottom, glow_a, glow_b = PALETTE[index % len(PALETTE)]
 
-    image = diagonal_gradient(width, height, top, bottom).convert("RGB")
-    image = add_radial_glow(image, (int(width * 0.92), int(height * 0.06)), int(width * 0.55), glow_a, 80)
-    image = add_radial_glow(image, (int(width * 0.06), int(height * 0.94)), int(width * 0.6), glow_b, 70)
+    if reference_image:
+        try:
+            base = Image.open(reference_image).convert("RGB")
+            image = cover_crop(base, width, height)
+            darken = Image.new("RGB", (width, height), (2, 6, 23))
+            image = Image.blend(image, darken, 0.62)
+        except Exception:
+            reference_image = None
+
+    if not reference_image:
+        image = diagonal_gradient(width, height, top, bottom).convert("RGB")
+        image = add_radial_glow(image, (int(width * 0.92), int(height * 0.06)), int(width * 0.55), glow_a, 80)
+        image = add_radial_glow(image, (int(width * 0.06), int(height * 0.94)), int(width * 0.6), glow_b, 70)
 
     overlay = Image.new("RGBA", (width, height), (0, 0, 0, 0))
     draw_dot_grid(ImageDraw.Draw(overlay), width, height, 52 if vertical else 40, 12)
     image = Image.alpha_composite(image.convert("RGBA"), overlay).convert("RGB")
 
     # Número gigante da cena como marca d'água
-    watermark_font = get_font(400 if vertical else 260, bold=True)
-    wm = Image.new("RGBA", (width, height), (0, 0, 0, 0))
-    wd = ImageDraw.Draw(wm)
-    wd.text((width - (230 if vertical else 150), (height // 2) - (210 if vertical else 135)),
-            f"{index + 1}", font=watermark_font, fill=(255, 255, 255, 16))
-    image = Image.alpha_composite(image.convert("RGBA"), wm).convert("RGB")
+    wm_size = 400 if vertical else (300 if square else 260)
+    watermark_font = get_font(wm_size, bold=True)
+    wm_img = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    wd = ImageDraw.Draw(wm_img)
+    wm_w = wd.textlength(str(index + 1), font=watermark_font)
+    wd.text((width - wm_w - int(0.05 * width), (height // 2) - int(wm_size * 0.42)),
+            str(index + 1), font=watermark_font, fill=(255, 255, 255, 16))
+    image = Image.alpha_composite(image.convert("RGBA"), wm_img).convert("RGB")
     image = add_vignette(image, 120)
 
     draw = ImageDraw.Draw(image, "RGBA")
     margin = int(width * 0.075)
     max_width = width - 2 * margin
+    small = 23 if vertical else (30 if square else 17)
+    body_size = 55 if vertical else (46 if square else 32)
+    line_height = int(body_size * 1.28)
 
     # Barra superior: marca + contador
-    brand_font = get_font(23 if vertical else 17, bold=True)
+    brand_font = get_font(small, bold=True)
     draw.ellipse((margin, margin + 4, margin + 12, margin + 16), fill=(34, 211, 238, 255))
     draw_letterspaced(draw, (margin + 24, margin), BRAND_NAME, brand_font, (226, 232, 240, 235), spacing=7)
     counter = f"{index + 1:02d} / {total:02d}"
-    counter_font = get_font(23 if vertical else 17, bold=True)
+    counter_font = get_font(small, bold=True)
     draw.text((width - margin - draw.textlength(counter, font=counter_font), margin),
               counter, font=counter_font, fill=(148, 163, 184, 255))
 
     # Linha divisória fina
-    div_y = margin + (52 if vertical else 36)
+    div_y = margin + (52 if vertical else (44 if square else 36))
     draw.line((margin, div_y, width - margin, div_y), fill=(255, 255, 255, 36), width=2)
-
-    y = int(height * 0.16)
 
     # Kicker: título do vídeo em ciano
     kicker = (title or "").strip().upper()[:60]
-    kicker_h = int(34 if vertical else 26) if kicker else 0
+    kicker_h = int(34 if vertical else (28 if square else 26)) if kicker else 0
 
-    # Corpo do texto (branco, negrito, com sombra suave)
-    body_size = 55 if vertical else 32
     body_font = get_font(body_size, bold=True)
-    line_height = int(body_size * 1.28)
     body_lines = wrap_text(draw, scene, body_font, max_width)
-    accent_h = int(46 if vertical else 30)
-    bar_offset = int(46 if vertical else 30)
+    bar_offset = int(46 if vertical else (38 if square else 30))
     content_h = kicker_h + bar_offset + len(body_lines) * line_height
 
-    # Centrar verticalmente o bloco entre a linha divisória e o rodapé
-    bar_y = height - int(height * 0.075)
-    top_limit = (margin + (52 if vertical else 36)) + 10
+    # Centrar verticalmente o bloco, reservando a zona das legendas
+    bar_y = height - int(height * (0.075 if vertical else 0.10))
+    top_limit = div_y + 10
     bottom_limit = bar_y - int(height * 0.035)
+    if caption_zone == "center":
+        bottom_limit = int(height * 0.34)          # texto na faixa superior; legenda ao centro
+    elif caption_zone == "top":
+        top_limit = int(height * 0.30)             # legenda no topo (sob a marca); texto em baixo
     y = max(top_limit, top_limit + (bottom_limit - top_limit - content_h) // 2)
 
     if kicker:
-        kicker_font = get_font(24 if vertical else 17, bold=True)
+        kicker_font = get_font(24 if vertical else (20 if square else 17), bold=True)
         draw_letterspaced(draw, (margin, y), kicker, kicker_font, (34, 211, 238, 255), spacing=4)
         y += kicker_h
 
@@ -266,7 +324,7 @@ def make_slide(scene, index, total, title, aspect, path):
     for i in range(bar_w):
         t = i / bar_w
         color = (int(139 + (34 - 139) * t), int(92 + (211 - 92) * t), int(246 + (238 - 246) * t))
-        draw.line((margin + i, y, margin + i, y + (7 if vertical else 5)), fill=color)
+        draw.line((margin + i, y, margin + i, y + (7 if vertical else (6 if square else 5))), fill=color)
     y += bar_offset
 
     shadow_offset = 3 if vertical else 2
@@ -275,20 +333,20 @@ def make_slide(scene, index, total, title, aspect, path):
         draw.text((margin, y), line, font=body_font, fill=(248, 250, 252, 255))
         y += line_height
 
-    # Rodapé: barra de progresso + marca
-    bar_y = height - int(height * 0.075)
-    track_w = width - 2 * margin
-    draw.rounded_rectangle((margin, bar_y, margin + track_w, bar_y + 6), radius=3, fill=(255, 255, 255, 40))
-    fill_w = int(track_w * (index + 1) / total)
-    for i in range(max(1, fill_w)):
-        t = i / max(1, fill_w)
-        color = (int(139 + (34 - 139) * t), int(92 + (211 - 92) * t), int(246 + (238 - 246) * t))
-        draw.line((margin + i, bar_y, margin + i, bar_y + 6), fill=color)
-    footer_font = get_font(21 if vertical else 15)
-    draw.text((margin, bar_y + 20), BRAND_FOOTER, font=footer_font, fill=(148, 163, 184, 220))
-    cta = "@centraldark"
-    draw.text((width - margin - draw.textlength(cta, font=footer_font), bar_y + 20),
-              cta, font=footer_font, fill=(148, 163, 184, 220))
+    if watermark:
+        # Rodapé: barra de progresso + marca
+        track_w = width - 2 * margin
+        draw.rounded_rectangle((margin, bar_y, margin + track_w, bar_y + 6), radius=3, fill=(255, 255, 255, 40))
+        fill_w = int(track_w * (index + 1) / total)
+        for i in range(max(1, fill_w)):
+            t = i / max(1, fill_w)
+            color = (int(139 + (34 - 139) * t), int(92 + (211 - 92) * t), int(246 + (238 - 246) * t))
+            draw.line((margin + i, bar_y, margin + i, bar_y + 6), fill=color)
+        footer_font = get_font(21 if vertical else (26 if square else 15))
+        draw.text((margin, bar_y + 20), BRAND_FOOTER, font=footer_font, fill=(148, 163, 184, 220))
+        cta = "@centraldark"
+        draw.text((width - margin - draw.textlength(cta, font=footer_font), bar_y + 20),
+                  cta, font=footer_font, fill=(148, 163, 184, 220))
 
     image.save(path, "PNG")
 
@@ -326,13 +384,33 @@ def escape_ass(text):
     return text.replace("\\", "\\\\").replace("{", "(").replace("}", ")")
 
 
-def build_ass(words, vertical):
-    width, height = (1080, 1920) if vertical else (1280, 720)
-    font_size = 66 if vertical else 40
+CAPTION_COLORS = {
+    "yellow": "&H0000FFFF",
+    "cyan": "&H00FFFF00",
+    "white": "&H00FFFFFF",
+    "green": "&H0000FF00",
+    "pink": "&H00FF00FF",
+}
+CAPTION_SIZE = {"P": 0.8, "M": 1.0, "G": 1.3}
+
+
+def build_ass(words, cfg):
+    aspect = cfg.get("aspect", "vertical")
+    width, height, _ = ASPECTS.get(aspect, ASPECTS["vertical"])
+    vertical = height > width
+    square = width == height
+    base_font = 66 if vertical else (54 if square else 40)
+    font_size = int(base_font * CAPTION_SIZE.get(cfg.get("size"), 1.0))
     outline = 5 if vertical else 4
-    margin_v = int(height * 0.135)
-    highlight = "&H0000FFFF"   # amarelo (BGR)
-    base = "&H00FFFFFF"        # branco
+    position = cfg.get("position", "bottom")
+    if position == "top":
+        alignment, margin_v = 8, int(height * 0.085)
+    elif position == "center":
+        alignment, margin_v = 5, 20
+    else:
+        alignment, margin_v = 2, int(height * (0.135 if vertical else (0.13 if square else 0.11)))
+    highlight = CAPTION_COLORS.get(cfg.get("color", "yellow"), CAPTION_COLORS["yellow"])
+    base = "&H00FFFFFF"
 
     header = f"""[Script Info]
 ScriptType: v4.00+
@@ -343,7 +421,7 @@ ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Caption,Liberation Sans,{font_size},{base},{highlight},&H00000000,&H64000000,-1,0,0,0,100,100,0,0,1,{outline},1,2,60,60,{margin_v},1
+Style: Caption,Liberation Sans,{font_size},{base},{highlight},&H00000000,&H64000000,-1,0,0,0,100,100,0,0,1,{outline},1,{alignment},60,60,{margin_v},1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, Effect, Text
@@ -371,9 +449,9 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, Effect, Text
     return header + "\n".join(events) + "\n"
 
 
-async def collect_tts(text, voice_id, mp3_path):
+async def collect_tts(text, voice_id, mp3_path, rate="+6%", pitch="+0Hz", volume="+0%"):
     """Gera narração + tempos de cada palavra (offset/duração em unidades de 100 ns)."""
-    communicate = edge_tts.Communicate(text, voice_id, rate=VOICE_RATE, boundary="WordBoundary")
+    communicate = edge_tts.Communicate(text, voice_id, rate=rate, pitch=pitch, volume=volume, boundary="WordBoundary")
     audio = bytearray()
     words = []
     async for chunk in communicate.stream():
@@ -417,7 +495,8 @@ AMBIENT_SETS = [
 ]
 
 
-def build_segment_command(slide_path, wav_path, segment_path, scene_index, width, height, duration, ass_path=None):
+def build_segment_command(slide_path, wav_path, segment_path, scene_index, width, height, duration,
+                           ass_path=None, music="ambient", music_file_path=None):
     fps = 30
     frames = max(1, int(duration * fps))
     vf = zoompan_filter(scene_index, width, height, frames, fps)
@@ -431,7 +510,15 @@ def build_segment_command(slide_path, wav_path, segment_path, scene_index, width
         "-i", str(wav_path),
     ]
     audio_filter = "[1:a]aformat=sample_rates=24000:channel_layouts=mono[vox]"
-    if AMBIENT_MUSIC:
+    music_inputs = []
+    if music == "file" and music_file_path:
+        command += ["-stream_loop", "-1", "-i", str(music_file_path)]
+        audio_filter += (
+            ";[2:a]volume=0.16,lowpass=f=14000[amb]"
+            ";[vox][amb]amix=inputs=2:duration=first:normalize=0[aout]"
+        )
+        audio_out = "[aout]"
+    elif music == "ambient" and AMBIENT_MUSIC:
         f1, f2, f3 = AMBIENT_SETS[scene_index % len(AMBIENT_SETS)]
         command += [
             "-f", "lavfi", "-i", f"sine=frequency={f1:.3f}:duration={duration:.3f}:sample_rate=24000",
@@ -464,23 +551,37 @@ def build_segment_command(slide_path, wav_path, segment_path, scene_index, width
     return command
 
 
-async def process_job(job_id, title, script, voice_key, aspect):
-    scenes = split_scenes(script, 260 if aspect == "vertical" else 180)
-    voice_id = VOICES[voice_key]
+async def process_job(job_id, title, script, voice_key, aspect, options):
+    width, height, max_chars = ASPECTS.get(aspect, ASPECTS["vertical"])
+    scenes = split_scenes(script, max_chars)
+    voice_id = VOICES.get(voice_key, VOICES["antonio"])
     job_dir = OUTPUT_DIR / job_id
     job_dir.mkdir(parents=True, exist_ok=True)
     total = len(scenes)
-    width, height = (1080, 1920) if aspect == "vertical" else (1280, 720)
     segments = []
     srt_entries = []
     cursor = 0.0
-    vertical = aspect == "vertical"
+    vertical = height > width
+    reference_image = options.get("reference_image_path")
+    music = options.get("music", "ambient")
+    music_file_path = options.get("music_file_path")
+    watermark = options.get("watermark", True)
+    captions_on = options.get("captions", True)
+    ass_cfg = {
+        "aspect": aspect,
+        "color": options.get("caption_color", "yellow"),
+        "size": options.get("caption_size", "M"),
+        "position": options.get("caption_position", "bottom"),
+    }
 
     for index, scene in enumerate(scenes):
         update_job(job_id, f"Gerando narração da cena {index + 1} de {total}", int(5 + 40 * index / total))
         mp3_path = job_dir / f"cena_{index:03d}.mp3"
         wav_path = job_dir / f"cena_{index:03d}.wav"
-        words = await collect_tts(scene, voice_id, mp3_path)
+        words = await collect_tts(scene, voice_id, mp3_path,
+                                  options.get("rate", "+6%"),
+                                  options.get("pitch", "+0Hz"),
+                                  options.get("volume", "+0%"))
         scene_groups = group_words(words)
         for gi, group in enumerate(scene_groups):
             following = scene_groups[gi + 1][0]["start"] if gi + 1 < len(scene_groups) else None
@@ -489,8 +590,10 @@ async def process_job(job_id, title, script, voice_key, aspect):
                 group_end = min(group_end, following)
             srt_entries.append((group[0]["start"] + cursor, group_end + cursor,
                                 " ".join(w["text"] for w in group)))
-        ass_path = job_dir / f"legenda_{index:03d}.ass"
-        ass_path.write_text(build_ass(words, vertical), encoding="utf-8")
+        ass_path = None
+        if captions_on:
+            ass_path = job_dir / f"legenda_{index:03d}.ass"
+            ass_path.write_text(build_ass(words, ass_cfg), encoding="utf-8")
         run_command([FFMPEG, "-y", "-i", str(mp3_path), "-ac", "1", "-ar", "24000", str(wav_path)])
         with wave.open(str(wav_path), "rb") as wav_file:
             duration = max(1.2, wav_file.getnframes() / wav_file.getframerate())
@@ -498,10 +601,13 @@ async def process_job(job_id, title, script, voice_key, aspect):
 
         update_job(job_id, f"Criando a cena {index + 1} de {total}", int(45 + 45 * index / total))
         slide_path = job_dir / f"cena_{index:03d}.png"
-        make_slide(scene, index, total, title, aspect, slide_path)
+        caption_zone = ass_cfg["position"] if captions_on else "bottom"
+        make_slide(scene, index, total, title, aspect, slide_path,
+                   reference_image=reference_image, watermark=watermark, caption_zone=caption_zone)
 
         segment_path = job_dir / f"segmento_{index:03d}.mp4"
-        run_command(build_segment_command(slide_path, wav_path, segment_path, index, width, height, duration, ass_path))
+        run_command(build_segment_command(slide_path, wav_path, segment_path, index, width, height,
+                                          duration, ass_path, music, music_file_path))
         segments.append(segment_path)
         mp3_path.unlink(missing_ok=True)
 
@@ -528,9 +634,9 @@ async def process_job(job_id, title, script, voice_key, aspect):
     )
 
 
-def worker(job_id, title, script, voice_key, aspect):
+def worker(job_id, title, script, voice_key, aspect, options):
     try:
-        asyncio.run(process_job(job_id, title, script, voice_key, aspect))
+        asyncio.run(process_job(job_id, title, script, voice_key, aspect, options))
     except Exception as exc:
         update_job(job_id, "Erro ao gerar o vídeo", -1, error=str(exc))
 
@@ -551,17 +657,174 @@ def generate():
     script = (data.get("script") or "").strip()
     title = (data.get("title") or "Central Dark").strip()[:90]
     voice_key = data.get("voice") if data.get("voice") in VOICES else "antonio"
-    aspect = "horizontal" if data.get("aspect") == "horizontal" else "vertical"
+    aspect = data.get("aspect") if data.get("aspect") in ASPECTS else "vertical"
     if not script:
         return jsonify({"error": "Escreva um roteiro antes de gerar."}), 400
     if len(script) > 8000:
         return jsonify({"error": "O roteiro pode ter no máximo 8.000 caracteres."}), 400
 
+    rate_val = clamp_int(data.get("voice_rate"), -30, 30, 6)
+    pitch_val = clamp_int(data.get("voice_pitch"), -40, 40, 0)
+    volume_val = clamp_int(data.get("voice_volume"), -40, 20, 0)
+
+    def valid_upload(name, kinds):
+        if not name:
+            return None
+        if not UPLOAD_NAME_RE.match(name):
+            return None
+        ext = Path(name).suffix.lower()
+        ok = (ext in ALLOWED_IMAGE_EXT) if kinds == "image" else (ext in ALLOWED_AUDIO_EXT)
+        if not ok:
+            return None
+        candidate = UPLOAD_DIR / name
+        return str(candidate) if candidate.exists() else None
+
+    reference_name = data.get("reference_image")
+    music_file_name = data.get("music_file")
+    background = "image" if data.get("background") == "image" else "gradient"
+    music = data.get("music") if data.get("music") in ("ambient", "none", "file") else "ambient"
+
+    options = {
+        "rate": f"{rate_val:+d}%",
+        "pitch": f"{pitch_val:+d}Hz",
+        "volume": f"{volume_val:+d}%",
+        "captions": bool(data.get("captions", True)),
+        "caption_color": data.get("caption_color") if data.get("caption_color") in CAPTION_COLORS else "yellow",
+        "caption_size": data.get("caption_size") if data.get("caption_size") in CAPTION_SIZE else "M",
+        "caption_position": data.get("caption_position") if data.get("caption_position") in ("bottom", "center", "top") else "bottom",
+        "reference_image_path": valid_upload(reference_name, "image") if background == "image" else None,
+        "music": music,
+        "music_file_path": valid_upload(music_file_name, "audio") if music == "file" else None,
+        "watermark": bool(data.get("watermark", True)),
+    }
+    if background == "image" and not options["reference_image_path"]:
+        options["reference_image_path"] = None
+        options["background"] = "gradient"
+    if music == "file" and not options["music_file_path"]:
+        options["music"] = "ambient"
+
     job_id = uuid.uuid4().hex[:12]
     with jobs_lock:
         jobs[job_id] = {"status": "Na fila", "progress": 0}
-    threading.Thread(target=worker, args=(job_id, title, script, voice_key, aspect), daemon=True).start()
+    threading.Thread(target=worker, args=(job_id, title, script, voice_key, aspect, options), daemon=True).start()
     return jsonify({"job_id": job_id})
+
+
+@app.route("/upload", methods=["POST"])
+def upload():
+    file = request.files.get("file")
+    if not file or not file.filename:
+        return jsonify({"error": "Nenhum ficheiro enviado."}), 400
+    suffix = Path(file.filename).suffix.lower()
+    kind = None
+    if suffix in ALLOWED_IMAGE_EXT:
+        kind = "image"
+    elif suffix in ALLOWED_AUDIO_EXT:
+        kind = "audio"
+    else:
+        return jsonify({"error": "Formato não suportado (imagem: png/jpg/webp; áudio: mp3/wav/m4a)."}), 400
+
+    name = f"{uuid.uuid4().hex[:12]}{suffix}"
+    target = UPLOAD_DIR / name
+    file.save(target)
+    return jsonify({"file": name, "kind": kind, "size": target.stat().st_size})
+
+
+@app.route("/voice-preview", methods=["POST"])
+def voice_preview():
+    data = request.get_json(silent=True) or {}
+    voice_key = data.get("voice") if data.get("voice") in VOICES else "antonio"
+    rate_val = clamp_int(data.get("voice_rate"), -30, 30, 6)
+    pitch_val = clamp_int(data.get("voice_pitch"), -40, 40, 0)
+    volume_val = clamp_int(data.get("voice_volume"), -40, 20, 0)
+    text = "Esta é uma prévia da sua voz no Central Dark."
+
+    async def _make():
+        out = OUTPUT_DIR / f"preview_{uuid.uuid4().hex[:12]}.mp3"
+        communicate = edge_tts.Communicate(
+            text,
+            VOICES[voice_key],
+            rate=f"{rate_val:+d}%",
+            pitch=f"{pitch_val:+d}Hz",
+            volume=f"{volume_val:+d}%",
+        )
+        await communicate.save(str(out))
+        return out
+
+    out = asyncio.run(_make())
+    return jsonify({"preview_url": f"{VIDEO_URL_PREFIX}/{out.name}"})
+
+
+@app.route("/quote", methods=["POST"])
+def quote():
+    data = request.get_json(silent=True) or {}
+    text = (data.get("text") or "").strip()
+    if not text:
+        return jsonify({"error": "Escreva o texto do cartão."}), 400
+    if len(text) > 420:
+        return jsonify({"error": "O cartão aceita no máximo 420 caracteres."}), 400
+    kicker = (data.get("kicker") or "CENTRAL DARK").strip()[:44]
+    try:
+        palette_idx = int(data.get("palette", "-1"))
+    except (TypeError, ValueError):
+        palette_idx = -1
+    palette = palette_idx % len(PALETTE) if palette_idx >= 0 else uuid.uuid4().int % len(PALETTE)
+    fmt = data.get("format") if data.get("format") in ("square", "portrait", "story") else "square"
+    dims = {"square": (1080, 1080), "portrait": (1080, 1350), "story": (1080, 1920)}
+    width, height = dims[fmt]
+
+    top, bottom, glow_a, glow_b = PALETTE[palette]
+    image = diagonal_gradient(width, height, top, bottom).convert("RGB")
+    image = add_radial_glow(image, (int(width * 0.92), int(height * 0.04)), int(width * 0.6), glow_a, 85)
+    image = add_radial_glow(image, (int(width * 0.06), int(height * 0.96)), int(width * 0.62), glow_b, 75)
+    image = add_vignette(image, 120)
+
+    overlay = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    draw_dot_grid(ImageDraw.Draw(overlay), width, height, 44, 12)
+    image = Image.alpha_composite(image.convert("RGBA"), overlay).convert("RGB")
+    draw = ImageDraw.Draw(image, "RGBA")
+
+    margin = int(width * 0.09)
+    max_width = width - 2 * margin
+
+    brand_font = get_font(24, bold=True)
+    draw.ellipse((margin, margin + 2, margin + 13, margin + 15), fill=(34, 211, 238, 255))
+    draw_letterspaced(draw, (margin + 25, margin), BRAND_NAME, brand_font, (226, 232, 240, 235), spacing=7)
+
+    # Aspas decorativas
+    quote_font = get_font(int(width * 0.34), bold=True)
+    draw.text((margin - int(width * 0.02), int(height * 0.10)), "\u201C", font=quote_font, fill=(255, 255, 255, 46))
+
+    kicker_font = get_font(26, bold=True)
+    ky = int(height * 0.30)
+    draw_letterspaced(draw, (margin, ky), kicker.upper(), kicker_font, (34, 211, 238, 255), spacing=4)
+
+    body_size = int(width * 0.066)
+    body_font = get_font(body_size, bold=True)
+    line_height = int(body_size * 1.24)
+    body_lines = wrap_text(draw, text, body_font, max_width)
+    ty = ky + int(body_size * 0.9)
+    for line in body_lines[:10]:
+        draw.text((margin + 3, ty + 3), line, font=body_font, fill=(0, 0, 0, 150))
+        draw.text((margin, ty), line, font=body_font, fill=(248, 250, 252, 255))
+        ty += line_height
+
+    # Barra de acento + handle
+    bar_w = int(width * 0.34)
+    bar_y = int(height * 0.86)
+    for i in range(bar_w):
+        tt = i / bar_w
+        color = (int(139 + (34 - 139) * tt), int(92 + (211 - 92) * tt), int(246 + (238 - 246) * tt))
+        draw.line((margin + i, bar_y, margin + i, bar_y + 7), fill=color)
+    handle_font = get_font(23)
+    draw.text((margin, bar_y + 22), "@centraldark", font=handle_font, fill=(226, 232, 240, 255))
+    tag_font = get_font(19)
+    tag = "Dinheiro & Trabalho em português"
+    draw.text((margin, bar_y + 56), tag, font=tag_font, fill=(148, 163, 184, 220))
+
+    name = f"quote_{uuid.uuid4().hex[:12]}.png"
+    image.save(OUTPUT_DIR / name, "PNG")
+    return jsonify({"image_url": f"{VIDEO_URL_PREFIX}/{name}", "palette": palette})
 
 
 @app.route("/status/<job_id>")
@@ -575,8 +838,14 @@ def status(job_id):
 
 @app.route("/videos/<filename>")
 def video(filename):
+    if ".." in filename or "/" in filename or "\\" in filename:
+        return jsonify({"error": "Nome de ficheiro inválido."}), 400
     if filename.endswith(".srt"):
         return send_from_directory(OUTPUT_DIR, filename, mimetype="text/plain; charset=utf-8")
+    if filename.endswith(".png"):
+        return send_from_directory(OUTPUT_DIR, filename, mimetype="image/png")
+    if filename.endswith(".mp3"):
+        return send_from_directory(OUTPUT_DIR, filename, mimetype="audio/mpeg")
     return send_from_directory(OUTPUT_DIR, filename, mimetype="video/mp4")
 
 

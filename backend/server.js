@@ -308,6 +308,35 @@ const proxyToVideoGenerator = (req, res) => {
     return res.status(503).json({ error: 'Gerador local indisponível.' });
   }
   const suffix = req.originalUrl.replace(/^\/api\/video/, '') || '/';
+  const contentType = String(req.headers['content-type'] || '');
+
+  // Multipart (upload de ficheiros) — transmitir o stream cru, sem reparse
+  if (contentType.startsWith('multipart/form-data')) {
+    const proxyReq = http.request({
+      hostname: '127.0.0.1',
+      port: VIDEO_PORT,
+      path: suffix,
+      method: req.method,
+      headers: {
+        host: `127.0.0.1:${VIDEO_PORT}`,
+        'content-type': contentType,
+        ...(req.headers['content-length'] ? { 'content-length': req.headers['content-length'] } : {})
+      }
+    }, (proxyRes) => {
+      res.status(proxyRes.statusCode || 502);
+      ['content-type', 'content-length', 'cache-control'].forEach((header) => {
+        if (proxyRes.headers[header]) res.setHeader(header, proxyRes.headers[header]);
+      });
+      proxyRes.pipe(res);
+    });
+    proxyReq.on('error', (err) => {
+      logger.error(`[video proxy] ${err.message}`);
+      if (!res.headersSent) res.status(503).json({ error: 'Gerador local indisponível.' });
+    });
+    req.pipe(proxyReq);
+    return;
+  }
+
   const body = req.method === 'POST' && req.body ? JSON.stringify(req.body) : null;
   const headers = { host: `127.0.0.1:${VIDEO_PORT}` };
   if (body) {
@@ -338,7 +367,7 @@ const proxyToVideoGenerator = (req, res) => {
 // Ficheiros MP4 gerados ficam públicos por caminho imprevisível (o <video> do
 // navegador não envia o header Authorization); geração/estado exigem token.
 app.use('/api/video', (req, res) => {
-  const isPublicMedia = req.method === 'GET' && /^\/videos\/[A-Za-z0-9]+\.(mp4|srt)$/.test(req.path);
+  const isPublicMedia = req.method === 'GET' && /^\/videos\/[A-Za-z0-9_]+\.(mp4|srt|png|mp3)$/.test(req.path);
   if (isPublicMedia) {
     return proxyToVideoGenerator(req, res);
   }

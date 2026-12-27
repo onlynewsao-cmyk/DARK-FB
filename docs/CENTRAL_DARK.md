@@ -12,12 +12,19 @@ Dashboard unificado com identidade visual própria e abas para:
 - Configurações
 - Ajuda
 
-## Gerador de vídeos
+## Estúdio de vídeo (Gerador de vídeos)
 
-A aba **Gerador de vídeos** oferece duas opções:
+A aba **Gerador de vídeos** é um estúdio completo com modo simples e modo avançado, em três formatos: vídeo narrado, cartão de quote (PNG) e API externa opcional.
 
-1. **Local gratuito**: React → API Node → proxy para o serviço Python em `video_site` → narração `edge-tts` (pt-BR/pt-PT) + slides Pillow premium (gradiente diagonal, glows, vinheta, tipografia centrada, marca d'água numérica e barra de progresso) + movimento Ken Burns no FFmpeg (zoom/pan alternado, fade in/out) + pad ambiente opcional (`AMBIENT_MUSIC=false` desliga) → MP4 H.264 1080×1920 (ou 1280×720).
-2. **API externa opcional**: o backend usa `VIDEO_API_URL` e `VIDEO_API_KEY`; a chave nunca é exposta no frontend.
+- **Modo simples**: escolha voz, formato (9:16, 16:9 ou 1:1), ative/desative legendas e gere — um clique.
+- **Modo avançado**: roteiro por cenas; 7 vozes edge-tts com velocidade, tom e volume + pré-escuta; legendas com cor (5 opções), tamanho e posição (baixo/centro/topo); fundo em gradiente premium ou imagem enviada; música ambiente, nenhuma ou MP3 enviado; marca d'água opcional; histórico das últimas criações (localStorage).
+- **Cartão de quote**: gera PNG 1080×1080/1080×1920 com 6 paletas, texto e kicker.
+- **Pré-visualização de voz**: sintetiza 10s com as ajustes atuais.
+- **API externa opcional**: o backend usa `VIDEO_API_URL` e `VIDEO_API_KEY`; a chave nunca é exposta no frontend.
+
+Arquitetura: React → API Node (`/api/video/*`) → proxy multipart para o serviço Python em `video_site` (narração edge-tts + slides Pillow + FFmpeg com zoompan, fades, ASS burn-in com karaoke e loudnorm). MP4 H.264 + AAC, com SRT separado.
+
+### Variáveis de ambiente
 
 ### Variáveis de ambiente
 
@@ -42,7 +49,7 @@ O backend inicia o serviço Python automaticamente quando `VIDEO_GENERATOR_ENABL
 
 ### Docker / Northflank
 
-O `Dockerfile` instala Python, pip e as dependências do gerador. O backend inicia o serviço Python internamente e expõe a API pelo proxy `/api/video`.
+O `Dockerfile` instala Python, pip, ffmpeg-free (via imageio-ffmpeg), `fonts-liberation` e `fonts-dejavu-core` (necessárias para queimar as legendas ASS) e as dependências do gerador. O backend inicia o serviço Python internamente e expõe a API pelo proxy `/api/video` (`/generate`, `/status`, `/videos/*`, `/upload`, `/voice-preview`, `/quote`).
 
 ## Limitações honestas
 

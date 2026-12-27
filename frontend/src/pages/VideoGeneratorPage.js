@@ -1,6 +1,11 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import axios from 'axios';
-import { Video, Play, Download, Settings2, Cloud, CheckCircle2, AlertTriangle } from 'lucide-react';
+import {
+  Clapperboard, Image as ImageIcon, Cloud, Sparkles, Volume2, Download, Zap, FileText,
+  Wand2, Trash2, Upload, Music, Layers, Subtitles, X, CheckCircle2, AlertTriangle,
+  Smartphone, Monitor, Square, Lightbulb, History, ChevronRight, Gauge, Mic2, Palette,
+  RectangleHorizontal, ImagePlus, Info, Type
+} from 'lucide-react';
 
 const DEFAULT_SCRIPT = `Você acha que precisa de muito dinheiro para começar? Não precisa. O primeiro passo é escolher um problema que as pessoas já têm e oferecer uma solução simples.
 
@@ -18,7 +23,7 @@ Lembre-se: resultados não são garantidos. Teste, aprenda e melhore a cada sema
 
 Seu próximo passo pode ser pequeno, mas constante. Escolha uma habilidade hoje e pratique por trinta minutos.
 
-Siga a Central Dark para mais conteúdos em português sobre dinheiro e trabalho.`;
+Siga o Central Dark para mais conteúdos em português sobre dinheiro e trabalho.`;
 
 const apiUrl = process.env.REACT_APP_API_URL ||
   (process.env.NODE_ENV === 'production' ? '/api' : 'http://localhost:5000/api');
@@ -34,21 +39,135 @@ function absoluteUrl(url) {
   }
 }
 
+const VOICE_OPTIONS = [
+  { value: 'antonio', label: 'Antonio', detail: 'Masculina · BR' },
+  { value: 'francisca', label: 'Francisca', detail: 'Feminina · BR' },
+  { value: 'thalita', label: 'Thalita', detail: 'Feminina · BR' },
+  { value: 'duarte', label: 'Duarte', detail: 'Masculina · PT' },
+  { value: 'raquel', label: 'Raquel', detail: 'Feminina · PT' },
+  { value: 'ava', label: 'Ava', detail: 'Feminina · Multilingue' },
+  { value: 'andrew', label: 'Andrew', detail: 'Masculino · Multilingue' },
+];
+
+const CAPTION_COLORS = [
+  { value: 'yellow', label: 'Amarelo', hex: '#fde047' },
+  { value: 'cyan', label: 'Ciano', hex: '#22d3ee' },
+  { value: 'white', label: 'Branco', hex: '#f8fafc' },
+  { value: 'green', label: 'Verde', hex: '#4ade80' },
+  { value: 'pink', label: 'Rosa', hex: '#f472b6' },
+];
+
+const QUOTE_PALETTES = [
+  { value: 0, label: 'Violeta nórdica', css: 'linear-gradient(135deg,#071025,#3b2070)' },
+  { value: 1, label: 'Magenta profundo', css: 'linear-gradient(135deg,#0d1b3e,#5c1a47)' },
+  { value: 2, label: 'Esmeralda', css: 'linear-gradient(135deg,#062a28,#0d5460)' },
+  { value: 3, label: 'Vermelho vinho', css: 'linear-gradient(135deg,#220812,#5c1820)' },
+  { value: 4, label: 'Azul royal', css: 'linear-gradient(135deg,#0c183a,#1e3a8a)' },
+  { value: 5, label: 'Púrpura real', css: 'linear-gradient(135deg,#1e1038,#4c1d95)' },
+];
+
+const ASPECT_OPTIONS = [
+  { value: 'vertical', label: '9:16', hint: 'Shorts · Reels · TikTok', icon: Smartphone },
+  { value: 'horizontal', label: '16:9', hint: 'YouTube · Facebook', icon: Monitor },
+  { value: 'square', label: '1:1', hint: 'Feed · Instagram', icon: Square },
+];
+
+function loadHistory() {
+  try {
+    return JSON.parse(localStorage.getItem('central-dark-history') || '[]');
+  } catch (error) {
+    return [];
+  }
+}
+
+function Toggle({ checked, onChange, label, hint }) {
+  return (
+    <button type="button" className={`vg-toggle ${checked ? 'on' : ''}`} onClick={() => onChange(!checked)} aria-pressed={checked}>
+      <span className="vg-toggle-copy">
+        <strong>{label}</strong>
+        {hint && <em>{hint}</em>}
+      </span>
+      <span className="vg-switch"><span className="vg-knob" /></span>
+    </button>
+  );
+}
+
+function Seg({ value, onChange, options, size }) {
+  return (
+    <div className={`vg-seg ${size === 'sm' ? 'sm' : ''}`}>
+      {options.map((opt) => (
+        <button
+          key={opt.value}
+          type="button"
+          className={value === opt.value ? 'active' : ''}
+          onClick={() => onChange(opt.value)}
+        >
+          {opt.icon && <opt.icon size={15} />}
+          <span>{opt.label}</span>
+          {opt.hint && <small>{opt.hint}</small>}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function VideoGeneratorPage() {
-  const [mode, setMode] = useState('local');
+  const [mode, setMode] = useState('video');
+  const [advanced, setAdvanced] = useState(true);
+
+  // Conteúdo
   const [title, setTitle] = useState('Como começar do zero com pouco dinheiro');
   const [script, setScript] = useState(DEFAULT_SCRIPT);
+
+  // Voz
   const [voice, setVoice] = useState('antonio');
+  const [voiceRate, setVoiceRate] = useState(6);
+  const [voicePitch, setVoicePitch] = useState(0);
+  const [voiceVolume, setVoiceVolume] = useState(0);
+  const [previewing, setPreviewing] = useState(false);
+
+  // Legendas
+  const [captions, setCaptions] = useState(true);
+  const [captionColor, setCaptionColor] = useState('yellow');
+  const [captionSize, setCaptionSize] = useState('M');
+  const [captionPosition, setCaptionPosition] = useState('bottom');
+
+  // Formato e fundo
   const [aspect, setAspect] = useState('vertical');
+  const [background, setBackground] = useState('gradient');
+  const [referenceImage, setReferenceImage] = useState(null);
+  const [uploading, setUploading] = useState(false);
+  const [watermark, setWatermark] = useState(true);
+
+  // Música
+  const [music, setMusic] = useState('ambient');
+  const [musicFile, setMusicFile] = useState(null);
+  const [uploadingMusic, setUploadingMusic] = useState(false);
+
+  // Quote card
+  const [quoteText, setQuoteText] = useState('Disciplina é escolher entre o que você quer agora e o que você quer mais.');
+  const [quoteFormat, setQuoteFormat] = useState('square');
+  const [quotePalette, setQuotePalette] = useState(-1);
+  const [quoteKicker, setQuoteKicker] = useState('Mentalidade de crescimento');
+
+  // Estado de execução
   const [generating, setGenerating] = useState(false);
   const [status, setStatus] = useState('');
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState('');
   const [videoUrl, setVideoUrl] = useState('');
   const [srtUrl, setSrtUrl] = useState('');
+  const [quoteUrl, setQuoteUrl] = useState('');
   const [externalStatus, setExternalStatus] = useState(null);
   const [externalLoading, setExternalLoading] = useState(false);
   const [externalResponse, setExternalResponse] = useState(null);
+  const [history, setHistory] = useState(loadHistory);
+  const audioRef = useRef(null);
+
+  const sceneCount = useMemo(
+    () => script.split(/\n\s*\n|-{3,}/).map((s) => s.trim()).filter(Boolean).length,
+    [script]
+  );
 
   useEffect(() => {
     if (mode === 'external') {
@@ -58,22 +177,56 @@ function VideoGeneratorPage() {
     }
   }, [mode]);
 
+  useEffect(() => {
+    try {
+      localStorage.setItem('central-dark-history', JSON.stringify(history.slice(0, 8)));
+    } catch (error) { /* storage cheio — ignorar */ }
+  }, [history]);
+
+  const pushHistory = (entry) => {
+    setHistory((prev) => [{ ...entry, id: `${Date.now()}`, date: new Date().toISOString() }, ...prev].slice(0, 8));
+  };
+
+  const removeHistory = (id) => setHistory((prev) => prev.filter((item) => item.id !== id));
+
   const poll = async (jobId) => {
-    for (let attempt = 0; attempt < 140; attempt += 1) {
+    for (let attempt = 0; attempt < 150; attempt += 1) {
       const response = await axios.get(`/video/status/${jobId}`);
       const job = response.data;
       setStatus(job.status);
       setProgress(job.progress);
       if (job.progress === 100 && job.video_url) {
-        setVideoUrl(absoluteUrl(job.video_url));
-        if (job.srt_url) setSrtUrl(absoluteUrl(job.srt_url));
+        const resolvedVideo = absoluteUrl(job.video_url);
+        const resolvedSrt = job.srt_url ? absoluteUrl(job.srt_url) : '';
+        setVideoUrl(resolvedVideo);
+        setSrtUrl(resolvedSrt);
+        pushHistory({ type: 'video', title: title || 'Vídeo sem título', url: resolvedVideo, srtUrl: resolvedSrt });
         return;
       }
       if (job.progress < 0) throw new Error(job.error || 'Falha na geração.');
       await new Promise((resolve) => setTimeout(resolve, 1500));
     }
-    throw new Error('A geração demorou mais que o esperado. Tente novamente.');
+    throw new Error('A geração demorou mais do que o esperado. Tente novamente.');
   };
+
+  const buildPayload = () => ({
+    title,
+    script,
+    voice,
+    aspect,
+    voice_rate: voiceRate,
+    voice_pitch: voicePitch,
+    voice_volume: voiceVolume,
+    captions,
+    caption_color: captionColor,
+    caption_size: captionSize,
+    caption_position: captionPosition,
+    background,
+    reference_image: background === 'image' ? referenceImage?.file || null : null,
+    watermark,
+    music,
+    music_file: music === 'file' ? musicFile?.file || null : null,
+  });
 
   const generateLocal = async (event) => {
     event.preventDefault();
@@ -82,9 +235,9 @@ function VideoGeneratorPage() {
     setVideoUrl('');
     setSrtUrl('');
     setProgress(0);
-    setStatus('Enviando roteiro...');
+    setStatus('A enviar roteiro…');
     try {
-      const response = await axios.post('/video/generate', { title, script, voice, aspect });
+      const response = await axios.post('/video/generate', buildPayload());
       await poll(response.data.job_id);
     } catch (err) {
       setError(err.response?.data?.error || err.message || 'Falha ao gerar o vídeo.');
@@ -98,7 +251,7 @@ function VideoGeneratorPage() {
     setError('');
     setExternalResponse(null);
     try {
-      const response = await axios.post('/video/external/generate', { title, script, voice, aspect });
+      const response = await axios.post('/video/external/generate', buildPayload());
       setExternalResponse(response.data);
     } catch (err) {
       setError(err.response?.data?.error || err.message || 'Falha na API externa.');
@@ -107,100 +260,465 @@ function VideoGeneratorPage() {
     }
   };
 
+  const generateQuote = async (event) => {
+    event.preventDefault();
+    setGenerating(true);
+    setError('');
+    setQuoteUrl('');
+    try {
+      const response = await axios.post('/video/quote', {
+        text: quoteText,
+        kicker: quoteKicker,
+        format: quoteFormat,
+        palette: quotePalette,
+      });
+      const resolved = absoluteUrl(response.data.image_url);
+      setQuoteUrl(resolved);
+      pushHistory({ type: 'quote', title: quoteKicker || 'Cartão quote', url: resolved });
+    } catch (err) {
+      setError(err.response?.data?.error || err.message || 'Falha ao gerar o cartão.');
+    } finally {
+      setGenerating(false);
+    }
+  };
+
+  const uploadFile = async (file, kind) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    const response = await axios.post('/video/upload', formData);
+    return response.data;
+  };
+
+  const handleImageUpload = async (event) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    setUploading(true);
+    setError('');
+    try {
+      const uploaded = await uploadFile(file, 'image');
+      setReferenceImage({ ...uploaded, preview: URL.createObjectURL(file), name: file.name });
+    } catch (err) {
+      setError(err.response?.data?.error || 'Falha no upload da imagem.');
+    } finally {
+      setUploading(false);
+      event.target.value = '';
+    }
+  };
+
+  const handleMusicUpload = async (event) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    setUploadingMusic(true);
+    setError('');
+    try {
+      const uploaded = await uploadFile(file, 'audio');
+      setMusicFile({ ...uploaded, name: file.name });
+      setMusic('file');
+    } catch (err) {
+      setError(err.response?.data?.error || 'Falha no upload do áudio.');
+    } finally {
+      setUploadingMusic(false);
+      event.target.value = '';
+    }
+  };
+
+  const previewVoice = async () => {
+    setPreviewing(true);
+    setError('');
+    try {
+      const response = await axios.post('/video/voice-preview', {
+        voice,
+        voice_rate: voiceRate,
+        voice_pitch: voicePitch,
+        voice_volume: voiceVolume,
+      });
+      const url = absoluteUrl(response.data.preview_url);
+      if (audioRef.current) {
+        audioRef.current.src = url;
+        await audioRef.current.play();
+      }
+    } catch (err) {
+      setError(err.response?.data?.error || 'Não foi possível tocar a prévia.');
+    } finally {
+      setPreviewing(false);
+    }
+  };
+
+  const modeTabs = [
+    { value: 'video', label: 'Vídeo narrado', icon: Clapperboard },
+    { value: 'quote', label: 'Cartão quote', icon: ImageIcon },
+    { value: 'external', label: 'API externa', icon: Cloud },
+  ];
+
+  const summary = [
+    { label: 'Formato', value: ASPECT_OPTIONS.find((a) => a.value === aspect)?.label || '—' },
+    { label: 'Voz', value: `${VOICE_OPTIONS.find((v) => v.value === voice)?.label} · ritmo ${voiceRate >= 0 ? '+' : ''}${voiceRate}%` },
+    { label: 'Legendas', value: captions ? `Sim · ${CAPTION_COLORS.find((c) => c.value === captionColor)?.label} · ${captionSize} · ${captionPosition === 'bottom' ? 'em baixo' : captionPosition === 'center' ? 'ao centro' : 'em cima'}` : 'Não' },
+    { label: 'Fundo', value: background === 'image' ? (referenceImage ? `Imagem · ${referenceImage.name.slice(0, 18)}` : 'Imagem (falta)') : 'Cinematográfico' },
+    { label: 'Música', value: music === 'ambient' ? 'Pad sintetizado' : music === 'file' ? (musicFile?.name?.slice(0, 22) || 'Ficheiro') : 'Sem música' },
+    { label: 'Custo', value: '0,00 € — 100% local' },
+  ];
+
   return (
-    <div className="page video-generator-page">
-      <div className="page-header">
-        <div className="page-title">
-          <h1><Video size={28} /> Gerador de vídeos</h1>
-          <p>Crie narração, cenas seguidas e baixe o vídeo em MP4.</p>
+    <div className="page video-generator-page vg-studio-page">
+      <audio ref={audioRef} preload="auto" hidden />
+
+      {/* Cabeçalho do estúdio */}
+      <header className="vg-studio-head">
+        <div>
+          <span className="central-eyebrow"><Sparkles size={14} /> ESTÚDIO CENTRAL DARK</span>
+          <h1>Estúdio de Vídeo <span className="vg-gradient-text">& Conteúdo</span></h1>
+          <p>Vídeos narrados com legenda palavra a palavra, cartões para redes sociais e render local gratuito — ou API externa, se preferir.</p>
         </div>
-      </div>
-
-      <div className="vg-tabs">
-        <button className={mode === 'local' ? 'active' : ''} onClick={() => setMode('local')}>
-          <Settings2 size={18} /> Local gratuito
-        </button>
-        <button className={mode === 'external' ? 'active' : ''} onClick={() => setMode('external')}>
-          <Cloud size={18} /> API externa
-        </button>
-      </div>
-
-      <div className="vg-card">
-        <label htmlFor="vg-title">Título do vídeo</label>
-        <input id="vg-title" className="central-input" value={title} onChange={(e) => setTitle(e.target.value)} />
-
-        <label htmlFor="vg-script">Roteiro</label>
-        <textarea id="vg-script" className="central-textarea" value={script} onChange={(e) => setScript(e.target.value)} />
-        <p className="vg-hint">Separe os blocos com uma linha em branco para criar cenas independentes.</p>
-
-        <div className="vg-row">
-          <div>
-            <label htmlFor="vg-voice">Voz</label>
-            <select id="vg-voice" className="central-select" value={voice} onChange={(e) => setVoice(e.target.value)}>
-              <option value="antonio">Antonio — masculina (BR)</option>
-              <option value="francisca">Francisca — feminina (BR)</option>
-              <option value="duarte">Duarte — masculina (PT)</option>
-            </select>
-          </div>
-          <div>
-            <label htmlFor="vg-aspect">Formato</label>
-            <select id="vg-aspect" className="central-select" value={aspect} onChange={(e) => setAspect(e.target.value)}>
-              <option value="vertical">Vertical 9:16</option>
-              <option value="horizontal">Horizontal 16:9</option>
-            </select>
-          </div>
-        </div>
-
-        {mode === 'local' ? (
-          <button className="central-button primary vg-generate" onClick={generateLocal} disabled={generating}>
-            <Play size={18} /> {generating ? 'Gerando...' : 'Gerar vídeo local'}
-          </button>
-        ) : (
-          <div className="vg-external">
-            <div className="vg-external-status">
-              {externalStatus?.configured ? <CheckCircle2 size={18} /> : <AlertTriangle size={18} />}
-              <span>
-                {externalStatus?.configured
-                  ? 'API externa configurada no servidor.'
-                  : 'Configure VIDEO_API_URL e VIDEO_API_KEY no backend.'}
-              </span>
-            </div>
-            <button className="central-button secondary vg-generate" onClick={generateExternal} disabled={externalLoading || !externalStatus?.configured}>
-              <Cloud size={18} /> {externalLoading ? 'Consultando API...' : 'Gerar via API externa'}
+        <div className="vg-mode-pill">
+          {modeTabs.map((tab) => (
+            <button key={tab.value} type="button" className={mode === tab.value ? 'active' : ''} onClick={() => setMode(tab.value)}>
+              <tab.icon size={16} />
+              <span>{tab.label}</span>
             </button>
-            <p className="vg-hint">A chave da API externa fica somente no backend e nunca é exposta no navegador.</p>
-          </div>
-        )}
-      </div>
+          ))}
+        </div>
+      </header>
+
+      {mode !== 'quote' && (
+        <div className="vg-simple-row">
+          <span className="vg-simple-hint"><Info size={14} /> {advanced ? 'Modo avançado — todos os controlos ativos' : 'Modo simples — geração com um clique'}</span>
+          <button type="button" className={`vg-advanced-toggle ${advanced ? 'on' : ''}`} onClick={() => setAdvanced((v) => !v)}>
+            <Gauge size={15} />
+            {advanced ? 'Avançado' : 'Simples'}
+            <span className="vg-advanced-dot" />
+          </button>
+        </div>
+      )}
 
       {error && <div className="vg-error"><AlertTriangle size={18} /> {error}</div>}
 
-      {(status || progress > 0) && (
-        <div className="vg-status">
-          <div className="vg-status-header"><span>{status}</span><strong>{progress}%</strong></div>
-          <div className="vg-track"><div style={{ width: `${Math.max(0, progress)}%` }} /></div>
-        </div>
-      )}
+      <div className="vg-studio">
+        {/* ====== COLUNA PRINCIPAL ====== */}
+        <div className="vg-main">
+          {mode === 'quote' ? (
+            <form className="vg-section" onSubmit={generateQuote}>
+              <div className="vg-section-head">
+                <div className="vg-section-icon"><ImageIcon size={20} /></div>
+                <div>
+                  <h2>Cartão quote para redes sociais</h2>
+                  <p>Frases de impacto renderizadas em PNG de alta qualidade — prontas para Instagram, TikTok e Facebook.</p>
+                </div>
+                <span className="vg-badge free">GRÁTIS</span>
+              </div>
 
-      {videoUrl && (
-        <div className="vg-result">
-          <h2>Vídeo pronto</h2>
-          <video src={videoUrl} controls playsInline />
-          <a href={videoUrl} download className="central-button primary"><Download size={18} /> Baixar MP4</a>
-          {srtUrl && (
-            <a href={srtUrl} download className="central-button secondary" style={{ marginLeft: 10 }}>
-              <Download size={18} /> Baixar legendas SRT
-            </a>
+              <label htmlFor="quote-text">Frase do cartão</label>
+              <textarea id="quote-text" className="central-textarea vg-quote-area" maxLength={420} value={quoteText} onChange={(e) => setQuoteText(e.target.value)} placeholder="Escreva uma frase poderosa…" />
+              <div className="vg-field-foot">
+                <span>{quoteText.length}/420 caracteres</span>
+                <button type="button" className="vg-mini-btn" onClick={() => setQuoteText('O sucesso é a soma de pequenos esforços repetidos todos os dias.')}><Wand2 size={13} /> Inspiração</button>
+              </div>
+
+              <label htmlFor="quote-kicker">Etiqueta (kicker)</label>
+              <input id="quote-kicker" className="central-input" maxLength={44} value={quoteKicker} onChange={(e) => setQuoteKicker(e.target.value)} placeholder="ex.: Mentalidade de crescimento" />
+
+              <label>Formato</label>
+              <Seg value={quoteFormat} onChange={setQuoteFormat} options={[
+                { value: 'square', label: '1:1 Feed' },
+                { value: 'portrait', label: '4:5 Retrato' },
+                { value: 'story', label: '9:16 Story' },
+              ]} />
+
+              <label>Paleta cinematográfica</label>
+              <div className="vg-palette-row">
+                {QUOTE_PALETTES.map((p) => (
+                  <button key={p.value} type="button" title={p.label} aria-label={p.label}
+                    className={`vg-palette ${quotePalette === p.value ? 'active' : ''}`}
+                    style={{ background: p.css }}
+                    onClick={() => setQuotePalette(quotePalette === p.value ? -1 : p.value)} />
+                ))}
+                <button type="button" className={`vg-palette random ${quotePalette === -1 ? 'active' : ''}`} onClick={() => setQuotePalette(-1)}
+                  title="Aleatório (diferente a cada vez)"><span>?</span></button>
+              </div>
+              <p className="vg-hint">Escolha uma paleta ou deixe o aleatório sortear a cada geração.</p>
+
+              <button type="submit" className="vg-cta" disabled={generating || !quoteText.trim()}>
+                {generating ? <><span className="vg-spinner" /> A renderizar o cartão…</> : <><Zap size={19} /> Gerar cartão PNG</>}
+              </button>
+
+              {quoteUrl && (
+                <div className="vg-result">
+                  <h3><CheckCircle2 size={18} /> Cartão pronto</h3>
+                  <img src={quoteUrl} alt="Cartão quote gerado" className="vg-quote-preview" />
+                  <div className="vg-result-actions">
+                    <a href={quoteUrl} download="central-dark-quote.png" className="central-button primary"><Download size={18} /> Baixar PNG</a>
+                    <button type="button" className="central-button secondary" onClick={() => setQuoteUrl('')}>Gerar outro</button>
+                  </div>
+                </div>
+              )}
+            </form>
+          ) : (
+            <form className="vg-section-stack" onSubmit={generateLocal}>
+              {/* ===== Conteúdo (sempre visível) ===== */}
+              <section className="vg-section">
+                <div className="vg-section-head">
+                  <div className="vg-section-icon"><FileText size={20} /></div>
+                  <div>
+                    <h2>Conteúdo do vídeo</h2>
+                    <p>Título (kicker no vídeo) e roteiro — separe blocos com linha em branco para criar as cenas.</p>
+                  </div>
+                </div>
+
+                <label htmlFor="vg-title">Título</label>
+                <input id="vg-title" className="central-input" maxLength={90} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="ex.: Como começar do zero" />
+
+                <label htmlFor="vg-script">Roteiro narrado</label>
+                <textarea id="vg-script" className="central-textarea vg-script-area" value={script} onChange={(e) => setScript(e.target.value)} placeholder="Escreva ou cole o roteiro… Separe as cenas com uma linha em branco." />
+                <div className="vg-field-foot">
+                  <span>{script.length} caracteres · ~{sceneCount} {sceneCount === 1 ? 'cena' : 'cenas'}</span>
+                  <span className="vg-foot-actions">
+                    <button type="button" className="vg-mini-btn" onClick={() => setScript(DEFAULT_SCRIPT)}><Wand2 size={13} /> Exemplo</button>
+                    <button type="button" className="vg-mini-btn" onClick={() => setScript('')}><Trash2 size={13} /> Limpar</button>
+                  </span>
+                </div>
+              </section>
+
+              {/* ===== Voz (avançado) ===== */}
+              {advanced && (
+                <section className="vg-section">
+                  <div className="vg-section-head">
+                    <div className="vg-section-icon"><Mic2 size={20} /></div>
+                    <div>
+                      <h2>Voz da narração</h2>
+                      <p>Escolha a voz, ajuste velocidade, altura e volume — e oiça antes de gerar.</p>
+                    </div>
+                  </div>
+                  <label htmlFor="vg-voice">Voz</label>
+                  <select id="vg-voice" className="central-select" value={voice} onChange={(e) => setVoice(e.target.value)}>
+                    {VOICE_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>{opt.label} — {opt.detail}</option>
+                    ))}
+                  </select>
+
+                  <div className="vg-slider-row">
+                    <div className="vg-slider-head"><span>Velocidade</span><output>{voiceRate >= 0 ? '+' : ''}{voiceRate}%</output></div>
+                    <input type="range" min="-30" max="30" step="2" value={voiceRate} onChange={(e) => setVoiceRate(Number(e.target.value))} aria-label="Velocidade da voz" />
+                  </div>
+                  <div className="vg-slider-row">
+                    <div className="vg-slider-head"><span>Altura do tom</span><output>{voicePitch >= 0 ? '+' : ''}{voicePitch} Hz</output></div>
+                    <input type="range" min="-40" max="40" step="2" value={voicePitch} onChange={(e) => setVoicePitch(Number(e.target.value))} aria-label="Altura do tom" />
+                  </div>
+                  <div className="vg-slider-row">
+                    <div className="vg-slider-head"><span>Volume</span><output>{voiceVolume >= 0 ? '+' : ''}{voiceVolume}%</output></div>
+                    <input type="range" min="-40" max="20" step="2" value={voiceVolume} onChange={(e) => setVoiceVolume(Number(e.target.value))} aria-label="Volume da voz" />
+                  </div>
+
+                  <button type="button" className="vg-preview-btn" onClick={previewVoice} disabled={previewing}>
+                    {previewing ? <span className="vg-spinner dark" /> : <Volume2 size={17} />}
+                    {previewing ? 'A sintetizar…' : 'Ouvir prévia da voz'}
+                  </button>
+                </section>
+              )}
+
+              {/* ===== Legendas (avançado) ===== */}
+              {advanced && (
+                <section className="vg-section">
+                  <div className="vg-section-head">
+                    <div className="vg-section-icon"><Subtitles size={20} /></div>
+                    <div>
+                      <h2>Legendas</h2>
+                      <p>Legenda palavra a palavra queimada no vídeo — e um ficheiro SRT para upload nas plataformas.</p>
+                    </div>
+                  </div>
+                  <Toggle checked={captions} onChange={setCaptions} label="Legendas palavra a palavra" hint="Karaoke com a palavra ativa destacada" />
+
+                  <div className={`vg-caption-opts ${captions ? '' : 'disabled'}`}>
+                    <label>Cor de destaque</label>
+                    <div className="vg-dot-row">
+                      {CAPTION_COLORS.map((c) => (
+                        <button key={c.value} type="button" title={c.label} aria-label={`Legenda ${c.label}`}
+                          className={`vg-dot ${captionColor === c.value ? 'active' : ''}`}
+                          style={{ '--dot': c.hex }}
+                          onClick={() => setCaptionColor(c.value)} />
+                      ))}
+                    </div>
+                    <label>Tamanho</label>
+                    <Seg size="sm" value={captionSize} onChange={setCaptionSize} options={[{ value: 'P', label: 'Pequeno' }, { value: 'M', label: 'Médio' }, { value: 'G', label: 'Grande' }]} />
+                    <label>Posição</label>
+                    <Seg size="sm" value={captionPosition} onChange={setCaptionPosition} options={[{ value: 'top', label: 'Topo' }, { value: 'center', label: 'Meio' }, { value: 'bottom', label: 'Baixo' }]} />
+                  </div>
+                </section>
+              )}
+
+              {/* ===== Formato & Fundo (avançado) ===== */}
+              {advanced && (
+                <section className="vg-section">
+                  <div className="vg-section-head">
+                    <div className="vg-section-icon"><Layers size={20} /></div>
+                    <div>
+                      <h2>Formato & fundo</h2>
+                      <p>Rede social certa, fundo cinematográfico ou a sua própria imagem.</p>
+                    </div>
+                  </div>
+
+                  <label>Formato do vídeo</label>
+                  <Seg value={aspect} onChange={setAspect} options={ASPECT_OPTIONS.map((a) => ({ ...a, label: `${a.label} ${a.hint}` }))} />
+
+                  <label>Fundo</label>
+                  <Seg size="sm" value={background} onChange={setBackground} options={[{ value: 'gradient', label: 'Cinematográfico' }, { value: 'image', label: 'Imagem de fundo' }]} />
+
+                  {background === 'image' && (
+                    <div className="vg-dropzone-wrap">
+                      {referenceImage ? (
+                        <div className="vg-upload-preview">
+                          <img src={referenceImage.preview} alt="Imagem de fundo enviada" />
+                          <div>
+                            <strong>{referenceImage.name}</strong>
+                            <span>Será escurecida para o texto ficar legível.</span>
+                            <button type="button" className="vg-mini-btn danger" onClick={() => setReferenceImage(null)}><X size={13} /> Remover</button>
+                          </div>
+                        </div>
+                      ) : (
+                        <label className={`vg-dropzone ${uploading ? 'busy' : ''}`}>
+                          <input type="file" accept="image/png,image/jpeg,image/webp" onChange={handleImageUpload} hidden disabled={uploading} />
+                          {uploading ? <span className="vg-spinner dark" /> : <ImagePlus size={26} />}
+                          <strong>{uploading ? 'A enviar…' : 'Enviar imagem de fundo'}</strong>
+                          <span>PNG, JPG ou WebP · até 32 MB</span>
+                        </label>
+                      )}
+                    </div>
+                  )}
+
+                  <Toggle checked={watermark} onChange={setWatermark} label="Marca Central Dark" hint="Barra de progresso, rodapé e @centraldark no vídeo" />
+                </section>
+              )}
+
+              {/* ===== Música (avançado) ===== */}
+              {advanced && (
+                <section className="vg-section">
+                  <div className="vg-section-head">
+                    <div className="vg-section-icon"><Music size={20} /></div>
+                    <div>
+                      <h2>Música de fundo</h2>
+                      <p>Pad sintetizado subtil ou o seu MP3 por baixo da narração (mix −16 LUFS).</p>
+                    </div>
+                  </div>
+                  <Seg size="sm" value={music} onChange={setMusic} options={[
+                    { value: 'ambient', label: 'Pad sintetizado' },
+                    { value: 'none', label: 'Sem música' },
+                    { value: 'file', label: 'O meu MP3' },
+                  ]} />
+                  {music === 'file' && (
+                    <div className="vg-dropzone-wrap">
+                      {musicFile ? (
+                        <div className="vg-file-chip">
+                          <Music size={16} />
+                          <span>{musicFile.name}</span>
+                          <button type="button" onClick={() => setMusicFile(null)} aria-label="Remover música"><X size={15} /></button>
+                        </div>
+                      ) : (
+                        <label className={`vg-dropzone small ${uploadingMusic ? 'busy' : ''}`}>
+                          <input type="file" accept="audio/mpeg,audio/wav,audio/mp4,audio/x-m4a" onChange={handleMusicUpload} hidden disabled={uploadingMusic} />
+                          {uploadingMusic ? <span className="vg-spinner dark" /> : <Upload size={22} />}
+                          <strong>{uploadingMusic ? 'A enviar…' : 'Enviar MP3/WAV'}</strong>
+                        </label>
+                      )}
+                    </div>
+                  )}
+                </section>
+              )}
+
+              {/* ===== CTA + resultado ===== */}
+              {mode === 'external' ? (
+                <section className="vg-section external">
+                  <div className="vg-section-head">
+                    <div className="vg-section-icon cloud"><Cloud size={20} /></div>
+                    <div>
+                      <h2>API externa de vídeo</h2>
+                      <p>A chave fica <strong>somente no servidor</strong> (VIDEO_API_URL / VIDEO_API_KEY). O navegador nunca a vê.</p>
+                    </div>
+                  </div>
+                  <div className="vg-external-status">
+                    {externalStatus?.configured ? <CheckCircle2 size={18} className="ok" /> : <AlertTriangle size={18} className="warn" />}
+                    <span>{externalStatus?.configured ? 'API externa configurada no servidor e pronta a usar.' : 'Ainda não configurada — defina VIDEO_API_URL e VIDEO_API_KEY no Northflank.'}</span>
+                  </div>
+                  <button type="button" className="vg-cta external" onClick={generateExternal} disabled={externalLoading || !externalStatus?.configured}>
+                    {externalLoading ? <><span className="vg-spinner" /> A falar com a API…</> : <><Cloud size={19} /> Gerar via API externa</>}
+                  </button>
+                  {externalResponse && (
+                    <div className="vg-result">
+                      <h3>Resposta da API externa</h3>
+                      <pre>{JSON.stringify(externalResponse, null, 2)}</pre>
+                    </div>
+                  )}
+                </section>
+              ) : (
+                <>
+                  <button type="submit" className="vg-cta" disabled={generating || !script.trim()}>
+                    {generating ? <><span className="vg-spinner" /> A gerar… pode demorar um minuto</> : <><Zap size={19} /> Gerar vídeo — grátis e local</>}
+                  </button>
+                  <p className="vg-microcopy">MP4 H.264 1080p · narração PT · legenda palavra a palavra · SRT incluído · sem marca d'água de terceiros</p>
+
+                  {(status || progress > 0) && (
+                    <div className="vg-status">
+                      <div className="vg-status-header"><span>{status}</span><strong>{Math.max(0, progress)}%</strong></div>
+                      <div className="vg-track"><div style={{ width: `${Math.max(0, progress)}%` }} /></div>
+                    </div>
+                  )}
+
+                  {videoUrl && (
+                    <div className="vg-result">
+                      <h3><CheckCircle2 size={18} /> Vídeo pronto — boa publicação</h3>
+                      <video src={videoUrl} controls playsInline className="vg-video-preview" />
+                      <div className="vg-result-actions">
+                        <a href={videoUrl} download className="central-button primary"><Download size={18} /> Baixar MP4</a>
+                        {srtUrl && <a href={srtUrl} download className="central-button secondary"><FileText size={18} /> Baixar SRT</a>}
+                        <button type="button" className="central-button secondary" onClick={() => { setVideoUrl(''); setSrtUrl(''); setProgress(0); setStatus(''); }}>Novo vídeo</button>
+                      </div>
+                    </div>
+                  )}
+                </>
+              )}
+            </form>
           )}
         </div>
-      )}
 
-      {externalResponse && (
-        <div className="vg-result">
-          <h2>Resposta da API externa</h2>
-          <pre>{JSON.stringify(externalResponse, null, 2)}</pre>
-        </div>
-      )}
+        {/* ====== ASIDE — Resumo + Dicas + Histórico ====== */}
+        <aside className="vg-aside">
+          <div className="vg-aside-card vg-summary-card">
+            <div className="vg-aside-title"><RectangleHorizontal size={16} /> Resumo do projeto</div>
+            <ul className="vg-summary-list">
+              {summary.map((row) => (
+                <li key={row.label}><span>{row.label}</span><strong>{row.value}</strong></li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="vg-aside-card">
+            <div className="vg-aside-title"><Lightbulb size={16} /> Fórmulas que funcionam</div>
+            <ul className="vg-tips">
+              <li><ChevronRight size={13} /> Gancho nos primeiros 3 segundos — uma pergunta ou um número forte.</li>
+              <li><ChevronRight size={13} /> Uma ideia por cena; frases curtas, verbos no imperativo.</li>
+              <li><ChevronRight size={13} /> Termine sempre com um CTA claro (seguir, comentar, baixar).</li>
+            </ul>
+          </div>
+
+          <div className="vg-aside-card">
+            <div className="vg-aside-title"><History size={16} /> Últimas criações</div>
+            {history.length === 0 ? (
+              <p className="vg-history-empty">Ainda não há criações — o seu primeiro MP4 aparece aqui.</p>
+            ) : (
+              <ul className="vg-history">
+                {history.slice(0, 5).map((item) => (
+                  <li key={item.id}>
+                    <span className={`vg-history-icon ${item.type}`}>{item.type === 'quote' ? <ImageIcon size={15} /> : <Clapperboard size={15} />}</span>
+                    <div className="vg-history-meta">
+                      <a href={item.url} target="_blank" rel="noreferrer">{item.title.slice(0, 34)}{item.title.length > 34 ? '…' : ''}</a>
+                      <small>{new Date(item.date).toLocaleString('pt-PT')}</small>
+                    </div>
+                    <button type="button" className="vg-history-remove" onClick={() => removeHistory(item.id)} aria-label="Remover do histórico"><X size={14} /></button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </aside>
+      </div>
     </div>
   );
 }
