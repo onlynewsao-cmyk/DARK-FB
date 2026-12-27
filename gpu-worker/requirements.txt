@@ -1,0 +1,15 @@
+# GPU worker — Northflank
+# NOTA: dentro do container pytorch/pytorch o torch já vem instalado (CUDA 12.4).
+# O index-url abaixo é só uma rede de segurança para o pip resolver torch em builds fora dessa base.
+torch>=2.4.0
+diffusers[torch]>=0.33.0
+transformers>=4.44.0
+accelerate>=0.33.0
+sentencepiece>=0.2.0
+protobuf>=4.25.0
+safetensors>=0.4.0
+Pillow>=10.0.0
+flask>=3.0.0
+imageio>=2.34.0
+imageio-ffmpeg>=0.5.1
+opencv-python-headless>=4.9.0

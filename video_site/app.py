@@ -930,6 +930,33 @@ AI_IMAGE_STYLES = {
 AI_IMAGE_SIZES = {"vertical": (576, 1024), "square": (768, 768), "horizontal": (1024, 576)}
 
 
+def fetch_gpu_worker(final_prompt, width, height, seed):
+    """Worker GPU próprio na Northflank (GPU_WORKER_URL + GPU_WORKER_KEY).
+
+    Devolve (bytes, mime). Levanta exceção em qualquer falha — o chamador faz
+    fallback automático para o plano gratuito do Pollinations.
+    """
+    url = os.environ.get("GPU_WORKER_URL", "").rstrip("/")
+    if not url:
+        raise RuntimeError("GPU_WORKER_URL não configurado")
+    key = os.environ.get("GPU_WORKER_KEY", "")
+    payload = json.dumps({
+        "prompt": final_prompt, "width": width, "height": height, "seed": int(seed),
+    }).encode("utf-8")
+    req = urllib.request.Request(
+        url + "/image", data=payload, method="POST",
+        headers={"Content-Type": "application/json", "X-Worker-Key": key},
+    )
+    with urllib.request.urlopen(req, timeout=600) as resp:
+        body = resp.read()
+        mime = resp.headers.get_content_type() or ""
+    if len(body) > 16 * 1024 * 1024:
+        raise RuntimeError("imagem do worker excede 16 MB")
+    if body[:8] == b"\x89PNG\r\n\x1a\n":
+        return body, "image/png"
+    return body, mime if mime.startswith("image/") else "image/jpeg"
+
+
 def fetch_pollinations(final_prompt, width, height, seed):
     query = urllib.parse.quote(final_prompt, safe="")
     url = f"{POLLINATIONS_URL}{query}?width={width}&height={height}&nologo=true&seed={seed}"
@@ -1249,27 +1276,38 @@ def images_generate():
     final_prompt = f"{prompt}, {AI_IMAGE_STYLES[style]}"
 
     image_bytes = None
+    image_mime = "image/jpeg"
+    provider = "pollinations.ai"
     last_error = None
-    for attempt in range(2):
+    if os.environ.get("GPU_WORKER_URL"):
         try:
-            image_bytes = fetch_pollinations(final_prompt, width, height, seed)
-            break
-        except Exception as exc:  # inclui limite do plano gratuito (~1 imagem/45s)
-            last_error = exc
-            app.logger.warning("image generate attempt %d failed: %s", attempt + 1, exc)
-            if attempt == 0:
-                time.sleep(48)
+            image_bytes, image_mime = fetch_gpu_worker(final_prompt, width, height, seed)
+            provider = "northflank-gpu"
+        except Exception as exc:
+            app.logger.warning("gpu worker failed, falling back to pollinations: %s", exc)
+    if image_bytes is None:
+        for attempt in range(2):
+            try:
+                image_bytes = fetch_pollinations(final_prompt, width, height, seed)
+                image_mime = "image/jpeg"
+                break
+            except Exception as exc:  # inclui limite do plano gratuito (~1 imagem/45s)
+                last_error = exc
+                app.logger.warning("image generate attempt %d failed: %s", attempt + 1, exc)
+                if attempt == 0:
+                    time.sleep(48)
     if image_bytes is None:
         return jsonify({"error": f"Não foi possível gerar agora — o plano gratuito permite ~1 imagem a cada 45 segundos. Tente novamente em instantes. ({last_error})"}), 502
 
-    name = f"{uuid.uuid4().hex[:12]}.jpg"
+    ext = "png" if image_bytes[:8] == b"\x89PNG\r\n\x1a\n" else "jpg"
+    name = f"{uuid.uuid4().hex[:12]}.{ext}"
     (UPLOAD_DIR / name).write_bytes(image_bytes)
     import base64
-    preview = "data:image/jpeg;base64," + base64.b64encode(image_bytes).decode("ascii")
+    preview = f"data:{image_mime};base64," + base64.b64encode(image_bytes).decode("ascii")
     return jsonify({
         "file": name,
         "kind": "image",
-        "provider": "pollinations.ai",
+        "provider": provider,
         "seed": seed,
         "prompt": final_prompt,
         "width": width,
