@@ -46,6 +46,10 @@ ALLOWED_VOICES = {
     "raquel": "pt-PT-RaquelNeural",
     "ava": "en-US-AvaMultilingualNeural",
     "andrew": "en-US-AndrewMultilingualNeural",
+    "jenny": "en-US-JennyNeural",
+    "aria": "en-US-AriaNeural",
+    "elvira": "es-ES-ElviraNeural",
+    "alvaro": "es-ES-AlvaroNeural",
 }
 
 VOICES = ALLOWED_VOICES
@@ -308,7 +312,7 @@ def make_slide(scene, index, total, title, aspect, path, reference_image=None, w
     draw.line((margin, div_y, width - margin, div_y), fill=(255, 255, 255, 36), width=2)
 
     # Kicker: título do vídeo em ciano
-    kicker = (title or "").strip().upper()[:60]
+    kicker = " ".join(EMOJI_RE.sub("", (title or "")).split()).upper()[:60]
     kicker_h = int(34 if vertical else (28 if square else 26)) if kicker else 0
 
     body_font = get_font(body_size, bold=True)
@@ -376,6 +380,58 @@ def format_ts_srt(seconds):
     s = int(seconds % 60)
     ms = int(round((seconds - int(seconds)) * 1000))
     return f"{h:02d}:{m:02d}:{s:02d},{ms:03d}"
+
+
+EMOJI_RE = re.compile(
+    "[\U0001F000-\U0001FAFF"   # emoticons / símbolos / pictogramas suplementares
+    "\u2600-\u27BF"            # símbolos diversos + dingbats
+    "\u2B00-\u2BFF"            # símbolos e setas adicionais
+    "\uFE00-\uFE0F"            # seletores de variação
+    "\u200D"                   # zero-width joiner (emoji compostos)
+    "\u20E3"                   # keycap
+    "\u00A9\u00AE\u2122\u2139]" # © ® ™ ℹ
+)
+
+
+def strip_and_anchor_emojis(text):
+    """Separa emojis do texto que vai para o TTS (a voz não pronuncia emojis).
+
+    Devolve (texto_sem_emojis, anchors) — anchors = lista de (índice_do_token_limpo_ou_-1, emojis),
+    pela ordem original. Usado para devolver os emojis às legendas depois do TTS.
+    """
+    tokens = text.split()
+    cleaned, anchors = [], []
+    last_ci = -1
+    for tok in tokens:
+        em = "".join(EMOJI_RE.findall(tok))
+        core = EMOJI_RE.sub("", tok).strip()
+        if core:
+            cleaned.append(core)
+            last_ci = len(cleaned) - 1
+        if em:
+            target = (len(cleaned) - 1) if core else last_ci
+            anchors.append((target, em))
+    return " ".join(cleaned), anchors
+
+
+def attach_emojis_to_words(words, anchors):
+    """Cola cada emoji de volta na palavra anterior nos tempos do TTS.
+
+    Legendas (ASS/SRT) passam a mostrar o emoji; o áudio fica limpo (sem pronúncia
+    de nomes de emoji em inglês). Nunca falha: emojis extra são ignorados.
+    """
+    if not anchors:
+        return words
+    out = [dict(w) for w in words]
+    if not out:
+        return out
+    for idx, emo in anchors:
+        if idx < 0:
+            out[0]["text"] = (emo + " " + out[0]["text"]).strip()
+        else:
+            j = min(idx, len(out) - 1)
+            out[j]["text"] = (out[j]["text"] + " " + emo).strip()
+    return out
 
 
 def group_words(words, max_words=5, max_chars=34):
@@ -786,10 +842,12 @@ async def process_job(job_id, title, script, voice_key, aspect, options):
         update_job(job_id, f"Gerando narração da cena {index + 1} de {total}", int(5 + 40 * index / total))
         mp3_path = job_dir / f"cena_{index:03d}.mp3"
         wav_path = job_dir / f"cena_{index:03d}.wav"
-        words = await collect_tts(scene, voice_id, mp3_path,
+        tts_scene, emoji_anchors = strip_and_anchor_emojis(scene)
+        words = await collect_tts(tts_scene, voice_id, mp3_path,
                                   options.get("rate", "+6%"),
                                   options.get("pitch", "+0Hz"),
                                   options.get("volume", "+0%"))
+        words = attach_emojis_to_words(words, emoji_anchors)
         scene_groups = group_words(words, max_chars=34 if vertical else 44)
         for gi, group in enumerate(scene_groups):
             following = scene_groups[gi + 1][0]["start"] if gi + 1 < len(scene_groups) else None
@@ -819,7 +877,7 @@ async def process_job(job_id, title, script, voice_key, aspect, options):
                                                       cut=cut, watermark=watermark))
         else:
             slide_path = job_dir / f"cena_{index:03d}.png"
-            make_slide(scene, index, total, title, aspect, slide_path,
+            make_slide(EMOJI_RE.sub("", scene).strip(), index, total, title, aspect, slide_path,
                        reference_image=reference_image, watermark=watermark, caption_zone=caption_zone)
             run_command(build_segment_command(slide_path, wav_path, segment_path, index, width, height,
                                               duration, ass_path, music, music_file_path, motion, cut))
@@ -1118,6 +1176,62 @@ def search_commons_images(query, limit=12):
 # editável antes de gerar o MP4.
 AUTO_STRUCTURES = ("pergunta", "gancho", "historia", "lista", "erro")
 
+
+def fetch_pollinations_text(prompt):
+    """Texto via Pollinations. Sem chave = plano anónimo (1 resposta / ~45 s por rede);
+    com POLLINATIONS_API_KEY definida = sem essa limitação."""
+    headers = {"Content-Type": "application/json", "User-Agent": WM_UA}
+    api_key = os.environ.get("POLLINATIONS_API_KEY")
+    if api_key:
+        headers["Authorization"] = f"Bearer {api_key}"
+    payload = json.dumps({
+        "messages": [{"role": "user", "content": prompt}],
+        "model": "openai",
+    }).encode("utf-8")
+    req = urllib.request.Request(
+        "https://text.pollinations.ai/", data=payload, method="POST",
+        headers=headers,
+    )
+    with urllib.request.urlopen(req, timeout=75) as resp:
+        return resp.read().decode("utf-8", errors="ignore")
+
+
+LANG_DIRECTIVES = {
+    "pt": "in Brazilian Portuguese",
+    "en": "in American English",
+    "es": "in Spanish from Spain",
+}
+
+
+def build_auto_script_ai(topic, lang):
+    """Roteiro por IA (texto) — devolve {title, script, provider}. Falha => exceção."""
+    lang_name = LANG_DIRECTIVES.get(lang, LANG_DIRECTIVES["pt"])
+    prompt = (
+        "You write scripts for faceless short-form videos. "
+        "Return ONLY valid JSON — no markdown, no commentary — with exactly two keys: "
+        "\"title\" (string, at most 80 characters) and \"scenes\" (a JSON array of exactly 5 strings). "
+        f"All strings must be written {lang_name}. "
+        "Each scene is one short narration block, at most 160 characters, written for "
+        "text-to-speech: no quotation marks, hashtags, stage directions or numbering; "
+        "you MAY include at most one relevant emoji per scene to add flavour to the captions "
+        "(the voice never reads them aloud). "
+        "Tone: bold, direct and practical — money & work content for a social channel. "
+        f"Topic: \"{topic}\""
+    )
+    raw = fetch_pollinations_text(prompt)
+    match = re.search(r"\{.*\}", raw or "", re.S)
+    data = json.loads(match.group(0) if match else raw)
+    title = re.sub(r"\s+", " ", str(data.get("title", ""))).strip()[:80]
+    scenes = [re.sub(r"\s+", " ", str(s)).strip()[:170] for s in (data.get("scenes") or [])]
+    scenes = [s for s in scenes if len(s) >= 4]
+    if len(scenes) < 4:
+        raise RuntimeError("IA devolveu um roteiro inválido")
+    if not title:
+        title = topic.strip().title()[:80]
+    return {"title": title, "script": "\n\n".join(scenes[:6]), "provider": "pollinations-text"}
+
+
+
 def build_auto_script(topic, structure):
     t = topic.strip().rstrip(".")
     t_cap = t[0].upper() + t[1:] if t else t
@@ -1235,14 +1349,16 @@ def quote():
     quote_font = get_font(int(width * 0.34), bold=True)
     draw.text((margin - int(width * 0.02), int(height * 0.10)), "\u201C", font=quote_font, fill=(255, 255, 255, 46))
 
+    render_text = " ".join(EMOJI_RE.sub("", text).split())
+    kicker_render = " ".join(EMOJI_RE.sub("", kicker).split()).upper()
     kicker_font = get_font(26, bold=True)
     ky = int(height * 0.30)
-    draw_letterspaced(draw, (margin, ky), kicker.upper(), kicker_font, (34, 211, 238, 255), spacing=4)
+    draw_letterspaced(draw, (margin, ky), kicker_render, kicker_font, (34, 211, 238, 255), spacing=4)
 
     body_size = int(width * 0.066)
     body_font = get_font(body_size, bold=True)
     line_height = int(body_size * 1.24)
-    body_lines = wrap_text(draw, text, body_font, max_width)
+    body_lines = wrap_text(draw, render_text, body_font, max_width)
     ty = ky + int(body_size * 0.9)
     for line in body_lines[:10]:
         draw.text((margin + 3, ty + 3), line, font=body_font, fill=(0, 0, 0, 150))
@@ -1272,12 +1388,27 @@ def auto_script():
     data = request.get_json(silent=True) or {}
     topic = re.sub(r"\s+", " ", (data.get("topic") or "")).strip()[:70]
     structure = (data.get("structure") or "surpreenda").strip().lower()
+    mode = (data.get("mode") or "templates").strip().lower()
+    lang = (data.get("lang") or "pt").strip().lower()
     if len(topic) < 3:
         return jsonify({"error": "Escreva um tema com pelo menos 3 letras."}), 400
+    if mode == "ai":
+        try:
+            return jsonify(build_auto_script_ai(topic, lang))
+        except Exception as exc:
+            app.logger.warning("auto-script ai failed: %s", exc)
+            if lang == "pt":
+                out = build_auto_script(topic, structure if structure in AUTO_STRUCTURES else AUTO_STRUCTURES[0])
+                out["provider"] = "templates"
+                out["fallback"] = True
+                return jsonify(out)
+            return jsonify({"error": "A IA de roteiro está indisponível agora (plano gratuito) — tenta de novo em instantes."}), 502
     if structure not in AUTO_STRUCTURES:
         # 'surpreenda' ou valor desconhecido: sorteia um dos modelos
         structure = AUTO_STRUCTURES[uuid.uuid4().int % len(AUTO_STRUCTURES)]
-    return jsonify(build_auto_script(topic, structure))
+    out = build_auto_script(topic, structure)
+    out["provider"] = "templates"
+    return jsonify(out)
 
 
 @app.route("/images/search")

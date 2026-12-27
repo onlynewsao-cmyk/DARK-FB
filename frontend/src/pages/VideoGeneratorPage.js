@@ -47,6 +47,10 @@ const VOICE_OPTIONS = [
   { value: 'raquel', label: 'Raquel', detail: 'Feminina · PT' },
   { value: 'ava', label: 'Ava', detail: 'Feminina · Multilingue' },
   { value: 'andrew', label: 'Andrew', detail: 'Masculino · Multilingue' },
+  { value: 'jenny', label: 'Jenny', detail: 'Feminina · EN' },
+  { value: 'aria', label: 'Aria', detail: 'Feminina · EN' },
+  { value: 'elvira', label: 'Elvira', detail: 'Feminina · ES' },
+  { value: 'alvaro', label: 'Álvaro', detail: 'Masculino · ES' },
 ];
 
 const CAPTION_COLORS = [
@@ -151,6 +155,8 @@ function VideoGeneratorPage() {
   // Fluxo automático (tema → MP4)
   const [autoTopic, setAutoTopic] = useState('poupar dinheiro');
   const [autoStructure, setAutoStructure] = useState('surpreenda');
+  const [autoMode, setAutoMode] = useState('ia-pt');
+  const [autoProvider, setAutoProvider] = useState('');
   const [autoRunning, setAutoRunning] = useState(false);
 
   // Conteúdo
@@ -328,11 +334,19 @@ function VideoGeneratorPage() {
     setProgress(0);
     setStatus('A montar o roteiro a partir do tema…');
     try {
-      const auto = await axios.post('/video/auto-script', { topic, structure: autoStructure });
+      const isAi = autoMode !== 'templates';
+      const lang = autoMode === 'ia-en' ? 'en' : (autoMode === 'ia-es' ? 'es' : 'pt');
+      const voiceForLang = lang === 'en' ? 'jenny' : (lang === 'es' ? 'elvira' : voice);
+      const auto = isAi
+        ? await axios.post('/video/auto-script', { topic, mode: 'ai', lang })
+        : await axios.post('/video/auto-script', { topic, structure: autoStructure });
       setTitle(auto.data.title);
       setScript(auto.data.script);
+      setAutoProvider(auto.data.fallback
+        ? 'IA indisponível — modelos PT-BR (fallback)'
+        : (auto.data.provider === 'pollinations-text' ? 'Roteiro pela IA (pollinations.ai — grátis; revê antes de publicar)' : 'Roteiro por modelos PT-BR'));
       setStatus('Roteiro pronto — a narrar e renderizar o vídeo…');
-      const response = await axios.post('/video/generate', buildPayload({ title: auto.data.title, script: auto.data.script }));
+      const response = await axios.post('/video/generate', buildPayload({ title: auto.data.title, script: auto.data.script, voice: voiceForLang }));
       await poll(response.data.job_id, auto.data.title);
     } catch (err) {
       setError(err.response?.data?.error || err.message || 'Falha no fluxo automático.');
@@ -692,14 +706,21 @@ function VideoGeneratorPage() {
                   <div className="vg-section-icon vg-auto-icon"><Sparkles size={20} /></div>
                   <div>
                     <h2>Fluxo automático</h2>
-                    <p>Escreva só o tema — o estúdio monta o roteiro a partir de modelos PT-BR e gera o MP4 completo. Editável depois, se quiser.</p>
+                    <p>Escreva só o tema — o estúdio monta o roteiro (IA grátis ou modelos PT-BR) e gera o MP4 completo. Editável depois, se quiser.</p>
                   </div>
                   <span className="vg-badge free">1 CLIQUE</span>
                 </div>
                 <label htmlFor="vg-auto-topic">Tema do vídeo</label>
                 <input id="vg-auto-topic" className="central-input" maxLength={70} value={autoTopic} onChange={(e) => setAutoTopic(e.target.value)} placeholder="ex.: como poupar com o primeiro salário" />
+                <label htmlFor="vg-auto-mode">Roteiro</label>
+                <select id="vg-auto-mode" className="central-select" value={autoMode} onChange={(e) => setAutoMode(e.target.value)}>
+                  <option value="ia-pt">IA grátis · Português</option>
+                  <option value="ia-en">IA grátis · English</option>
+                  <option value="ia-es">IA grátis · Español</option>
+                  <option value="templates">Modelos PT-BR (determinísticos)</option>
+                </select>
                 <label htmlFor="vg-auto-structure">Estrutura</label>
-                <select id="vg-auto-structure" className="central-select" value={autoStructure} onChange={(e) => setAutoStructure(e.target.value)}>
+                <select id="vg-auto-structure" className="central-select" value={autoStructure} onChange={(e) => setAutoStructure(e.target.value)} disabled={autoMode !== 'templates'}>
                   <option value="surpreenda">Surpreenda-me (sorteia)</option>
                   <option value="pergunta">Pergunta direta</option>
                   <option value="gancho">Gancho + passo a passo</option>
@@ -710,7 +731,8 @@ function VideoGeneratorPage() {
                 <button type="button" className="vg-cta vg-auto-cta" onClick={generateAuto} disabled={autoRunning || autoTopic.trim().length < 3}>
                   {autoRunning ? <><span className="vg-spinner" /> A gerar tudo… roteiro → voz → vídeo</> : <><Sparkles size={19} /> Gerar tudo automaticamente</>}
                 </button>
-                <p className="vg-microcopy">Roteiro montado por modelos locais (sem IA inventando factos) · narração, legendas e MP4 incluídos</p>
+                {autoProvider && <p className="vg-microcopy">{autoProvider}</p>}
+                <p className="vg-microcopy">{autoMode === 'templates' ? 'Modelos locais — nada é inventado' : 'IA escreve a partir do teu tema — revê sempre antes de publicar'} · narração, legendas e MP4 incluídos</p>
               </section>
 
               {/* ===== Conteúdo (sempre visível) ===== */}

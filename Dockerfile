@@ -3,7 +3,7 @@ FROM node:22-bookworm-slim
 
 # Chromium para o Playwright (gamebot)
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    chromium ca-certificates fonts-liberation fonts-dejavu-core python3 python3-pip \
+    chromium ca-certificates fonts-liberation fonts-dejavu-core fonts-noto-color-emoji python3 python3-pip \
     && rm -rf /var/lib/apt/lists/*
 
 ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 \
