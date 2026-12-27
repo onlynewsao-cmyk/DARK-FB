@@ -115,6 +115,11 @@ function VideoGeneratorPage() {
   const [mode, setMode] = useState('video');
   const [advanced, setAdvanced] = useState(true);
 
+  // Fluxo automático (tema → MP4)
+  const [autoTopic, setAutoTopic] = useState('poupar dinheiro');
+  const [autoStructure, setAutoStructure] = useState('surpreenda');
+  const [autoRunning, setAutoRunning] = useState(false);
+
   // Conteúdo
   const [title, setTitle] = useState('Como começar do zero com pouco dinheiro');
   const [script, setScript] = useState(DEFAULT_SCRIPT);
@@ -189,7 +194,7 @@ function VideoGeneratorPage() {
 
   const removeHistory = (id) => setHistory((prev) => prev.filter((item) => item.id !== id));
 
-  const poll = async (jobId) => {
+  const poll = async (jobId, historyTitle) => {
     for (let attempt = 0; attempt < 150; attempt += 1) {
       const response = await axios.get(`/video/status/${jobId}`);
       const job = response.data;
@@ -200,7 +205,7 @@ function VideoGeneratorPage() {
         const resolvedSrt = job.srt_url ? absoluteUrl(job.srt_url) : '';
         setVideoUrl(resolvedVideo);
         setSrtUrl(resolvedSrt);
-        pushHistory({ type: 'video', title: title || 'Vídeo sem título', url: resolvedVideo, srtUrl: resolvedSrt });
+        pushHistory({ type: 'video', title: historyTitle || title || 'Vídeo sem título', url: resolvedVideo, srtUrl: resolvedSrt });
         return;
       }
       if (job.progress < 0) throw new Error(job.error || 'Falha na geração.');
@@ -209,7 +214,7 @@ function VideoGeneratorPage() {
     throw new Error('A geração demorou mais do que o esperado. Tente novamente.');
   };
 
-  const buildPayload = () => ({
+  const buildPayload = (overrides = {}) => ({
     title,
     script,
     voice,
@@ -226,6 +231,7 @@ function VideoGeneratorPage() {
     watermark,
     music,
     music_file: music === 'file' ? musicFile?.file || null : null,
+    ...overrides,
   });
 
   const generateLocal = async (event) => {
@@ -242,6 +248,34 @@ function VideoGeneratorPage() {
     } catch (err) {
       setError(err.response?.data?.error || err.message || 'Falha ao gerar o vídeo.');
     } finally {
+      setGenerating(false);
+    }
+  };
+
+  const generateAuto = async () => {
+    const topic = autoTopic.trim();
+    if (topic.length < 3) {
+      setError('Escreva um tema com pelo menos 3 letras.');
+      return;
+    }
+    setAutoRunning(true);
+    setGenerating(true);
+    setError('');
+    setVideoUrl('');
+    setSrtUrl('');
+    setProgress(0);
+    setStatus('A montar o roteiro a partir do tema…');
+    try {
+      const auto = await axios.post('/video/auto-script', { topic, structure: autoStructure });
+      setTitle(auto.data.title);
+      setScript(auto.data.script);
+      setStatus('Roteiro pronto — a narrar e renderizar o vídeo…');
+      const response = await axios.post('/video/generate', buildPayload({ title: auto.data.title, script: auto.data.script }));
+      await poll(response.data.job_id, auto.data.title);
+    } catch (err) {
+      setError(err.response?.data?.error || err.message || 'Falha no fluxo automático.');
+    } finally {
+      setAutoRunning(false);
       setGenerating(false);
     }
   };
@@ -350,7 +384,15 @@ function VideoGeneratorPage() {
     { value: 'external', label: 'API externa', icon: Cloud },
   ];
 
-  const summary = [
+  const quoteSummary = [
+    { label: 'Frase', value: quoteText.trim() ? `“${quoteText.trim().slice(0, 46)}${quoteText.trim().length > 46 ? '…' : ''}”` : '—' },
+    { label: 'Etiqueta', value: quoteKicker || '—' },
+    { label: 'Formato', value: ({ square: '1:1 Feed', portrait: '4:5 Retrato', story: '9:16 Story' })[quoteFormat] },
+    { label: 'Paleta', value: quotePalette === -1 ? 'Aleatória' : QUOTE_PALETTES.find((p) => p.value === quotePalette)?.label },
+    { label: 'Custo', value: '0,00 € — 100% local' },
+  ];
+
+  const summary = mode === 'quote' ? quoteSummary : [
     { label: 'Formato', value: ASPECT_OPTIONS.find((a) => a.value === aspect)?.label || '—' },
     { label: 'Voz', value: `${VOICE_OPTIONS.find((v) => v.value === voice)?.label} · ritmo ${voiceRate >= 0 ? '+' : ''}${voiceRate}%` },
     { label: 'Legendas', value: captions ? `Sim · ${CAPTION_COLORS.find((c) => c.value === captionColor)?.label} · ${captionSize} · ${captionPosition === 'bottom' ? 'em baixo' : captionPosition === 'center' ? 'ao centro' : 'em cima'}` : 'Não' },
@@ -454,6 +496,33 @@ function VideoGeneratorPage() {
             </form>
           ) : (
             <form className="vg-section-stack" onSubmit={generateLocal}>
+              {/* ===== Fluxo automático — tema → MP4 com 1 clique ===== */}
+              <section className="vg-section vg-auto">
+                <div className="vg-section-head">
+                  <div className="vg-section-icon vg-auto-icon"><Sparkles size={20} /></div>
+                  <div>
+                    <h2>Fluxo automático</h2>
+                    <p>Escreva só o tema — o estúdio monta o roteiro a partir de modelos PT-BR e gera o MP4 completo. Editável depois, se quiser.</p>
+                  </div>
+                  <span className="vg-badge free">1 CLIQUE</span>
+                </div>
+                <label htmlFor="vg-auto-topic">Tema do vídeo</label>
+                <input id="vg-auto-topic" className="central-input" maxLength={70} value={autoTopic} onChange={(e) => setAutoTopic(e.target.value)} placeholder="ex.: como poupar com o primeiro salário" />
+                <label htmlFor="vg-auto-structure">Estrutura</label>
+                <select id="vg-auto-structure" className="central-select" value={autoStructure} onChange={(e) => setAutoStructure(e.target.value)}>
+                  <option value="surpreenda">Surpreenda-me (sorteia)</option>
+                  <option value="pergunta">Pergunta direta</option>
+                  <option value="gancho">Gancho + passo a passo</option>
+                  <option value="historia">Micro-história</option>
+                  <option value="lista">3 pilares</option>
+                  <option value="erro">Erro comum</option>
+                </select>
+                <button type="button" className="vg-cta vg-auto-cta" onClick={generateAuto} disabled={autoRunning || autoTopic.trim().length < 3}>
+                  {autoRunning ? <><span className="vg-spinner" /> A gerar tudo… roteiro → voz → vídeo</> : <><Sparkles size={19} /> Gerar tudo automaticamente</>}
+                </button>
+                <p className="vg-microcopy">Roteiro montado por modelos locais (sem IA inventando factos) · narração, legendas e MP4 incluídos</p>
+              </section>
+
               {/* ===== Conteúdo (sempre visível) ===== */}
               <section className="vg-section">
                 <div className="vg-section-head">

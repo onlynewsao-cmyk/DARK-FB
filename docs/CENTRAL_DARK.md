@@ -16,6 +16,7 @@ Dashboard unificado com identidade visual própria e abas para:
 
 A aba **Gerador de vídeos** é um estúdio completo com modo simples e modo avançado, em três formatos: vídeo narrado, cartão de quote (PNG) e API externa opcional.
 
+- **Fluxo automático (1 clique)**: escreva só o tema — o endpoint `/auto-script` monta o roteiro a partir de modelos PT-BR determinísticos (5 estruturas: pergunta, gancho, história, 3 pilares, erro comum) e encadeia narração → legendas → MP4. Roteiro editável, honesto (sem IA inventando factos).
 - **Modo simples**: escolha voz, formato (9:16, 16:9 ou 1:1), ative/desative legendas e gere — um clique.
 - **Modo avançado**: roteiro por cenas; 7 vozes edge-tts com velocidade, tom e volume + pré-escuta; legendas com cor (5 opções), tamanho e posição (baixo/centro/topo); fundo em gradiente premium ou imagem enviada; música ambiente, nenhuma ou MP3 enviado; marca d'água opcional; histórico das últimas criações (localStorage).
 - **Cartão de quote**: gera PNG 1080×1080/1080×1920 com 6 paletas, texto e kicker.

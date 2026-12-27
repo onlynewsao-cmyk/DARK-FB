@@ -755,6 +755,89 @@ def voice_preview():
     return jsonify({"preview_url": f"{VIDEO_URL_PREFIX}/{out.name}"})
 
 
+# ===== Roteiros automáticos (modelos locais, determinísticos) =====
+# O fluxo automático monta um roteiro a partir de modelos PT-BR com o tema do
+# utilizador — sem inventar factos nem garantias. O resultado é totalmente
+# editável antes de gerar o MP4.
+AUTO_STRUCTURES = ("pergunta", "gancho", "historia", "lista", "erro")
+
+def build_auto_script(topic, structure):
+    t = topic.strip().rstrip(".")
+    t_cap = t[0].upper() + t[1:] if t else t
+
+    banks = {
+        "pergunta": {
+            "title": f"Por que quase todo mundo desiste de {t}"[:90],
+            "scenes": [
+                f"Por que quase todo mundo desiste de {t} no primeiro mês?",
+                "Porque ninguém avisa como é o meio do caminho.",
+                f"No caminho de {t}, o começo anima, o meio cansa e o fim recompensa.",
+                "Quem sabe disso não desiste a meio.",
+                "Persistir é a habilidade mais subestimada.",
+                f"Defina hoje o seu próximo passo em {t}.",
+                "Siga o Central Dark para mais conteúdos em português sobre dinheiro e trabalho.",
+            ],
+        },
+        "gancho": {
+            "title": f"{t_cap}: a virada que muda tudo"[:90],
+            "scenes": [
+                f"Você já tentou {t} e não viu resultado? O problema não é esforço — é direção.",
+                f"A verdade sobre {t} é simples: quem entende o básico primeiro, sai na frente.",
+                "Veja como funciona, passo a passo, em menos de um minuto.",
+                f"Primeiro: defina um objetivo claro e pequeno para {t}.",
+                "Segundo: pratique um pouco todos os dias. Consistência vence intensidade.",
+                "Terceiro: revise toda a semana e ajuste o que não funciona.",
+                "Nenhuma fórmula é mágica. Teste, aprenda e melhore.",
+                f"Se este conteúdo sobre {t} ajudou, siga o Central Dark para mais.",
+            ],
+        },
+        "historia": {
+            "title": f"A virada: uma história sobre {t}"[:90],
+            "scenes": [
+                f"Conheço alguém que estava quebrado e mudou de vida com uma decisão simples sobre {t}.",
+                "No começo, parecia impossível. Dívidas, medo, zero experiência.",
+                f"A virada veio quando ela colocou {t} em prática — não na teoria, na vida real.",
+                "Começou pequeno. Errou. Ajustou. Repetiu.",
+                "Hoje, seis meses depois, a realidade é outra.",
+                "O segredo não foi sorte — foi constância.",
+                f"A sua história com {t} pode ser a próxima. Comece hoje, nem que seja por dez minutos.",
+                "Siga o Central Dark para mais conteúdos sobre dinheiro e trabalho.",
+            ],
+        },
+        "lista": {
+            "title": f"3 verdades sobre {t} que ninguém te conta"[:90],
+            "scenes": [
+                f"3 verdades sobre {t} que ninguém te conta no começo.",
+                "Pilar 1: clareza. Sem saber onde quer chegar, qualquer caminho serve.",
+                "Pilar 2: consistência. Um pouco todos os dias vence muito de vez em quando.",
+                f"Pilar 3: paciência. {t_cap} é maratona, não corrida de cem metros.",
+                "Anote: clareza, consistência e paciência.",
+                "O resto é prática.",
+                f"Quer se aprofundar em {t}? Siga o Central Dark.",
+            ],
+        },
+        "erro": {
+            "title": f"O maior erro de quem começa a {t}"[:90],
+            "scenes": [
+                f"O maior erro de quem começa a {t} é este: pular etapas.",
+                "Todo mundo quer o resultado final sem viver o processo.",
+                f"Com {t}, quem pula o básico paga caro depois.",
+                "O básico não é glamouroso: organização, rotina e disciplina.",
+                "Mas é o básico que sustenta resultados grandes.",
+                "Comece pelo fundamento, mesmo que devagar.",
+                "Devagar e sempre chega.",
+                "Siga o Central Dark para mais.",
+            ],
+        },
+    }
+    chosen = banks.get(structure, banks["gancho"])
+    return {
+        "title": chosen["title"],
+        "script": "\n\n".join(chosen["scenes"]),
+        "structure": structure,
+    }
+
+
 @app.route("/quote", methods=["POST"])
 def quote():
     data = request.get_json(silent=True) or {}
@@ -825,6 +908,19 @@ def quote():
     name = f"quote_{uuid.uuid4().hex[:12]}.png"
     image.save(OUTPUT_DIR / name, "PNG")
     return jsonify({"image_url": f"{VIDEO_URL_PREFIX}/{name}", "palette": palette})
+
+
+@app.route("/auto-script", methods=["POST"])
+def auto_script():
+    data = request.get_json(silent=True) or {}
+    topic = re.sub(r"\s+", " ", (data.get("topic") or "")).strip()[:70]
+    structure = (data.get("structure") or "surpreenda").strip().lower()
+    if len(topic) < 3:
+        return jsonify({"error": "Escreva um tema com pelo menos 3 letras."}), 400
+    if structure not in AUTO_STRUCTURES:
+        # 'surpreenda' ou valor desconhecido: sorteia um dos modelos
+        structure = AUTO_STRUCTURES[uuid.uuid4().int % len(AUTO_STRUCTURES)]
+    return jsonify(build_auto_script(topic, structure))
 
 
 @app.route("/status/<job_id>")
