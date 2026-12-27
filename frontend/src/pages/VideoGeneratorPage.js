@@ -72,6 +72,7 @@ const CAPTION_STYLES = [
   { value: 'caixa', label: 'Caixa' },
   { value: 'neon', label: 'Neon' },
   { value: 'minimo', label: 'Mínimo' },
+  { value: 'chave', label: 'Palavra-chave' },
 ];
 
 const MOTION_OPTIONS = [

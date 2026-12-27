@@ -377,15 +377,30 @@ def format_ts_srt(seconds):
     return f"{h:02d}:{m:02d}:{s:02d},{ms:03d}"
 
 
-def group_words(words, max_words=5):
+def group_words(words, max_words=5, max_chars=34):
+    """Agrupa palavras em linhas curtas para leitura no mobile.
+
+    Regras de boas práticas (fontes em docs/CENTRAL_DARK.md):
+      - 2 linhas no máximo; 3–6 palavras por grupo
+      - teto de caracteres por linha (~35 em vertical, ~40 em horizontal)
+      - quebra em pontuação forte, nunca no meio de uma frase longa
+    """
     groups = []
     current = []
+    cur_len = 0
     for word in words:
-        current.append(word)
-        ends_punct = bool(re.search(r"[.!?;:]$", word["text"].strip()))
-        if len(current) >= max_words or ends_punct:
+        token = word["text"].strip()
+        extra = len(token) + (1 if current else 0)
+        if current and (len(current) >= max_words or cur_len + extra > max_chars):
             groups.append(current)
-            current = []
+            current, cur_len = [], 0
+            extra = len(token)
+        current.append(word)
+        cur_len += extra
+        ends_punct = bool(re.search(r"[.!?;:]$", token))
+        if ends_punct:
+            groups.append(current)
+            current, cur_len = [], 0
     if current:
         groups.append(current)
     return groups
@@ -403,7 +418,25 @@ CAPTION_COLORS = {
     "pink": "&H00FF00FF",
 }
 CAPTION_SIZE = {"P": 0.8, "M": 1.0, "G": 1.3}
-CAPTION_STYLES = ("destaque", "pop", "caixa", "neon", "minimo")
+CAPTION_STYLES = ("destaque", "pop", "caixa", "neon", "minimo", "chave")
+
+NUMBER_RE = re.compile(r"\d")
+
+
+def keyword_indices(group):
+    """Palavras-chave para o estilo 'chave': números, percentagens, valores e anos.
+
+    Ênfase seletiva (1 destaque por frase, no máximo 2) — nunca em cada palavra.
+    Se não houver palavra-chave clara, não destacamos nada (regra: na dúvida, não destacar).
+    """
+    hits = []
+    for j, word in enumerate(group):
+        t = word["text"].strip()
+        if NUMBER_RE.search(t) or "%" in t or "R$" in t:
+            hits.append(j)
+        if len(hits) >= 2:
+            break
+    return set(hits)
 
 
 def build_ass(words, cfg):
@@ -450,9 +483,14 @@ Style: Caption,Liberation Sans,{font_size},{base},{highlight},&H00000000,{box_al
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, Effect, Text
 """
 
-    def token_for(j, i, word_text):
+    def token_for(j, i, word_text, keywords=()):
         token = escape_ass(word_text)
         is_active = j == i
+        if style == "chave":
+            # Ênfase silenciosa: frase em branco, palavras-chave em cor de acento
+            if j in keywords:
+                return f"{{\\c{highlight}&\\fscx112\\fscy112}}{token}{{\\c{base}&\\fscx100\\fscy100}}"
+            return token
         if style == "destaque" or style == "caixa":
             if is_active:
                 return f"{{\\c{highlight}&}}{token}{{\\c{base}&}}"
@@ -474,17 +512,22 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, Effect, Text
         return token
 
     events = []
-    groups = group_words(words)
+    max_chars = 34 if vertical else (38 if square else 44)
+    groups = group_words(words, max_words=5, max_chars=max_chars)
     for gi, group in enumerate(groups):
         following = groups[gi + 1][0]["start"] if gi + 1 < len(groups) else None
         group_start = group[0]["start"]
         group_end = group[-1]["end"] + 0.25
         if following is not None:
-            group_end = min(group_end, following)
+            # tempo mínimo de leitura por linha: ~1 s; nunca sobrepor a próxima linha
+            group_end = min(max(group_end, group_start + 1.0), following)
+        else:
+            group_end = max(group_end, group_start + 1.0)
+        keywords = keyword_indices(group) if style == "chave" else set()
         for i, word in enumerate(group):
             start = max(group_start, word["start"])
             end = group[i + 1]["start"] if i + 1 < len(group) else group_end
-            parts = [token_for(j, i, w["text"]) for j, w in enumerate(group)]
+            parts = [token_for(j, i, w["text"], keywords) for j, w in enumerate(group)]
             events.append(
                 f"Dialogue: 0,{format_ts_ass(start)},{format_ts_ass(end)},Caption,,0,0,0,{' '.join(parts)}"
             )
@@ -684,7 +727,7 @@ async def process_job(job_id, title, script, voice_key, aspect, options):
                                   options.get("rate", "+6%"),
                                   options.get("pitch", "+0Hz"),
                                   options.get("volume", "+0%"))
-        scene_groups = group_words(words)
+        scene_groups = group_words(words, max_chars=34 if vertical else 44)
         for gi, group in enumerate(scene_groups):
             following = scene_groups[gi + 1][0]["start"] if gi + 1 < len(scene_groups) else None
             group_end = group[-1]["end"] + 0.25
