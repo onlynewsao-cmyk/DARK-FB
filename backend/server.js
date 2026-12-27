@@ -338,7 +338,7 @@ const proxyToVideoGenerator = (req, res) => {
 // Ficheiros MP4 gerados ficam públicos por caminho imprevisível (o <video> do
 // navegador não envia o header Authorization); geração/estado exigem token.
 app.use('/api/video', (req, res) => {
-  const isPublicMedia = req.method === 'GET' && /^\/videos\/[A-Za-z0-9]+\.mp4$/.test(req.path);
+  const isPublicMedia = req.method === 'GET' && /^\/videos\/[A-Za-z0-9]+\.(mp4|srt)$/.test(req.path);
   if (isPublicMedia) {
     return proxyToVideoGenerator(req, res);
   }

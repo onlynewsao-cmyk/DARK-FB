@@ -293,6 +293,102 @@ def make_slide(scene, index, total, title, aspect, path):
     image.save(path, "PNG")
 
 
+def format_ts_ass(seconds):
+    h = int(seconds // 3600)
+    m = int((seconds % 3600) // 60)
+    s = seconds % 60
+    return f"{h}:{m:02d}:{s:05.2f}"
+
+
+def format_ts_srt(seconds):
+    h = int(seconds // 3600)
+    m = int((seconds % 3600) // 60)
+    s = int(seconds % 60)
+    ms = int(round((seconds - int(seconds)) * 1000))
+    return f"{h:02d}:{m:02d}:{s:02d},{ms:03d}"
+
+
+def group_words(words, max_words=5):
+    groups = []
+    current = []
+    for word in words:
+        current.append(word)
+        ends_punct = bool(re.search(r"[.!?;:]$", word["text"].strip()))
+        if len(current) >= max_words or ends_punct:
+            groups.append(current)
+            current = []
+    if current:
+        groups.append(current)
+    return groups
+
+
+def escape_ass(text):
+    return text.replace("\\", "\\\\").replace("{", "(").replace("}", ")")
+
+
+def build_ass(words, vertical):
+    width, height = (1080, 1920) if vertical else (1280, 720)
+    font_size = 66 if vertical else 40
+    outline = 5 if vertical else 4
+    margin_v = int(height * 0.135)
+    highlight = "&H0000FFFF"   # amarelo (BGR)
+    base = "&H00FFFFFF"        # branco
+
+    header = f"""[Script Info]
+ScriptType: v4.00+
+PlayResX: {width}
+PlayResY: {height}
+WrapStyle: 2
+ScaledBorderAndShadow: yes
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Caption,Liberation Sans,{font_size},{base},{highlight},&H00000000,&H64000000,-1,0,0,0,100,100,0,0,1,{outline},1,2,60,60,{margin_v},1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, Effect, Text
+"""
+    events = []
+    groups = group_words(words)
+    for gi, group in enumerate(groups):
+        following = groups[gi + 1][0]["start"] if gi + 1 < len(groups) else None
+        group_start = group[0]["start"]
+        group_end = group[-1]["end"] + 0.25
+        if following is not None:
+            group_end = min(group_end, following)
+        for i, word in enumerate(group):
+            start = max(group_start, word["start"])
+            end = group[i + 1]["start"] if i + 1 < len(group) else group_end
+            parts = []
+            for j, w in enumerate(group):
+                token = escape_ass(w["text"])
+                if j == i:
+                    token = f"{{\\c{highlight}&}}{token}{{\\c{base}&}}"
+                parts.append(token)
+            events.append(
+                f"Dialogue: 0,{format_ts_ass(start)},{format_ts_ass(end)},Caption,,0,0,0,{' '.join(parts)}"
+            )
+    return header + "\n".join(events) + "\n"
+
+
+async def collect_tts(text, voice_id, mp3_path):
+    """Gera narração + tempos de cada palavra (offset/duração em unidades de 100 ns)."""
+    communicate = edge_tts.Communicate(text, voice_id, rate=VOICE_RATE, boundary="WordBoundary")
+    audio = bytearray()
+    words = []
+    async for chunk in communicate.stream():
+        if chunk.get("type") == "audio":
+            audio += chunk["data"]
+        elif chunk.get("type") == "WordBoundary":
+            words.append({
+                "text": chunk.get("text", ""),
+                "start": chunk["offset"] / 1e7,
+                "end": (chunk["offset"] + chunk["duration"]) / 1e7,
+            })
+    Path(mp3_path).write_bytes(bytes(audio))
+    return words
+
+
 def zoompan_filter(index, width, height, frames, fps=30):
     """Movimento de câmera: alterna zoom-in, zoom-out e pan horizontal."""
     mode = index % 3
@@ -315,11 +411,19 @@ def zoompan_filter(index, width, height, frames, fps=30):
     )
 
 
-def build_segment_command(slide_path, wav_path, segment_path, scene_index, width, height, duration):
+AMBIENT_SETS = [
+    (73.416, 110.0, 146.832),   # D2 · A2 · D3
+    (61.735, 92.499, 138.591),  # B1 · F#2 · C#3
+]
+
+
+def build_segment_command(slide_path, wav_path, segment_path, scene_index, width, height, duration, ass_path=None):
     fps = 30
     frames = max(1, int(duration * fps))
     vf = zoompan_filter(scene_index, width, height, frames, fps)
     vf += f",fade=t=in:st=0:d=0.35,fade=t=out:st={max(0.0, duration - 0.35):.2f}:d=0.35"
+    if ass_path:
+        vf += f",ass='{ass_path}'"
 
     command = [
         FFMPEG, "-y",
@@ -327,12 +431,12 @@ def build_segment_command(slide_path, wav_path, segment_path, scene_index, width
         "-i", str(wav_path),
     ]
     audio_filter = "[1:a]aformat=sample_rates=24000:channel_layouts=mono[vox]"
-    amix_inputs = 1
     if AMBIENT_MUSIC:
+        f1, f2, f3 = AMBIENT_SETS[scene_index % len(AMBIENT_SETS)]
         command += [
-            "-f", "lavfi", "-i", f"sine=frequency=73.416:duration={duration:.3f}:sample_rate=24000",
-            "-f", "lavfi", "-i", f"sine=frequency=110.0:duration={duration:.3f}:sample_rate=24000",
-            "-f", "lavfi", "-i", f"sine=frequency=146.832:duration={duration:.3f}:sample_rate=24000",
+            "-f", "lavfi", "-i", f"sine=frequency={f1:.3f}:duration={duration:.3f}:sample_rate=24000",
+            "-f", "lavfi", "-i", f"sine=frequency={f2:.3f}:duration={duration:.3f}:sample_rate=24000",
+            "-f", "lavfi", "-i", f"sine=frequency={f3:.3f}:duration={duration:.3f}:sample_rate=24000",
         ]
         audio_filter += (
             ";[2:a]volume=0.045,lowpass=f=520[a1]"
@@ -341,10 +445,11 @@ def build_segment_command(slide_path, wav_path, segment_path, scene_index, width
             ";[a1][a2][a3]amix=inputs=3:normalize=0[amb]"
             ";[vox][amb]amix=inputs=2:duration=first:normalize=0[aout]"
         )
-        amix_inputs = 2
         audio_out = "[aout]"
     else:
         audio_out = "[vox]"
+    audio_filter += f";{audio_out}loudnorm=I=-16:TP=-1.5:LRA=11[af]"
+    audio_out = "[af]"
 
     command += [
         "-filter_complex", f"{audio_filter}",
@@ -367,23 +472,36 @@ async def process_job(job_id, title, script, voice_key, aspect):
     total = len(scenes)
     width, height = (1080, 1920) if aspect == "vertical" else (1280, 720)
     segments = []
+    srt_entries = []
+    cursor = 0.0
+    vertical = aspect == "vertical"
 
     for index, scene in enumerate(scenes):
         update_job(job_id, f"Gerando narração da cena {index + 1} de {total}", int(5 + 40 * index / total))
         mp3_path = job_dir / f"cena_{index:03d}.mp3"
         wav_path = job_dir / f"cena_{index:03d}.wav"
-        communicate = edge_tts.Communicate(scene, voice_id, rate=VOICE_RATE)
-        await communicate.save(str(mp3_path))
+        words = await collect_tts(scene, voice_id, mp3_path)
+        scene_groups = group_words(words)
+        for gi, group in enumerate(scene_groups):
+            following = scene_groups[gi + 1][0]["start"] if gi + 1 < len(scene_groups) else None
+            group_end = group[-1]["end"] + 0.25
+            if following is not None:
+                group_end = min(group_end, following)
+            srt_entries.append((group[0]["start"] + cursor, group_end + cursor,
+                                " ".join(w["text"] for w in group)))
+        ass_path = job_dir / f"legenda_{index:03d}.ass"
+        ass_path.write_text(build_ass(words, vertical), encoding="utf-8")
         run_command([FFMPEG, "-y", "-i", str(mp3_path), "-ac", "1", "-ar", "24000", str(wav_path)])
         with wave.open(str(wav_path), "rb") as wav_file:
             duration = max(1.2, wav_file.getnframes() / wav_file.getframerate())
+        cursor += duration
 
         update_job(job_id, f"Criando a cena {index + 1} de {total}", int(45 + 45 * index / total))
         slide_path = job_dir / f"cena_{index:03d}.png"
         make_slide(scene, index, total, title, aspect, slide_path)
 
         segment_path = job_dir / f"segmento_{index:03d}.mp4"
-        run_command(build_segment_command(slide_path, wav_path, segment_path, index, width, height, duration))
+        run_command(build_segment_command(slide_path, wav_path, segment_path, index, width, height, duration, ass_path))
         segments.append(segment_path)
         mp3_path.unlink(missing_ok=True)
 
@@ -395,7 +513,19 @@ async def process_job(job_id, title, script, voice_key, aspect):
         FFMPEG, "-y", "-f", "concat", "-safe", "0", "-i", str(concat_path),
         "-c", "copy", str(final_path),
     ])
-    update_job(job_id, "Pronto", 100, video_url=f"{VIDEO_URL_PREFIX}/{job_id}.mp4")
+    srt_path = OUTPUT_DIR / f"{job_id}.srt"
+    srt_path.write_text(
+        "".join(
+            f"{index}\n{format_ts_srt(start)} --> {format_ts_srt(end)}\n{text}\n\n"
+            for index, (start, end, text) in enumerate(srt_entries, start=1)
+        ),
+        encoding="utf-8",
+    )
+    update_job(
+        job_id, "Pronto", 100,
+        video_url=f"{VIDEO_URL_PREFIX}/{job_id}.mp4",
+        srt_url=f"{VIDEO_URL_PREFIX}/{job_id}.srt",
+    )
 
 
 def worker(job_id, title, script, voice_key, aspect):
@@ -445,6 +575,8 @@ def status(job_id):
 
 @app.route("/videos/<filename>")
 def video(filename):
+    if filename.endswith(".srt"):
+        return send_from_directory(OUTPUT_DIR, filename, mimetype="text/plain; charset=utf-8")
     return send_from_directory(OUTPUT_DIR, filename, mimetype="video/mp4")
 
 

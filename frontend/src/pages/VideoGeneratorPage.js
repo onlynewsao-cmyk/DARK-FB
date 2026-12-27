@@ -45,6 +45,7 @@ function VideoGeneratorPage() {
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState('');
   const [videoUrl, setVideoUrl] = useState('');
+  const [srtUrl, setSrtUrl] = useState('');
   const [externalStatus, setExternalStatus] = useState(null);
   const [externalLoading, setExternalLoading] = useState(false);
   const [externalResponse, setExternalResponse] = useState(null);
@@ -65,6 +66,7 @@ function VideoGeneratorPage() {
       setProgress(job.progress);
       if (job.progress === 100 && job.video_url) {
         setVideoUrl(absoluteUrl(job.video_url));
+        if (job.srt_url) setSrtUrl(absoluteUrl(job.srt_url));
         return;
       }
       if (job.progress < 0) throw new Error(job.error || 'Falha na geração.');
@@ -78,6 +80,7 @@ function VideoGeneratorPage() {
     setGenerating(true);
     setError('');
     setVideoUrl('');
+    setSrtUrl('');
     setProgress(0);
     setStatus('Enviando roteiro...');
     try {
@@ -184,6 +187,11 @@ function VideoGeneratorPage() {
           <h2>Vídeo pronto</h2>
           <video src={videoUrl} controls playsInline />
           <a href={videoUrl} download className="central-button primary"><Download size={18} /> Baixar MP4</a>
+          {srtUrl && (
+            <a href={srtUrl} download className="central-button secondary" style={{ marginLeft: 10 }}>
+              <Download size={18} /> Baixar legendas SRT
+            </a>
+          )}
         </div>
       )}
 
