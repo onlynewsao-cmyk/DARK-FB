@@ -1,9 +1,12 @@
 import asyncio
+import json
 import math
 import os
 import re
 import subprocess
 import threading
+import urllib.request
+import urllib.parse
 import uuid
 import wave
 from pathlib import Path
@@ -276,23 +279,26 @@ def make_slide(scene, index, total, title, aspect, path, reference_image=None, w
     image = add_vignette(image, 120)
 
     draw = ImageDraw.Draw(image, "RGBA")
-    margin = int(width * 0.075)
+    margin = int(width * 0.078)
     max_width = width - 2 * margin
     small = 23 if vertical else (30 if square else 17)
     body_size = 55 if vertical else (46 if square else 32)
     line_height = int(body_size * 1.28)
 
+    # Zona segura para o zoom da câmara (Ken Burns nunca corta a marca nem o rodapé)
+    brand_y = int(height * 0.082)
+
     # Barra superior: marca + contador
     brand_font = get_font(small, bold=True)
-    draw.ellipse((margin, margin + 4, margin + 12, margin + 16), fill=(34, 211, 238, 255))
-    draw_letterspaced(draw, (margin + 24, margin), BRAND_NAME, brand_font, (226, 232, 240, 235), spacing=7)
+    draw.ellipse((margin, brand_y + 4, margin + 12, brand_y + 16), fill=(34, 211, 238, 255))
+    draw_letterspaced(draw, (margin + 24, brand_y), BRAND_NAME, brand_font, (226, 232, 240, 235), spacing=7)
     counter = f"{index + 1:02d} / {total:02d}"
     counter_font = get_font(small, bold=True)
-    draw.text((width - margin - draw.textlength(counter, font=counter_font), margin),
+    draw.text((width - margin - draw.textlength(counter, font=counter_font), brand_y),
               counter, font=counter_font, fill=(148, 163, 184, 255))
 
     # Linha divisória fina
-    div_y = margin + (52 if vertical else (44 if square else 36))
+    div_y = brand_y + (52 if vertical else (44 if square else 36))
     draw.line((margin, div_y, width - margin, div_y), fill=(255, 255, 255, 36), width=2)
 
     # Kicker: título do vídeo em ciano
@@ -305,7 +311,7 @@ def make_slide(scene, index, total, title, aspect, path, reference_image=None, w
     content_h = kicker_h + bar_offset + len(body_lines) * line_height
 
     # Centrar verticalmente o bloco, reservando a zona das legendas
-    bar_y = height - int(height * (0.075 if vertical else 0.10))
+    bar_y = height - int(height * 0.125)
     top_limit = div_y + 10
     bottom_limit = bar_y - int(height * 0.035)
     if caption_zone == "center":
@@ -392,6 +398,7 @@ CAPTION_COLORS = {
     "pink": "&H00FF00FF",
 }
 CAPTION_SIZE = {"P": 0.8, "M": 1.0, "G": 1.3}
+CAPTION_STYLES = ("destaque", "pop", "caixa", "neon", "minimo")
 
 
 def build_ass(words, cfg):
@@ -400,6 +407,9 @@ def build_ass(words, cfg):
     vertical = height > width
     square = width == height
     base_font = 66 if vertical else (54 if square else 40)
+    style = cfg.get("style", "destaque")
+    if style not in CAPTION_STYLES:
+        style = "destaque"
     font_size = int(base_font * CAPTION_SIZE.get(cfg.get("size"), 1.0))
     outline = 5 if vertical else 4
     position = cfg.get("position", "bottom")
@@ -412,6 +422,14 @@ def build_ass(words, cfg):
     highlight = CAPTION_COLORS.get(cfg.get("color", "yellow"), CAPTION_COLORS["yellow"])
     base = "&H00FFFFFF"
 
+    # Estilo "caixa": BorderStyle=3 desenha uma caixa opaca atrás do texto
+    if style == "caixa":
+        border_style, box_alpha, box_outline = 3, "&H82000000", 5
+    else:
+        border_style, box_alpha, box_outline = 1, "&H64000000", outline
+    if style == "minimo":
+        box_outline = 3
+
     header = f"""[Script Info]
 ScriptType: v4.00+
 PlayResX: {width}
@@ -421,11 +439,35 @@ ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Caption,Liberation Sans,{font_size},{base},{highlight},&H00000000,&H64000000,-1,0,0,0,100,100,0,0,1,{outline},1,{alignment},60,60,{margin_v},1
+Style: Caption,Liberation Sans,{font_size},{base},{highlight},&H00000000,{box_alpha},-1,0,0,0,100,100,0,0,{border_style},{box_outline},1,{alignment},60,60,{margin_v},1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, Effect, Text
 """
+
+    def token_for(j, i, word_text):
+        token = escape_ass(word_text)
+        is_active = j == i
+        if style == "destaque" or style == "caixa":
+            if is_active:
+                return f"{{\\c{highlight}&}}{token}{{\\c{base}&}}"
+            return token
+        if style == "pop":
+            if is_active:
+                return (
+                    f"{{\\c{highlight}&\\fscx78\\fscy78"
+                    f"\\t(0,120,\\fscx132\\fscy132)"
+                    f"\\t(120,250,\\fscx100\\fscy100)}}{token}"
+                    f"{{\\c{base}&\\fscx100\\fscy100}}"
+                )
+            return f"{{\\fscx100\\fscy100}}{token}"
+        if style == "neon":
+            if is_active:
+                return f"{{\\bord4\\blur7\\c{highlight}&}}{token}{{\\c{base}&\\blur0\\bord{outline}}}"
+            return token
+        # minimo: sem destaque, branco puro
+        return token
+
     events = []
     groups = group_words(words)
     for gi, group in enumerate(groups):
@@ -437,12 +479,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, Effect, Text
         for i, word in enumerate(group):
             start = max(group_start, word["start"])
             end = group[i + 1]["start"] if i + 1 < len(group) else group_end
-            parts = []
-            for j, w in enumerate(group):
-                token = escape_ass(w["text"])
-                if j == i:
-                    token = f"{{\\c{highlight}&}}{token}{{\\c{base}&}}"
-                parts.append(token)
+            parts = [token_for(j, i, w["text"]) for j, w in enumerate(group)]
             events.append(
                 f"Dialogue: 0,{format_ts_ass(start)},{format_ts_ass(end)},Caption,,0,0,0,{' '.join(parts)}"
             )
@@ -467,20 +504,32 @@ async def collect_tts(text, voice_id, mp3_path, rate="+6%", pitch="+0Hz", volume
     return words
 
 
-def zoompan_filter(index, width, height, frames, fps=30):
-    """Movimento de câmera: alterna zoom-in, zoom-out e pan horizontal."""
-    mode = index % 3
-    if mode == 0:  # zoom in suave
-        z = "min(1.14,1.0+0.00042*on)"
+def zoompan_filter(index, width, height, frames, fps=30, motion="cinematic"):
+    """Movimento de câmara sincronizado: cada cena arranca e termina com a
+    moldura em z=1.0, o que mantém a marca/rodapé alinhados nos cortes e
+    deixa qualquer transição (xfade) limpa.
+
+    Modos:
+      - cinematic: respiração de zoom suave (+/-8%) alternando com pan lateral
+      - dynamic: respiração forte de zoom (+/-16%) alternando com pan lateral
+      - none: sem movimento
+    """
+    if motion == "none":
+        return f"scale={width}:{height}:flags=lanczos,format=yuv420p"
+    if motion == "dynamic":
+        amplitude, pan_z = "0.16", "1.17"
+    else:  # cinematic
+        amplitude, pan_z = "0.09", "1.10"
+
+    if index % 2 == 0:
+        # respiração: z = 1 + A*sin(pi * on/frames) — começa e termina em 1.0
+        z = f"1.0001+{amplitude}*sin(3.14159*on/{frames})"
         x = "iw/2-(iw/zoom/2)"
         y = "ih/2-(ih/zoom/2)"
-    elif mode == 1:  # zoom out
-        z = "max(1.0,1.14-0.00042*on)"
-        x = "iw/2-(iw/zoom/2)"
-        y = "ih/2-(ih/zoom/2)"
-    else:  # pan lateral com leve zoom
-        z = "1.16"
-        x = f"(iw-iw/zoom)*min(on/{frames},1)"
+    else:
+        # pan de ida e volta com zoom constante: x = 0..max..0
+        z = pan_z
+        x = f"(iw-iw/zoom)*(0.5-0.5*cos(6.28318*on/{frames}))"
         y = "ih/2-(ih/zoom/2)"
     return (
         f"scale={width * 2}:{height * 2}:flags=lanczos,"
@@ -496,11 +545,12 @@ AMBIENT_SETS = [
 
 
 def build_segment_command(slide_path, wav_path, segment_path, scene_index, width, height, duration,
-                           ass_path=None, music="ambient", music_file_path=None):
+                           ass_path=None, music="ambient", music_file_path=None, motion="cinematic", cut="fade"):
     fps = 30
     frames = max(1, int(duration * fps))
-    vf = zoompan_filter(scene_index, width, height, frames, fps)
-    vf += f",fade=t=in:st=0:d=0.35,fade=t=out:st={max(0.0, duration - 0.35):.2f}:d=0.35"
+    vf = zoompan_filter(scene_index, width, height, frames, fps, motion)
+    if cut == "fade":
+        vf += f",fade=t=in:st=0:d=0.35,fade=t=out:st={max(0.0, duration - 0.35):.2f}:d=0.35"
     if ass_path:
         vf += f",ass='{ass_path}'"
 
@@ -551,6 +601,49 @@ def build_segment_command(slide_path, wav_path, segment_path, scene_index, width
     return command
 
 
+XFADE_TRANSITIONS = ("fade", "fadeblack", "slideleft", "circleopen", "wipeleft")
+XFADE_DURATION = 0.45
+
+
+def build_xfade_command(segments, durations, final_path, transition):
+    """Encadeia as cenas com transições xfade (vídeo) + acrossfade (áudio)."""
+    if transition not in XFADE_TRANSITIONS:
+        transition = "fade"
+    t = XFADE_DURATION
+    inputs = []
+    for seg in segments:
+        inputs += ["-i", str(seg)]
+
+    filters = []
+    n = len(segments)
+    prev_v = "[0:v]"
+    prev_a = "[0:a]"
+    elapsed = durations[0]
+    for i in range(1, n):
+        out_v = f"[v{i}]"
+        out_a = f"[a{i}]"
+        offset = max(0.0, elapsed - t)
+        filters.append(
+            f"{prev_v}[{i}:v]xfade=transition={transition}:duration={t}:offset={offset:.3f}{out_v}"
+        )
+        filters.append(
+            f"{prev_a}[{i}:a]acrossfade=d={t}:c1=tri:c2=tri{out_a}"
+        )
+        prev_v, prev_a = out_v, out_a
+        elapsed += durations[i] - t
+
+    command = [
+        FFMPEG, "-y", *inputs,
+        "-filter_complex", ";".join(filters),
+        "-map", prev_v, "-map", prev_a,
+        "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
+        "-c:a", "aac", "-b:a", "192k",
+        "-pix_fmt", "yuv420p", "-r", "30",
+        str(final_path),
+    ]
+    return command
+
+
 async def process_job(job_id, title, script, voice_key, aspect, options):
     width, height, max_chars = ASPECTS.get(aspect, ASPECTS["vertical"])
     scenes = split_scenes(script, max_chars)
@@ -559,6 +652,7 @@ async def process_job(job_id, title, script, voice_key, aspect, options):
     job_dir.mkdir(parents=True, exist_ok=True)
     total = len(scenes)
     segments = []
+    segment_durations = []
     srt_entries = []
     cursor = 0.0
     vertical = height > width
@@ -567,11 +661,14 @@ async def process_job(job_id, title, script, voice_key, aspect, options):
     music_file_path = options.get("music_file_path")
     watermark = options.get("watermark", True)
     captions_on = options.get("captions", True)
+    motion = options.get("motion", "cinematic")
+    transition = options.get("transition", "none")
     ass_cfg = {
         "aspect": aspect,
         "color": options.get("caption_color", "yellow"),
         "size": options.get("caption_size", "M"),
         "position": options.get("caption_position", "bottom"),
+        "style": options.get("caption_style", "destaque"),
     }
 
     for index, scene in enumerate(scenes):
@@ -606,19 +703,24 @@ async def process_job(job_id, title, script, voice_key, aspect, options):
                    reference_image=reference_image, watermark=watermark, caption_zone=caption_zone)
 
         segment_path = job_dir / f"segmento_{index:03d}.mp4"
+        cut = "fade" if transition == "none" else "cut"
         run_command(build_segment_command(slide_path, wav_path, segment_path, index, width, height,
-                                          duration, ass_path, music, music_file_path))
+                                          duration, ass_path, music, music_file_path, motion, cut))
         segments.append(segment_path)
+        segment_durations.append(duration)
         mp3_path.unlink(missing_ok=True)
 
     update_job(job_id, "Juntando todas as cenas...", 96)
-    concat_path = job_dir / "concat.txt"
-    concat_path.write_text("".join(f"file '{segment}'\n" for segment in segments), encoding="utf-8")
     final_path = OUTPUT_DIR / f"{job_id}.mp4"
-    run_command([
-        FFMPEG, "-y", "-f", "concat", "-safe", "0", "-i", str(concat_path),
-        "-c", "copy", str(final_path),
-    ])
+    if transition == "none" or len(segments) < 2:
+        concat_path = job_dir / "concat.txt"
+        concat_path.write_text("".join(f"file '{segment}'\n" for segment in segments), encoding="utf-8")
+        run_command([
+            FFMPEG, "-y", "-f", "concat", "-safe", "0", "-i", str(concat_path),
+            "-c", "copy", str(final_path),
+        ])
+    else:
+        run_command(build_xfade_command(segments, segment_durations, final_path, transition))
     srt_path = OUTPUT_DIR / f"{job_id}.srt"
     srt_path.write_text(
         "".join(
@@ -692,6 +794,9 @@ def generate():
         "caption_color": data.get("caption_color") if data.get("caption_color") in CAPTION_COLORS else "yellow",
         "caption_size": data.get("caption_size") if data.get("caption_size") in CAPTION_SIZE else "M",
         "caption_position": data.get("caption_position") if data.get("caption_position") in ("bottom", "center", "top") else "bottom",
+        "caption_style": data.get("caption_style") if data.get("caption_style") in CAPTION_STYLES else "destaque",
+        "motion": data.get("motion") if data.get("motion") in ("cinematic", "dynamic", "none") else "cinematic",
+        "transition": data.get("transition") if data.get("transition") in ("none",) + XFADE_TRANSITIONS else "none",
         "reference_image_path": valid_upload(reference_name, "image") if background == "image" else None,
         "music": music,
         "music_file_path": valid_upload(music_file_name, "audio") if music == "file" else None,
@@ -753,6 +858,70 @@ def voice_preview():
 
     out = asyncio.run(_make())
     return jsonify({"preview_url": f"{VIDEO_URL_PREFIX}/{out.name}"})
+
+
+# ===== Pesquisa e download de imagens (Wikimedia Commons, licenças CC/DP) =====
+WM_COMMONS_API = "https://commons.wikimedia.org/w/api.php"
+WM_UPLOAD_PREFIX = "https://upload.wikimedia.org/"
+WM_UA = "CentralDark/2.0 (faceless studio; contact: admin@centraldark.local)"
+
+
+def wm_strip_html(text):
+    clean = re.sub(r"<[^>]+>", " ", text or "")
+    clean = re.sub(r"\s+", " ", clean).strip()
+    # alguns registos trazem o mesmo autor repetido (ex.: "Unknown author Unknown author")
+    words = clean.split(" ")
+    for size in range(1, len(words) // 2 + 1):
+        chunks = [" ".join(words[i:i + size]) for i in range(0, len(words), size)]
+        if len(set(chunks)) == 1:
+            clean = chunks[0]
+            break
+    return clean or "Desconhecido"
+
+
+def search_commons_images(query, limit=12):
+    params = {
+        "action": "query",
+        "generator": "search",
+        "gsrsearch": query,
+        "gsrnamespace": "6",          # ficheiros
+        "gsrlimit": str(max(1, min(limit, 20))),
+        "prop": "imageinfo",
+        "iiprop": "url|size|extmetadata|mime",
+        "iiurlwidth": "480",
+        "format": "json",
+    }
+    url = WM_COMMONS_API + "?" + urllib.parse.urlencode(params)
+    req = urllib.request.Request(url, headers={"User-Agent": WM_UA})
+    with urllib.request.urlopen(req, timeout=20) as resp:
+        payload = json.load(resp)
+    results = []
+    for page in (payload.get("query", {}).get("pages", {}) or {}).values():
+        info_list = page.get("imageinfo") or []
+        if not info_list:
+            continue
+        info = info_list[0]
+        mime = info.get("mime", "")
+        if mime not in ("image/jpeg", "image/png"):
+            continue
+        if int(info.get("width") or 0) < 640:
+            continue
+        meta = info.get("extmetadata", {}) or {}
+        license_name = wm_strip_html((meta.get("LicenseShortName") or {}).get("value", ""))
+        artist = wm_strip_html((meta.get("Artist") or {}).get("value", "")) or "Autor desconhecido"
+        title = wm_strip_html(page.get("title", "")).replace("File:", "", 1)
+        results.append({
+            "title": title[:140],
+            "url": info.get("url"),
+            "thumb": info.get("thumburl") or info.get("url"),
+            "width": info.get("width"),
+            "height": info.get("height"),
+            "author": artist[:120],
+            "license": license_name[:60] or "Ver página",
+            "license_url": (meta.get("LicenseUrl") or {}).get("value", ""),
+            "descriptionurl": info.get("descriptionurl", ""),
+        })
+    return results
 
 
 # ===== Roteiros automáticos (modelos locais, determinísticos) =====
@@ -921,6 +1090,57 @@ def auto_script():
         # 'surpreenda' ou valor desconhecido: sorteia um dos modelos
         structure = AUTO_STRUCTURES[uuid.uuid4().int % len(AUTO_STRUCTURES)]
     return jsonify(build_auto_script(topic, structure))
+
+
+@app.route("/images/search")
+def images_search():
+    query = (request.args.get("q") or "").strip()[:80]
+    if len(query) < 2:
+        return jsonify({"error": "Escreva pelo menos 2 letras para pesquisar."}), 400
+    try:
+        results = search_commons_images(query, limit=12)
+    except Exception as exc:
+        app.logger.warning("image search failed: %s", exc)
+        return jsonify({"error": "Pesquisa indisponível agora. Tente novamente."}), 502
+    return jsonify({"query": query, "results": results})
+
+
+@app.route("/images/download", methods=["POST"])
+def images_download():
+    data = request.get_json(silent=True) or {}
+    url = (data.get("url") or "").strip()
+    if not url.startswith(WM_UPLOAD_PREFIX):
+        return jsonify({"error": "Só aceitamos imagens do Wikimedia Commons (upload.wikimedia.org)."}), 400
+    suffix = Path(urllib.parse.urlparse(url).path).suffix.lower()
+    if suffix not in {".jpg", ".jpeg", ".png"}:
+        suffix = ".jpg"
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": WM_UA})
+        with urllib.request.urlopen(req, timeout=40) as resp:
+            content_type = (resp.headers.get("Content-Type") or "").lower()
+            if not content_type.startswith("image/"):
+                return jsonify({"error": "O ficheiro remoto não é uma imagem."}), 400
+            chunks, total = [], 0
+            while True:
+                chunk = resp.read(1 << 16)
+                if not chunk:
+                    break
+                total += len(chunk)
+                if total > 32 * 1024 * 1024:
+                    return jsonify({"error": "A imagem excede 32 MB."}), 400
+                chunks.append(chunk)
+        name = f"{uuid.uuid4().hex[:12]}{suffix}"
+        (UPLOAD_DIR / name).write_bytes(b"".join(chunks))
+    except Exception as exc:
+        app.logger.warning("image download failed: %s", exc)
+        return jsonify({"error": "Não foi possível descarregar a imagem. Tente outra."}), 502
+    attribution = {
+        "author": (data.get("author") or "")[:120],
+        "license": (data.get("license") or "")[:60],
+        "title": (data.get("title") or "")[:140],
+        "descriptionurl": (data.get("descriptionurl") or "")[:300],
+    }
+    return jsonify({"file": name, "kind": "image", "size": total, "attribution": attribution})
 
 
 @app.route("/status/<job_id>")

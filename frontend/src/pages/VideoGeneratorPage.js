@@ -66,6 +66,29 @@ const QUOTE_PALETTES = [
   { value: 5, label: 'Púrpura real', css: 'linear-gradient(135deg,#1e1038,#4c1d95)' },
 ];
 
+const CAPTION_STYLES = [
+  { value: 'destaque', label: 'Destaque' },
+  { value: 'pop', label: 'Pop' },
+  { value: 'caixa', label: 'Caixa' },
+  { value: 'neon', label: 'Neon' },
+  { value: 'minimo', label: 'Mínimo' },
+];
+
+const MOTION_OPTIONS = [
+  { value: 'cinematic', label: 'Cinematográfico' },
+  { value: 'dynamic', label: 'Dinâmico' },
+  { value: 'none', label: 'Estático' },
+];
+
+const TRANSITION_OPTIONS = [
+  { value: 'fade', label: 'Dissolvência' },
+  { value: 'fadeblack', label: 'Fade negro' },
+  { value: 'slideleft', label: 'Slide' },
+  { value: 'circleopen', label: 'Círculo' },
+  { value: 'wipeleft', label: 'Wipe' },
+  { value: 'none', label: 'Corte seco' },
+];
+
 const ASPECT_OPTIONS = [
   { value: 'vertical', label: '9:16', hint: 'Shorts · Reels · TikTok', icon: Smartphone },
   { value: 'horizontal', label: '16:9', hint: 'YouTube · Facebook', icon: Monitor },
@@ -136,6 +159,18 @@ function VideoGeneratorPage() {
   const [captionColor, setCaptionColor] = useState('yellow');
   const [captionSize, setCaptionSize] = useState('M');
   const [captionPosition, setCaptionPosition] = useState('bottom');
+  const [captionStyle, setCaptionStyle] = useState('destaque');
+
+  // Movimento & transição
+  const [motion, setMotion] = useState('cinematic');
+  const [transition, setTransition] = useState('fade');
+
+  // Imagens web (Wikimedia Commons — CC/DP, grátis)
+  const [imageQuery, setImageQuery] = useState('money finance');
+  const [imageResults, setImageResults] = useState([]);
+  const [imageSearching, setImageSearching] = useState(false);
+  const [imageAttribution, setImageAttribution] = useState(null);
+  const [downloadingImage, setDownloadingImage] = useState('');
 
   // Formato e fundo
   const [aspect, setAspect] = useState('vertical');
@@ -226,6 +261,9 @@ function VideoGeneratorPage() {
     caption_color: captionColor,
     caption_size: captionSize,
     caption_position: captionPosition,
+    caption_style: captionStyle,
+    motion,
+    transition,
     background,
     reference_image: background === 'image' ? referenceImage?.file || null : null,
     watermark,
@@ -378,6 +416,49 @@ function VideoGeneratorPage() {
     }
   };
 
+  const searchImages = async () => {
+    const q = imageQuery.trim();
+    if (q.length < 2) {
+      setError('Escreva pelo menos 2 letras para pesquisar.');
+      return;
+    }
+    setImageSearching(true);
+    setError('');
+    try {
+      const response = await axios.get('/video/images/search', { params: { q } });
+      const results = response.data.results || [];
+      setImageResults(results);
+      if (results.length === 0) {
+        setError('Sem resultados — tente outras palavras (ex.: money, business, finance, chart).');
+      }
+    } catch (err) {
+      setError(err.response?.data?.error || 'Pesquisa indisponível agora — tente novamente.');
+    } finally {
+      setImageSearching(false);
+    }
+  };
+
+  const useImageAsBackground = async (img) => {
+    setDownloadingImage(img.url);
+    setError('');
+    try {
+      const response = await axios.post('/video/images/download', {
+        url: img.url,
+        author: img.author,
+        license: img.license,
+        title: img.title,
+        descriptionurl: img.descriptionurl,
+      });
+      setReferenceImage({ file: response.data.file, kind: 'image', name: img.title, preview: img.thumb });
+      setImageAttribution(response.data.attribution);
+      setBackground('image');
+    } catch (err) {
+      setError(err.response?.data?.error || 'Falha ao baixar a imagem.');
+    } finally {
+      setDownloadingImage('');
+    }
+  };
+
   const modeTabs = [
     { value: 'video', label: 'Vídeo narrado', icon: Clapperboard },
     { value: 'quote', label: 'Cartão quote', icon: ImageIcon },
@@ -396,7 +477,11 @@ function VideoGeneratorPage() {
     { label: 'Formato', value: ASPECT_OPTIONS.find((a) => a.value === aspect)?.label || '—' },
     { label: 'Voz', value: `${VOICE_OPTIONS.find((v) => v.value === voice)?.label} · ritmo ${voiceRate >= 0 ? '+' : ''}${voiceRate}%` },
     { label: 'Legendas', value: captions ? `Sim · ${CAPTION_COLORS.find((c) => c.value === captionColor)?.label} · ${captionSize} · ${captionPosition === 'bottom' ? 'em baixo' : captionPosition === 'center' ? 'ao centro' : 'em cima'}` : 'Não' },
+    ...(captions ? [{ label: 'Estilo', value: CAPTION_STYLES.find((c) => c.value === captionStyle)?.label }] : []),
     { label: 'Fundo', value: background === 'image' ? (referenceImage ? `Imagem · ${referenceImage.name.slice(0, 18)}` : 'Imagem (falta)') : 'Cinematográfico' },
+    ...(background === 'image' && imageAttribution ? [{ label: 'Créditos', value: `${(imageAttribution.author || '').slice(0, 26)} · ${imageAttribution.license}` }] : []),
+    { label: 'Movimento', value: MOTION_OPTIONS.find((m) => m.value === motion)?.label },
+    { label: 'Transição', value: TRANSITION_OPTIONS.find((t) => t.value === transition)?.label },
     { label: 'Música', value: music === 'ambient' ? 'Pad sintetizado' : music === 'file' ? (musicFile?.name?.slice(0, 22) || 'Ficheiro') : 'Sem música' },
     { label: 'Custo', value: '0,00 € — 100% local' },
   ];
@@ -610,6 +695,8 @@ function VideoGeneratorPage() {
                     <Seg size="sm" value={captionSize} onChange={setCaptionSize} options={[{ value: 'P', label: 'Pequeno' }, { value: 'M', label: 'Médio' }, { value: 'G', label: 'Grande' }]} />
                     <label>Posição</label>
                     <Seg size="sm" value={captionPosition} onChange={setCaptionPosition} options={[{ value: 'top', label: 'Topo' }, { value: 'center', label: 'Meio' }, { value: 'bottom', label: 'Baixo' }]} />
+                    <label>Estilo da legenda</label>
+                    <Seg size="sm" value={captionStyle} onChange={setCaptionStyle} options={CAPTION_STYLES} />
                   </div>
                 </section>
               )}
@@ -639,7 +726,7 @@ function VideoGeneratorPage() {
                           <div>
                             <strong>{referenceImage.name}</strong>
                             <span>Será escurecida para o texto ficar legível.</span>
-                            <button type="button" className="vg-mini-btn danger" onClick={() => setReferenceImage(null)}><X size={13} /> Remover</button>
+                            <button type="button" className="vg-mini-btn danger" onClick={() => { setReferenceImage(null); setImageAttribution(null); }}><X size={13} /> Remover</button>
                           </div>
                         </div>
                       ) : (
@@ -654,6 +741,67 @@ function VideoGeneratorPage() {
                   )}
 
                   <Toggle checked={watermark} onChange={setWatermark} label="Marca Central Dark" hint="Barra de progresso, rodapé e @centraldark no vídeo" />
+                </section>
+              )}
+
+              {/* ===== Imagens de fundo (web) ===== */}
+              {advanced && (
+                <section className="vg-section">
+                  <div className="vg-section-head">
+                    <div className="vg-section-icon"><ImagePlus size={20} /></div>
+                    <div>
+                      <h2>Imagens de fundo (web)</h2>
+                      <p>Pesquise no Wikimedia Commons — imagens com licença CC ou domínio público, grátis e com crédito visível no estúdio.</p>
+                    </div>
+                  </div>
+                  <div className="vg-image-search-row">
+                    <input className="central-input" value={imageQuery} onChange={(e) => setImageQuery(e.target.value)}
+                      onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); searchImages(); } }}
+                      placeholder="ex.: money, business, finance, chart…" aria-label="Pesquisar imagem" />
+                    <button type="button" className="central-button secondary" onClick={searchImages} disabled={imageSearching}>
+                      {imageSearching ? <span className="vg-spinner dark" /> : <Wand2 size={15} />} Buscar
+                    </button>
+                  </div>
+                  {imageResults.length > 0 && (
+                    <div className="vg-image-grid">
+                      {imageResults.map((img) => (
+                        <figure key={img.url} className="vg-image-card">
+                          <img src={img.thumb} alt={img.title} loading="lazy" />
+                          <figcaption>
+                            <strong>{img.license}</strong>
+                            <span>{img.author}</span>
+                          </figcaption>
+                          <button type="button" className="vg-image-use" onClick={() => useImageAsBackground(img)} disabled={downloadingImage === img.url}>
+                            {downloadingImage === img.url ? 'A baixar…' : 'Usar como fundo'}
+                          </button>
+                        </figure>
+                      ))}
+                    </div>
+                  )}
+                  {imageAttribution && (
+                    <div className="vg-image-credit">
+                      <Info size={14} /> Crédito: {imageAttribution.author} · {imageAttribution.license} ·{' '}
+                      <a href={imageAttribution.descriptionurl || 'https://commons.wikimedia.org'} target="_blank" rel="noreferrer">Wikimedia Commons</a>.
+                      Verifique a licença de cada imagem antes de publicar.
+                    </div>
+                  )}
+                </section>
+              )}
+
+              {/* ===== Movimento & transição ===== */}
+              {advanced && (
+                <section className="vg-section">
+                  <div className="vg-section-head">
+                    <div className="vg-section-icon"><Clapperboard size={20} /></div>
+                    <div>
+                      <h2>Movimento & transição</h2>
+                      <p>Ken Burns sincronizado cena a cena (arranca e termina em z = 1.0) — e transições animadas entre cortes.</p>
+                    </div>
+                  </div>
+                  <label>Movimento de câmara</label>
+                  <Seg value={motion} onChange={setMotion} options={MOTION_OPTIONS} />
+                  <label>Transição entre cenas</label>
+                  <Seg size="sm" value={transition} onChange={setTransition} options={TRANSITION_OPTIONS} />
                 </section>
               )}
 

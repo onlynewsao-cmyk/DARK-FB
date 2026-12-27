@@ -592,3 +592,47 @@ body {
   background-size: 180% 100%;
   animation: vgCtaFlow 6s ease infinite;
 }
+
+/* ===== Imagens de fundo (Wikimedia Commons) ===== */
+.vg-image-search-row { display: flex; gap: 10px; }
+.vg-image-search-row .central-input { flex: 1; }
+.vg-image-search-row .central-button { white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
+.vg-image-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+  max-height: 300px;
+  overflow-y: auto;
+  padding: 2px;
+}
+.vg-image-card {
+  margin: 0;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 12px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.03);
+  display: flex;
+  flex-direction: column;
+  transition: border-color .2s ease, transform .2s ease;
+}
+.vg-image-card:hover { border-color: rgba(139, 92, 246, 0.5); transform: translateY(-2px); }
+.vg-image-card img { width: 100%; height: 84px; object-fit: cover; display: block; background: #0b1020; }
+.vg-image-card figcaption { display: flex; flex-direction: column; gap: 2px; padding: 6px 8px; font-size: 10px; color: #94a3b8; }
+.vg-image-card figcaption strong { color: #e2e8f0; font-size: 10px; }
+.vg-image-card figcaption span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vg-image-use {
+  font-size: 10px; font-weight: 700; letter-spacing: .04em;
+  padding: 6px; margin: 0 6px 6px; border-radius: 8px; cursor: pointer;
+  border: 1px solid rgba(34, 211, 238, 0.4); color: #67e8f9; background: rgba(34, 211, 238, 0.08);
+  transition: background .2s ease;
+}
+.vg-image-use:hover { background: rgba(34, 211, 238, 0.18); }
+.vg-image-use:disabled { opacity: .6; cursor: default; }
+.vg-image-credit {
+  margin-top: 10px; font-size: 11px; color: #a5b4fc; line-height: 1.6;
+  background: rgba(99, 102, 241, 0.10); border: 1px solid rgba(99, 102, 241, 0.32);
+  border-radius: 10px; padding: 8px 10px; display: flex; gap: 8px; align-items: flex-start;
+}
+.vg-image-credit svg { flex-shrink: 0; margin-top: 2px; }
+.vg-image-credit a { color: #c4b5fd; text-decoration: underline; }
