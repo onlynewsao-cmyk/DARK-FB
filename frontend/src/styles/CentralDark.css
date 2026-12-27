@@ -636,3 +636,19 @@ body {
 }
 .vg-image-credit svg { flex-shrink: 0; margin-top: 2px; }
 .vg-image-credit a { color: #c4b5fd; text-decoration: underline; }
+
+/* ===== Gerar imagem por IA ===== */
+.vg-ai-area { min-height: 84px; }
+.vg-ai-result {
+  display: flex; gap: 14px; margin-top: 12px; align-items: stretch;
+  border: 1px solid rgba(139, 92, 246, 0.35); border-radius: 14px; padding: 12px;
+  background: linear-gradient(160deg, rgba(139, 92, 246, 0.14), rgba(34, 211, 238, 0.06));
+}
+.vg-ai-result img {
+  width: 118px; height: 210px; object-fit: cover; border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14); display: block; background: #0b1020;
+}
+.vg-ai-meta { display: flex; flex-direction: column; gap: 8px; justify-content: center; align-items: flex-start; }
+.vg-ai-meta strong { color: #f1f5f9; font-size: 14px; }
+.vg-ai-meta span { color: #94a3b8; font-size: 11px; }
+.vg-ai-meta .central-button { font-size: 12px; padding: 8px 12px; display: inline-flex; align-items: center; gap: 6px; }

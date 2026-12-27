@@ -89,6 +89,15 @@ const TRANSITION_OPTIONS = [
   { value: 'none', label: 'Corte seco' },
 ];
 
+const AI_STYLES = [
+  { value: 'cinematic', label: 'Cinematic' },
+  { value: 'anime', label: 'Anime' },
+  { value: 'cartoon', label: 'Cartoon' },
+  { value: '3d', label: '3D' },
+  { value: 'painting', label: 'Pintura' },
+  { value: 'neon', label: 'Neon' },
+];
+
 const ASPECT_OPTIONS = [
   { value: 'vertical', label: '9:16', hint: 'Shorts · Reels · TikTok', icon: Smartphone },
   { value: 'horizontal', label: '16:9', hint: 'YouTube · Facebook', icon: Monitor },
@@ -171,6 +180,12 @@ function VideoGeneratorPage() {
   const [imageSearching, setImageSearching] = useState(false);
   const [imageAttribution, setImageAttribution] = useState(null);
   const [downloadingImage, setDownloadingImage] = useState('');
+
+  // Imagem por IA (pollinations.ai — grátis, ~1 imagem/45s)
+  const [aiPrompt, setAiPrompt] = useState('um guerreiro encapuzado diante de um templo grego sob a tempestade, relâmpago ao fundo');
+  const [aiStyle, setAiStyle] = useState('cinematic');
+  const [aiGenerating, setAiGenerating] = useState(false);
+  const [aiResult, setAiResult] = useState(null);
 
   // Formato e fundo
   const [aspect, setAspect] = useState('vertical');
@@ -457,6 +472,45 @@ function VideoGeneratorPage() {
     } finally {
       setDownloadingImage('');
     }
+  };
+
+  const generateAiImage = async () => {
+    const prompt = aiPrompt.trim();
+    if (prompt.length < 4) {
+      setError('Descreva a imagem com pelo menos 4 letras.');
+      return;
+    }
+    setAiGenerating(true);
+    setError('');
+    try {
+      const response = await axios.post('/video/images/generate', {
+        prompt,
+        style: aiStyle,
+        aspect,   // respeita o formato escolhido (9:16, 16:9, 1:1)
+      });
+      setAiResult(response.data);
+    } catch (err) {
+      setError(err.response?.data?.error || 'Não foi possível gerar agora — o plano gratuito permite ~1 imagem a cada 45 segundos.');
+    } finally {
+      setAiGenerating(false);
+    }
+  };
+
+  const useAiImageAsBackground = () => {
+    if (!aiResult) return;
+    setReferenceImage({
+      file: aiResult.file,
+      kind: 'image',
+      name: `IA · ${aiPrompt.trim().slice(0, 30)}`,
+      preview: aiResult.preview,
+    });
+    setImageAttribution({
+      author: 'Imagem gerada por IA · pollinations.ai',
+      license: 'plano gratuito (não exclusivo)',
+      title: aiPrompt.trim().slice(0, 80),
+      descriptionurl: 'https://pollinations.ai',
+    });
+    setBackground('image');
   };
 
   const modeTabs = [
@@ -783,6 +837,45 @@ function VideoGeneratorPage() {
                       <Info size={14} /> Crédito: {imageAttribution.author} · {imageAttribution.license} ·{' '}
                       <a href={imageAttribution.descriptionurl || 'https://commons.wikimedia.org'} target="_blank" rel="noreferrer">Wikimedia Commons</a>.
                       Verifique a licença de cada imagem antes de publicar.
+                    </div>
+                  )}
+                </section>
+              )}
+
+              {/* ===== Gerar imagem por IA ===== */}
+              {advanced && (
+                <section className="vg-section vg-ai">
+                  <div className="vg-section-head">
+                    <div className="vg-section-icon vg-auto-icon"><Sparkles size={20} /></div>
+                    <div>
+                      <h2>Gerar imagem por IA</h2>
+                      <p>Descreva a cena e escolha o estilo — a imagem fica pronta para ser o fundo do vídeo. Grátis (pollinations.ai): ~1 imagem a cada 45 segundos.</p>
+                    </div>
+                    <span className="vg-badge free">GRÁTIS</span>
+                  </div>
+                  <label htmlFor="vg-ai-prompt">Descrição da cena</label>
+                  <textarea id="vg-ai-prompt" className="central-textarea vg-ai-area" maxLength={480}
+                    value={aiPrompt} onChange={(e) => setAiPrompt(e.target.value)}
+                    placeholder="ex.: guerreiro encapuzado diante de um templo grego, tempestade, relâmpago, épico" />
+                  <div className="vg-field-foot"><span>{aiPrompt.length}/480 caracteres</span><span className="vg-hint">Descreva personagem + cenário + luz + estilo</span></div>
+                  <label>Estilo</label>
+                  <Seg size="sm" value={aiStyle} onChange={setAiStyle} options={AI_STYLES} />
+                  <button type="button" className="vg-cta vg-auto-cta" onClick={generateAiImage} disabled={aiGenerating || aiPrompt.trim().length < 4}>
+                    {aiGenerating ? <><span className="vg-spinner" /> A gerar a imagem… pode demorar até 1 min</> : <><Sparkles size={19} /> Gerar imagem</>}
+                  </button>
+                  <p className="vg-microcopy">Personagens originais, sem problema. Personagens com direitos autorais (ex.: Naruto/Kurama) não podem ser publicados comercialmente — prefira criações próprias.</p>
+
+                  {aiResult && (
+                    <div className="vg-ai-result">
+                      <img src={aiResult.preview} alt={aiResult.prompt} />
+                      <div className="vg-ai-meta">
+                        <strong>Imagem pronta</strong>
+                        <span>{aiResult.width}×{aiResult.height} · seed {aiResult.seed}</span>
+                        <button type="button" className="central-button primary" onClick={useAiImageAsBackground}>
+                          <ImagePlus size={17} /> Usar como fundo
+                        </button>
+                        <button type="button" className="central-button secondary" onClick={() => setAiResult(null)}>Descartar</button>
+                      </div>
                     </div>
                   )}
                 </section>

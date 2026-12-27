@@ -5,6 +5,7 @@ import os
 import re
 import subprocess
 import threading
+import time
 import urllib.request
 import urllib.parse
 import uuid
@@ -86,7 +87,11 @@ def update_job(job_id, status, progress, **extra):
 def run_command(command):
     result = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     if result.returncode != 0:
-        raise RuntimeError((result.stderr or "Falha no ffmpeg")[-1800:])
+        tail = (result.stderr or "Falha no ffmpeg")[-3000:]
+        code = result.returncode
+        if code < 0:
+            raise RuntimeError(f"ffmpeg killed by signal {-code}\n{tail}")
+        raise RuntimeError(f"ffmpeg exit {code}\n{tail}")
 
 
 ASPECTS = {
@@ -720,7 +725,16 @@ async def process_job(job_id, title, script, voice_key, aspect, options):
             "-c", "copy", str(final_path),
         ])
     else:
-        run_command(build_xfade_command(segments, segment_durations, final_path, transition))
+        try:
+            run_command(build_xfade_command(segments, segment_durations, final_path, transition))
+        except Exception as exc:
+            print(f"[{job_id}] xfade assembly failed, falling back to concat: {exc}")
+            concat_path = job_dir / "concat.txt"
+            concat_path.write_text("".join(f"file '{segment}'\n" for segment in segments), encoding="utf-8")
+            run_command([
+                FFMPEG, "-y", "-f", "concat", "-safe", "0", "-i", str(concat_path),
+                "-c", "copy", str(final_path),
+            ])
     srt_path = OUTPUT_DIR / f"{job_id}.srt"
     srt_path.write_text(
         "".join(
@@ -858,6 +872,39 @@ def voice_preview():
 
     out = asyncio.run(_make())
     return jsonify({"preview_url": f"{VIDEO_URL_PREFIX}/{out.name}"})
+
+
+# ===== Imagem por IA (pollinations.ai — plano gratuito, ~1 imagem/45s) =====
+POLLINATIONS_URL = "https://image.pollinations.ai/prompt/"
+AI_IMAGE_STYLES = {
+    "cinematic": "epic cinematic photograph, film still, dramatic lighting, 35mm, high detail",
+    "anime": "anime style, vibrant colors, cel shading, dynamic action pose, high quality anime illustration",
+    "cartoon": "flat cartoon illustration, bold colors, clean lines, vector art style",
+    "3d": "3d render, octane render, subsurface scattering, ultra detailed",
+    "painting": "oil painting, dramatic brushstrokes, chiaroscuro lighting, artstation",
+    "neon": "neon noir, cyberpunk, glowing neon lights, dark rainy atmosphere",
+}
+AI_IMAGE_SIZES = {"vertical": (576, 1024), "square": (768, 768), "horizontal": (1024, 576)}
+
+
+def fetch_pollinations(final_prompt, width, height, seed):
+    query = urllib.parse.quote(final_prompt, safe="")
+    url = f"{POLLINATIONS_URL}{query}?width={width}&height={height}&nologo=true&seed={seed}"
+    req = urllib.request.Request(url, headers={"User-Agent": WM_UA})
+    with urllib.request.urlopen(req, timeout=120) as resp:
+        content_type = (resp.headers.get("Content-Type") or "").lower()
+        if not content_type.startswith("image/"):
+            raise RuntimeError(f"resposta inesperada ({content_type or 'sem tipo'})")
+        chunks, total = [], 0
+        while True:
+            chunk = resp.read(1 << 16)
+            if not chunk:
+                break
+            total += len(chunk)
+            if total > 16 * 1024 * 1024:
+                raise RuntimeError("imagem excede 16 MB")
+            chunks.append(chunk)
+    return b"".join(chunks)
 
 
 # ===== Pesquisa e download de imagens (Wikimedia Commons, licenças CC/DP) =====
@@ -1141,6 +1188,52 @@ def images_download():
         "descriptionurl": (data.get("descriptionurl") or "")[:300],
     }
     return jsonify({"file": name, "kind": "image", "size": total, "attribution": attribution})
+
+
+@app.route("/images/generate", methods=["POST"])
+def images_generate():
+    data = request.get_json(silent=True) or {}
+    prompt = re.sub(r"\s+", " ", (data.get("prompt") or "")).strip()[:480]
+    style = data.get("style") if data.get("style") in AI_IMAGE_STYLES else "cinematic"
+    aspect = data.get("aspect") if data.get("aspect") in AI_IMAGE_SIZES else "vertical"
+    if len(prompt) < 4:
+        return jsonify({"error": "Descreva a imagem com pelo menos 4 letras."}), 400
+    try:
+        seed = int(data.get("seed")) if data.get("seed") is not None else uuid.uuid4().int % 2_000_000_000
+    except (TypeError, ValueError):
+        seed = uuid.uuid4().int % 2_000_000_000
+    width, height = AI_IMAGE_SIZES[aspect]
+    final_prompt = f"{prompt}, {AI_IMAGE_STYLES[style]}"
+
+    image_bytes = None
+    last_error = None
+    for attempt in range(2):
+        try:
+            image_bytes = fetch_pollinations(final_prompt, width, height, seed)
+            break
+        except Exception as exc:  # inclui limite do plano gratuito (~1 imagem/45s)
+            last_error = exc
+            app.logger.warning("image generate attempt %d failed: %s", attempt + 1, exc)
+            if attempt == 0:
+                time.sleep(48)
+    if image_bytes is None:
+        return jsonify({"error": f"Não foi possível gerar agora — o plano gratuito permite ~1 imagem a cada 45 segundos. Tente novamente em instantes. ({last_error})"}), 502
+
+    name = f"{uuid.uuid4().hex[:12]}.jpg"
+    (UPLOAD_DIR / name).write_bytes(image_bytes)
+    import base64
+    preview = "data:image/jpeg;base64," + base64.b64encode(image_bytes).decode("ascii")
+    return jsonify({
+        "file": name,
+        "kind": "image",
+        "provider": "pollinations.ai",
+        "seed": seed,
+        "prompt": final_prompt,
+        "width": width,
+        "height": height,
+        "size": len(image_bytes),
+        "preview": preview,
+    })
 
 
 @app.route("/status/<job_id>")
