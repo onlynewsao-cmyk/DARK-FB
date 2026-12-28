@@ -1,4 +1,5 @@
 import asyncio
+import base64
 import json
 import math
 import os
@@ -1086,6 +1087,43 @@ def fetch_gpu_worker(final_prompt, width, height, seed):
     return body, mime if mime.startswith("image/") else "image/jpeg"
 
 
+def fetch_cloudflare_image(final_prompt, seed, steps=4):
+    """FLUX.1 schnell via Cloudflare Workers AI — grátis: 10.000 neurónios/dia por conta
+    (FLUX schnell: ~57 neurónios por imagem 1024×1024 com 4 passos ⇒ ~170 imagens/dia).
+    Sem cartão, sem GPU, saída sempre ~1024×1024. Reseta a 00:00 UTC.
+
+    Devolve (bytes, mime). Levanta exceção em qualquer falha — o chamador faz
+    fallback automático para o Pollinations (gratuito, com marca d'água).
+    """
+    account = os.environ.get("CLOUDFLARE_ACCOUNT_ID", "")
+    token = os.environ.get("CLOUDFLARE_API_TOKEN", "")
+    if not account or not token:
+        raise RuntimeError("CLOUDFLARE_ACCOUNT_ID/CLOUDFLARE_API_TOKEN não configurados")
+    url = f"https://api.cloudflare.com/client/v4/accounts/{account}/ai/run/@cf/black-forest-labs/flux-1-schnell"
+    payload = json.dumps({
+        "prompt": final_prompt[:2000],
+        "seed": int(seed) % (2_000_000_000),
+        "steps": clamp_int(steps, 1, 8, 4),
+    }).encode("utf-8")
+    req = urllib.request.Request(
+        url, data=payload, method="POST",
+        headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json", "User-Agent": WM_UA},
+    )
+    with urllib.request.urlopen(req, timeout=180) as resp:
+        data = json.loads(resp.read().decode("utf-8", errors="ignore"))
+    if not data.get("success", False):
+        raise RuntimeError(f"Cloudflare Workers AI recusou: {str(data.get('errors'))[:200]}")
+    b64 = (data.get("result") or {}).get("image") or ""
+    if not b64:
+        raise RuntimeError("Cloudflare Workers AI: resposta sem imagem")
+    image_bytes = base64.b64decode(b64)
+    if len(image_bytes) > 16 * 1024 * 1024:
+        raise RuntimeError("imagem excede 16 MB")
+    if image_bytes[:8] == b"\x89PNG\r\n\x1a\n":
+        return image_bytes, "image/png"
+    return image_bytes, "image/jpeg"
+
+
 def fetch_pollinations(final_prompt, width, height, seed):
     query = urllib.parse.quote(final_prompt, safe="")
     url = f"{POLLINATIONS_URL}{query}?width={width}&height={height}&nologo=true&seed={seed}"
@@ -1595,7 +1633,13 @@ def images_generate():
             image_bytes, image_mime = fetch_gpu_worker(final_prompt, width, height, seed)
             provider = "northflank-gpu"
         except Exception as exc:
-            app.logger.warning("gpu worker failed, falling back to pollinations: %s", exc)
+            app.logger.warning("gpu worker failed, falling back: %s", exc)
+    if image_bytes is None and os.environ.get("CLOUDFLARE_ACCOUNT_ID") and os.environ.get("CLOUDFLARE_API_TOKEN"):
+        try:
+            image_bytes, image_mime = fetch_cloudflare_image(final_prompt, seed, steps=4)
+            provider = "cloudflare-workers-ai"
+        except Exception as exc:
+            app.logger.warning("cloudflare workers ai failed, falling back to pollinations: %s", exc)
     if image_bytes is None:
         for attempt in range(2):
             try:
@@ -1608,21 +1652,26 @@ def images_generate():
                 if attempt == 0:
                     time.sleep(48)
     if image_bytes is None:
-        return jsonify({"error": f"Não foi possível gerar agora — o plano gratuito permite ~1 imagem a cada 45 segundos. Tente novamente em instantes. ({last_error})"}), 502
+        return jsonify({"error": f"Não foi possível gerar agora — limite do plano gratuito atingido (Pollinations: ~1 imagem/45 s; Cloudflare Workers AI: 10.000 neurónios/dia). Tente novamente em instantes. ({last_error})"}), 502
 
     ext = "png" if image_bytes[:8] == b"\x89PNG\r\n\x1a\n" else "jpg"
     name = f"{uuid.uuid4().hex[:12]}.{ext}"
     (UPLOAD_DIR / name).write_bytes(image_bytes)
-    import base64
     preview = f"data:{image_mime};base64," + base64.b64encode(image_bytes).decode("ascii")
+    try:
+        import io
+        with Image.open(io.BytesIO(image_bytes)) as im:
+            real_width, real_height = im.size
+    except Exception:
+        real_width, real_height = (1024, 1024) if provider == "cloudflare-workers-ai" else (width, height)
     return jsonify({
         "file": name,
         "kind": "image",
         "provider": provider,
         "seed": seed,
         "prompt": final_prompt,
-        "width": width,
-        "height": height,
+        "width": real_width,
+        "height": real_height,
         "size": len(image_bytes),
         "preview": preview,
     })

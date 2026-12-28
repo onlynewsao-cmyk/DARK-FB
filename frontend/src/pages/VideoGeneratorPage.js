@@ -188,7 +188,7 @@ function VideoGeneratorPage() {
   const [imageAttribution, setImageAttribution] = useState(null);
   const [downloadingImage, setDownloadingImage] = useState('');
 
-  // Imagem por IA (pollinations.ai — grátis, ~1 imagem/45s)
+  // Imagem por IA (Cloudflare Workers AI se configurado; senão pollinations.ai grátis, ~1 imagem/45s)
   const [aiPrompt, setAiPrompt] = useState('um guerreiro encapuzado diante de um templo grego sob a tempestade, relâmpago ao fundo');
   const [aiStyle, setAiStyle] = useState('cinematic');
   const [aiGenerating, setAiGenerating] = useState(false);
@@ -513,7 +513,7 @@ function VideoGeneratorPage() {
       });
       setAiResult(response.data);
     } catch (err) {
-      setError(err.response?.data?.error || 'Não foi possível gerar agora — o plano gratuito permite ~1 imagem a cada 45 segundos.');
+      setError(err.response?.data?.error || 'Não foi possível gerar agora — limite do plano gratuito atingido. Tente novamente em instantes.');
     } finally {
       setAiGenerating(false);
     }
@@ -569,12 +569,26 @@ function VideoGeneratorPage() {
       name: `IA · ${aiPrompt.trim().slice(0, 30)}`,
       preview: aiResult.preview,
     });
-    setImageAttribution({
-      author: 'Imagem gerada por IA · pollinations.ai',
-      license: 'plano gratuito (não exclusivo)',
-      title: aiPrompt.trim().slice(0, 80),
-      descriptionurl: 'https://pollinations.ai',
-    });
+    setImageAttribution(aiResult.provider === 'cloudflare-workers-ai'
+      ? {
+          author: 'Imagem gerada por IA · Cloudflare Workers AI (FLUX.1 schnell)',
+          license: 'Apache-2.0 · plano gratuito (10.000 neurónios/dia)',
+          title: aiPrompt.trim().slice(0, 80),
+          descriptionurl: 'https://developers.cloudflare.com/workers-ai/',
+        }
+      : aiResult.provider === 'northflank-gpu'
+        ? {
+            author: 'Imagem gerada por IA · GPU próprio (Northflank)',
+            license: 'uso privado/comercial (Apache-2.0 do FLUX schnell)',
+            title: aiPrompt.trim().slice(0, 80),
+            descriptionurl: 'https://northflank.com',
+          }
+        : {
+            author: 'Imagem gerada por IA · pollinations.ai',
+            license: 'plano gratuito (não exclusivo)',
+            title: aiPrompt.trim().slice(0, 80),
+            descriptionurl: 'https://pollinations.ai',
+          });
     setBackground('image');
   };
 
@@ -968,7 +982,7 @@ function VideoGeneratorPage() {
                     <div className="vg-section-icon vg-auto-icon"><Sparkles size={20} /></div>
                     <div>
                       <h2>Gerar imagem por IA</h2>
-                      <p>Descreva a cena e escolha o estilo — a imagem fica pronta para ser o fundo do vídeo. Grátis (pollinations.ai): ~1 imagem a cada 45 segundos.</p>
+                      <p>Descreva a cena e escolha o estilo — a imagem fica pronta para ser o fundo do vídeo. Grátis: Cloudflare Workers AI (~170 imagens/dia, sem marca d'água) quando configurado; senão pollinations.ai (~1 imagem a cada 45 segundos, com marca d'água).</p>
                     </div>
                     <span className="vg-badge free">GRÁTIS</span>
                   </div>
@@ -989,7 +1003,7 @@ function VideoGeneratorPage() {
                       <img src={aiResult.preview} alt={aiResult.prompt} />
                       <div className="vg-ai-meta">
                         <strong>Imagem pronta</strong>
-                        <span>{aiResult.width}×{aiResult.height} · seed {aiResult.seed}</span>
+                        <span>{aiResult.width}×{aiResult.height} · seed {aiResult.seed} · {aiResult.provider === 'cloudflare-workers-ai' ? 'Cloudflare (grátis, sem marca d’água)' : aiResult.provider === 'northflank-gpu' ? 'GPU próprio' : 'pollinations.ai (marca d’água)'}</span>
                         <button type="button" className="central-button primary" onClick={useAiImageAsBackground}>
                           <ImagePlus size={17} /> Usar como fundo
                         </button>
