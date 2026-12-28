@@ -1127,7 +1127,11 @@ def fetch_cloudflare_image(final_prompt, seed, steps=4):
 def fetch_pollinations(final_prompt, width, height, seed):
     query = urllib.parse.quote(final_prompt, safe="")
     url = f"{POLLINATIONS_URL}{query}?width={width}&height={height}&nologo=true&seed={seed}"
-    req = urllib.request.Request(url, headers={"User-Agent": WM_UA})
+    headers = {"User-Agent": WM_UA}
+    api_key = os.environ.get("POLLINATIONS_API_KEY")
+    if api_key:
+        headers["Authorization"] = f"Bearer {api_key}"
+    req = urllib.request.Request(url, headers=headers)
     with urllib.request.urlopen(req, timeout=120) as resp:
         content_type = (resp.headers.get("Content-Type") or "").lower()
         if not content_type.startswith("image/"):
@@ -1649,7 +1653,7 @@ def images_generate():
             except Exception as exc:  # inclui limite do plano gratuito (~1 imagem/45s)
                 last_error = exc
                 app.logger.warning("image generate attempt %d failed: %s", attempt + 1, exc)
-                if attempt == 0:
+                if attempt == 0 and not os.environ.get("POLLINATIONS_API_KEY"):
                     time.sleep(48)
     if image_bytes is None:
         return jsonify({"error": f"Não foi possível gerar agora — limite do plano gratuito atingido (Pollinations: ~1 imagem/45 s; Cloudflare Workers AI: 10.000 neurónios/dia). Tente novamente em instantes. ({last_error})"}), 502
