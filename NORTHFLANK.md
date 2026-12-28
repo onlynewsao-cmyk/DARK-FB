@@ -1,6 +1,6 @@
 # 🚀 Northflank — Central Dark
 
-> ⚠️ **Nota de estado (2026-12-27)**: o domínio `dark-fb.northflank.app` deixou de resolver (NXDOMAIN via DoH) — provavelmente por esgotamento de créditos/trial da conta Northflank (a mesma barreira dos $50 do GPU). O código está seguro no GitHub (`main`); para voltar ao ar: Northflank → Settings → Billing (adicionar crédito / rever o plano) e, se necessário, recriar o serviço pela secção 1 abaixo. Confirmar o estado no painel antes de assumir que está no ar.
+> ⚠️ **Nota de estado (2026-12-28)**: `dark-fb.northflank.app` devolve NXDOMAIN — **não é billing/suspensão** (verificado via API em 2026-12-28: build SUCCESS 02:24Z, deploy COMPLETED 02:25Z, `main@938927d` no ar). O serviço responde no domínio atribuído pela Northflank: **https://p01--dark-fb--f5dq7fptkmfj.code.run** (confirmar com `/api/health`). Se quiseres o domínio `dark-fb.northflank.app` de volta, é preciso remapear o domínio na porta `p01` do serviço (Northflank → Services → dark-fb → Ports → Domains) — ou apontar um CNAME se for domínio próprio.
 
 Passo a passo para pôr o **dashboard completo + API + bot do jogo** online na Northflank.
 
@@ -18,9 +18,7 @@ Um único **Serviço (Docker)** na Northflank:
 ## 0. Pré-requisitos
 
 - Conta na [Northflank](https://northflank.com)
-- **MongoDB** — recomendo [MongoDB Atlas free tier](https://www.mongodb.com/atlas):
-  1. Cria cluster grátis → Database Access: utilizador+password → Network Access: `0.0.0.0/0`
-  2. Copia o *connection string*: `mongodb+srv://USER:PASS@cluster0.xxxxx.mongodb.net/dark-fb`
+- **MongoDB** — o serviço `dark-fb-db` já existe no projeto `default` (MongoDB próprio dos deployments Northflank) e `MONGODB_URI` já aponta para ele (`mongodb://darkfb:***@dark-fb-db:27017/darkfb?authSource=admin`). Não é preciso Atlas para este projeto. Se recreares do zero **ou** preferires base externa: [MongoDB Atlas free tier](https://www.mongodb.com/atlas) — cria cluster grátis → Database Access → Network Access `0.0.0.0/0` → copia a connection string.
 - Repo GitHub `onlynewsao-cmyk/DARK-FB` com o código atual (rebranded → DARK-FB)
 
 ## 1. Criar o serviço
@@ -39,7 +37,7 @@ Northflank → **Create → Service → Repository**:
 
 | Nome | Valor | Obrigatório |
 |---|---|---|
-| `MONGODB_URI` | connection string do Atlas | ✅ |
+| `MONGODB_URI` | connection string do MongoDB (ex.: `dark-fb-db` interno, ou Atlas) | ✅ |
 | `NODE_ENV` | `production` | ✅ |
 | `PORT` | `3000` | ✅ (o serviço já expõe 3000) |
 | `JWT_SECRET` | string longa aleatória | ✅ |
@@ -92,4 +90,4 @@ Push a `main` → Northflank faz build automático (se *auto-deploy* ativo) ou c
 
 - Nunca commitas `.env`, `gamebot/state.json`, `gamebot/slots.json` (já em `.gitignore`)
 - `CORS_ORIGIN` tem de ser exatamente a URL pública do serviço
-- MongoDB Atlas: mantém `0.0.0.0/0` só se não houver alternativa; prefere IP fixo da Northflank
+- Preferir o MongoDB interno da Northflank (`dark-fb-db`, rede interna, sem exposição pública); Atlas só como alternativa com `0.0.0.0/0` e senha forte
