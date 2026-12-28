@@ -49,7 +49,7 @@ Northflank → **Create → Service → Repository**:
 | `VIDEO_API_URL` | URL do endpoint externo de geração de vídeo | ⛔ API externa |
 | `VIDEO_API_KEY` | chave da API externa de vídeo | ⛔ API externa |
 | `PEXELS_API_KEY` | chave grátis de pexels.com/api — liga a secção "B-roll grátis (Pexels)" do estúdio | ⛔ grátis |
-| `POLLINATIONS_API_KEY` | chave do Pollinations (enter.pollinations.ai) — remove o limite anónimo (≈1 texto/45 s) do roteiro por IA e da geração de imagens | ⛔ opcional |
+| `POLLINATIONS_API_KEY` | chave do Pollinations (enter.pollinations.ai) — remove o limite (≈1 texto/45 s) do roteiro por IA; as IMAGENS no tier grátis continuam a ~1 imagem/45 s por rede (a chave só remove esse limite com upgrade de imagens; ver tab limites em enter.pollinations.ai) | ⛔ opcional |
 | `CLOUDFLARE_ACCOUNT_ID` | Account ID da Cloudflare (conta grátis) — liga a geração de imagens FLUX.1 schnell via Workers AI | ⛔ grátis |
 | `CLOUDFLARE_API_TOKEN` | API token da Cloudflare com permissão Workers AI (dash.cloudflare.com → AI → Workers AI → "Use REST API") | ⛔ grátis |
 | `GAMEBOT_ENABLED` | `0` (pôr `1` só para ligar turnos) | ⛔ bot |

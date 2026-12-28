@@ -1650,10 +1650,10 @@ def images_generate():
                 image_bytes = fetch_pollinations(final_prompt, width, height, seed)
                 image_mime = "image/jpeg"
                 break
-            except Exception as exc:  # inclui limite do plano gratuito (~1 imagem/45s)
+            except Exception as exc:  # inclui limite do plano gratuito (~1 imagem/45s — aplica-se mesmo com POLLINATIONS_API_KEY sem upgrade no tier de imagens)
                 last_error = exc
                 app.logger.warning("image generate attempt %d failed: %s", attempt + 1, exc)
-                if attempt == 0 and not os.environ.get("POLLINATIONS_API_KEY"):
+                if attempt == 0:
                     time.sleep(48)
     if image_bytes is None:
         return jsonify({"error": f"Não foi possível gerar agora — limite do plano gratuito atingido (Pollinations: ~1 imagem/45 s; Cloudflare Workers AI: 10.000 neurónios/dia). Tente novamente em instantes. ({last_error})"}), 502
