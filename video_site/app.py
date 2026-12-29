@@ -1144,6 +1144,11 @@ def fetch_cloudflare_image(final_prompt, seed, steps=4):
     (FLUX schnell: ~57 neurónios por imagem 1024×1024 com 4 passos ⇒ ~170 imagens/dia).
     Sem cartão, sem GPU, saída sempre ~1024×1024. Reseta a 00:00 UTC.
 
+    Nota honesta: o endpoint FLUX.1 schnell NÃO aceita o parâmetro `seed`
+    (rejeita com 400 «Additional or unevaluated properties '/seed'») — por isso
+    `seed` é aceito só para compatibilidade de assinatura e ignorado aqui; o
+    resultado é aleatório (reseed servidor por pedido). A imagem volta em ~1024×1024.
+
     Devolve (bytes, mime). Levanta exceção em qualquer falha — o chamador faz
     fallback automático para o Pollinations (gratuito, com marca d'água).
     """
@@ -1152,9 +1157,10 @@ def fetch_cloudflare_image(final_prompt, seed, steps=4):
     if not account or not token:
         raise RuntimeError("CLOUDFLARE_ACCOUNT_ID/CLOUDFLARE_API_TOKEN não configurados")
     url = f"https://api.cloudflare.com/client/v4/accounts/{account}/ai/run/@cf/black-forest-labs/flux-1-schnell"
+    # NOTA (verificado 2026-12-29): o endpoint FLUX.1 schnell rejeita qualquer
+    # chave extra (seed, negative_prompt, …) com 400. Só aceita prompt + steps.
     payload = json.dumps({
         "prompt": final_prompt[:2000],
-        "seed": int(seed) % (2_000_000_000),
         "steps": clamp_int(steps, 1, 8, 4),
     }).encode("utf-8")
     req = urllib.request.Request(
@@ -1729,7 +1735,7 @@ def images_generate():
         "file": name,
         "kind": "image",
         "provider": provider,
-        "seed": seed,
+        "seed": (seed if provider != "cloudflare-workers-ai" else None),
         "prompt": final_prompt,
         "width": real_width,
         "height": real_height,

@@ -1004,7 +1004,7 @@ function VideoGeneratorPage() {
                       <img src={aiResult.preview} alt={aiResult.prompt} />
                       <div className="vg-ai-meta">
                         <strong>Imagem pronta</strong>
-                        <span>{aiResult.width}×{aiResult.height} · seed {aiResult.seed} · {aiResult.provider === 'cloudflare-workers-ai' ? 'Cloudflare (grátis, sem marca d’água)' : aiResult.provider === 'northflank-gpu' ? 'GPU próprio' : 'pollinations.ai (marca d’água)'}</span>
+                        <span>{aiResult.width}×{aiResult.height} · {aiResult.seed != null ? `seed ${aiResult.seed} · ` : ''} {aiResult.provider === 'cloudflare-workers-ai' ? 'Cloudflare (grátis, sem marca d’água)' : aiResult.provider === 'northflank-gpu' ? 'GPU próprio' : 'pollinations.ai (marca d’água)'}</span>
                         <button type="button" className="central-button primary" onClick={useAiImageAsBackground}>
                           <ImagePlus size={17} /> Usar como fundo
                         </button>
