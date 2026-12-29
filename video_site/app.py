@@ -34,6 +34,37 @@ app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 32 * 1024 * 1024
 jobs = {}
 jobs_lock = threading.Lock()
+JOBS_FILE = BASE_DIR / "output" / "jobs.json"
+
+# Estado de jobs em ficheiro (journalização best-effort) — se o Flask reiniciar,
+# os jobs ativos ficam marcados como falhos em vez de ficarem «a carregar» para sempre.
+def _jobs_save():
+    try:
+        with jobs_lock:
+            JOBS_FILE.write_text(json.dumps(jobs), encoding="utf-8")
+    except Exception:
+        pass
+
+def _jobs_load():
+    try:
+        raw = JOBS_FILE.read_text(encoding="utf-8")
+        data = json.loads(raw)
+        if isinstance(data, dict):
+            for jid, job in data.items():
+                if not isinstance(job, dict):
+                    continue
+                st = str(job.get("status") or "")
+                # jobs que morreram a meio (servidor reiniciou) — marcar falhou
+                if st and not st.startswith(("Pronto", "Erro", "Falhou", "Falha", "Conclu")):
+                    job = dict(job)
+                    job["status"] = "Falha (reinício do servidor)"
+                    job["progress"] = 0
+                    job["error"] = job.get("error") or "Reinício do servidor durante a geração."
+                jobs[jid] = job
+    except Exception:
+        pass
+
+_jobs_load()
 
 ALLOWED_IMAGE_EXT = {".png", ".jpg", ".jpeg", ".webp"}
 ALLOWED_AUDIO_EXT = {".mp3", ".wav", ".m4a"}
@@ -88,6 +119,7 @@ def update_job(job_id, status, progress, **extra):
     with jobs_lock:
         jobs[job_id].update({"status": status, "progress": progress})
         jobs[job_id].update(extra)
+    _jobs_save()
 
 
 def run_command(command):
@@ -996,6 +1028,7 @@ def generate():
     job_id = uuid.uuid4().hex[:12]
     with jobs_lock:
         jobs[job_id] = {"status": "Na fila", "progress": 0}
+    _jobs_save()
     threading.Thread(target=worker, args=(job_id, title, script, voice_key, aspect, options), daemon=True).start()
     return jsonify({"job_id": job_id})
 
@@ -1183,6 +1216,11 @@ def search_commons_images(query, limit=12):
     req = urllib.request.Request(url, headers={"User-Agent": WM_UA})
     with urllib.request.urlopen(req, timeout=20) as resp:
         payload = json.load(resp)
+    if isinstance(payload, dict) and payload.get("error"):
+        err = payload.get("error") or {}
+        code = err.get("code", "erro")
+        info = str(err.get("info") or "")[:160]
+        raise RuntimeError(f"upstream Wikimedia ({code}): {info}")
     results = []
     for page in (payload.get("query", {}).get("pages", {}) or {}).values():
         info_list = page.get("imageinfo") or []
@@ -1462,7 +1500,7 @@ def images_search():
         results = search_commons_images(query, limit=12)
     except Exception as exc:
         app.logger.warning("image search failed: %s", exc)
-        return jsonify({"error": "Pesquisa indisponível agora. Tente novamente."}), 502
+        return jsonify({"error": f"Pesquisa indisponível agora. Tente novamente em instantes. ({str(exc)[:140]})"}), 502
     return jsonify({"query": query, "results": results})
 
 

@@ -39,6 +39,9 @@ setInterval(limparChromiumOrfaos, 10 * 60 * 1000);
 
 // Initialize Express app
 const app = express();
+// Northflank/any reverse proxy: honra o primeiro X-Forwarded-For — sem isto,
+// o express-rate-limit lança ValidationError em cada pedido /api/
+app.set('trust proxy', 1);
 const server = http.createServer(app);
 const io = socketIo(server, {
   cors: {
@@ -245,9 +248,15 @@ const requireToken = (req, res, next) => {
 
 const VIDEO_PORT = parseInt(process.env.VIDEO_PORT || '5001', 10);
 let videoProcess = null;
+let videoIntentionalStop = false;
+let videoRestartTimer = null;
+let videoRestartCount = 0;
+const VIDEO_MAX_RESTARTS = 20;
 
 const startVideoGenerator = () => {
   if (process.env.VIDEO_GENERATOR_ENABLED === 'false') return;
+  if (videoIntentionalStop) return;
+  if (videoRestartTimer) { clearTimeout(videoRestartTimer); videoRestartTimer = null; }
   const script = path.join(__dirname, '..', 'video_site', 'app.py');
   if (!fs.existsSync(script)) {
     logger.warn('Gerador de vídeo não encontrado; aba local ficará indisponível.');
@@ -266,14 +275,27 @@ const startVideoGenerator = () => {
     videoProcess.stderr.on('data', (data) => logger.error(`[video] ${data.toString().trim()}`));
     videoProcess.on('error', (err) => logger.error(`[video] ${err.message}`));
     videoProcess.on('exit', (code) => {
-      if (code && process.env.NODE_ENV !== 'test') logger.warn(`[video] processo encerrado com código ${code}`);
+      videoProcess = null;
+      if (videoIntentionalStop) return;
+      if (videoRestartCount >= VIDEO_MAX_RESTARTS) {
+        logger.error('[video] limite de restarts atingido — mantém desligado');
+        return;
+      }
+      videoRestartCount++;
+      logger.warn(`[video] processo encerrado (código ${code}) — a reiniciar em 5s (tentativa ${videoRestartCount})`);
+      videoRestartTimer = setTimeout(() => { videoRestartTimer = null; startVideoGenerator(); }, 5000);
     });
   } catch (err) {
     logger.error(`[video] falha ao iniciar: ${err.message}`);
+    if (!videoIntentionalStop) {
+      videoRestartTimer = setTimeout(() => { videoRestartTimer = null; startVideoGenerator(); }, 5000);
+    }
   }
 };
 
 const stopVideoGenerator = () => {
+  videoIntentionalStop = true;
+  if (videoRestartTimer) { clearTimeout(videoRestartTimer); videoRestartTimer = null; }
   if (videoProcess && !videoProcess.killed) videoProcess.kill('SIGTERM');
 };
 

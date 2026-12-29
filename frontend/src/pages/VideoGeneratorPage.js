@@ -265,6 +265,7 @@ function VideoGeneratorPage() {
       const job = response.data;
       setStatus(job.status);
       setProgress(job.progress);
+      if (job.error) throw new Error(job.error);
       if (job.progress === 100 && job.video_url) {
         const resolvedVideo = absoluteUrl(job.video_url);
         const resolvedSrt = job.srt_url ? absoluteUrl(job.srt_url) : '';
