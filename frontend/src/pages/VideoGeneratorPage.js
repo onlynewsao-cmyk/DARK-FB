@@ -191,8 +191,8 @@ function VideoGeneratorPage() {
   const [aiStyle, setAiStyle] = useState('cinematic');
   const [aiGenerating, setAiGenerating] = useState(false);
   const [aiResult, setAiResult] = useState(null);
-  const [aiReference, setAiReference] = useState(null);
-  const [aiReferencePreview, setAiReferencePreview] = useState(null);
+  const [aiReferences, setAiReferences] = useState([]);
+  const [aiReferencePreviews, setAiReferencePreviews] = useState([]);
 
   // B-roll grátis (Pexels — vídeos reais com crédito do autor)
   const [brollQuery, setBrollQuery] = useState('business');
@@ -499,11 +499,13 @@ function VideoGeneratorPage() {
   };
 
   const handleReferenceChange = (e) => {
-    const file = e.target.files && e.target.files[0];
-    if (!file) { setAiReference(null); setAiReferencePreview(null); return; }
-    const reader = new FileReader();
-    reader.onload = () => { setAiReference(file); setAiReferencePreview(reader.result); };
-    reader.readAsDataURL(file);
+    const files = Array.from(e.target.files || []).slice(0, 4);
+    setAiReferences(files);
+    setAiReferencePreviews(files.map((f) => URL.createObjectURL(f)));
+  };
+  const removeReference = (idx) => {
+    setAiReferencePreviews((prev) => prev.filter((_, i) => i !== idx));
+    setAiReferences((prev) => prev.filter((_, i) => i !== idx));
   };
 
   const generateAiImage = async () => {
@@ -515,11 +517,12 @@ function VideoGeneratorPage() {
     setAiGenerating(true);
     setError('');
     try {
-      const response = aiReference
+      const response = aiReferences.length > 0
         ? await axios.post('/video/images/reference', (() => {
             const fd = new FormData();
             fd.append('prompt', prompt);
-            fd.append('reference_image', aiReference);
+            fd.append('aspect', aspect);
+            aiReferences.forEach((file, i) => fd.append(`reference_${i}`, file));
             return fd;
           })())
         : await axios.post('/video/images/generate', {
@@ -998,7 +1001,7 @@ function VideoGeneratorPage() {
                     <div className="vg-section-icon vg-auto-icon"><Sparkles size={20} /></div>
                     <div>
                       <h2>Gerar imagem por IA</h2>
-                      <p>Descreva a cena e escolha o estilo — a imagem fica pronta para ser o fundo do vídeo. Caminho grátis: Cloudflare Workers AI (FLUX.1 schnell, ~57 imagens/dia, sem marca d'água); fallback pollinations.ai; com foto de referência: Kontext max (consistência de personagem, pago ~$0.08/imagem, pode falhar no plano grátis).</p>
+                      <p>Descreva a cena e escolha o estilo — a imagem fica pronta para ser o fundo do vídeo. Caminho grátis: Cloudflare Workers AI (FLUX.1 schnell, ~57 imagens/dia, sem marca d'água); fallback pollinations.ai; com foto de referência: FLUX.2 klein 4B (grátis, até 4 fotos &lt;512×512).</p>
                     </div>
                     <span className="vg-badge free">GRÁTIS</span>
                   </div>
@@ -1009,16 +1012,23 @@ function VideoGeneratorPage() {
                   <div className="vg-field-foot"><span>{aiPrompt.length}/480 caracteres</span><span className="vg-hint">Descreva personagem + cenário + luz + estilo</span></div>
                   <label>Estilo</label>
                   <Seg size="sm" value={aiStyle} onChange={setAiStyle} options={AI_STYLES} />
-                  <label className="vg-ref-label"><span>Foto de referência (opcional)</span><span className="vg-ref-hint">1 imagem · consistência de personagem</span></label>
+                  <label className="vg-ref-label"><span>Foto(s) de referência (opcional)</span><span className="vg-ref-hint">até 4 · personagem/style</span></label>
                   <label className="vg-ref-drop">
-                    <input type="file" accept="image/*" capture="environment" onChange={handleReferenceChange} />
-                    {aiReferencePreview ? (
-                      <span className="vg-ref-preview"><img src={aiReferencePreview} alt=" referência" /><span className="vg-ref-name">{aiReference.name}</span></span>
+                    <input type="file" accept="image/*" multiple onChange={handleReferenceChange} />
+                    {aiReferencePreviews.length > 0 ? (
+                      <span className="vg-ref-grid">
+                        {aiReferencePreviews.map((preview, i) => (
+                          <span key={i} className="vg-ref-item">
+                            <img src={preview} alt={`referência ${i + 1}`} />
+                            <button type="button" className="vg-ref-remove" onClick={(ev) => { ev.stopPropagation(); ev.preventDefault(); removeReference(i); }} aria-label={`Remover referência ${i + 1}`}><X size={14} /></button>
+                          </span>
+                        ))}
+                      </span>
                     ) : (
-                      <span className="vg-ref-placeholder"><Camera size={18} /> Escolher foto (ex.: Spider-Man)</span>
+                      <span className="vg-ref-placeholder"><Camera size={18} /> Escolher fotos (ex.: Spider-Man, cenário, estilo)</span>
                     )}
                   </label>
-                  <p className="vg-microcopy">Com a foto, usa o Kontext (flux-1-kontext-max) — 1 imagem de referência por pedido, modelo pago (~$0.08). Sem foto, usa grátis (Cloudflare FLUX.1 schnell → Pollinations).</p>
+                  <p className="vg-microcopy">Com referência, usa <strong>FLUX.2 klein 4B</strong> (grátis, até 4 fotos, cada uma &lt;512×512). No prompt diz o que fazer — ex.: «pega no subject da imagem 1 e estilo pela imagem 0». Sem foto, usa schnell grátis.</p>
                   <button type="button" className="vg-cta vg-auto-cta" onClick={generateAiImage} disabled={aiGenerating || aiPrompt.trim().length < 4}>
                     {aiGenerating ? <><span className="vg-spinner" /> A gerar a imagem… pode demorar até 1 min</> : <><Sparkles size={19} /> Gerar imagem</>}
                   </button>
@@ -1029,7 +1039,7 @@ function VideoGeneratorPage() {
                       <img src={aiResult.preview} alt={aiResult.prompt} />
                       <div className="vg-ai-meta">
                         <strong>Imagem pronta</strong>
-                        <span>{aiResult.width}×{aiResult.height} · {aiResult.seed != null ? `seed ${aiResult.seed} · ` : ''} {aiResult.provider === 'cloudflare-kontext' ? 'Cloudflare Kontext (foto de referência)' : aiResult.provider === 'cloudflare-workers-ai' ? 'Cloudflare (grátis, sem marca d’água)' : aiResult.provider === 'northflank-gpu' ? 'GPU próprio' : 'pollinations.ai (marca d’água)'}</span>
+                        <span>{aiResult.width}×{aiResult.height} · {aiResult.seed != null ? `seed ${aiResult.seed} · ` : ''} {aiResult.provider === 'cloudflare-flux2-klein-4b' ? 'Cloudflare FLUX.2 klein 4B (foto de referência)' : aiResult.provider === 'cloudflare-workers-ai' ? 'Cloudflare (grátis, sem marca d’água)' : aiResult.provider === 'northflank-gpu' ? 'GPU próprio' : 'pollinations.ai (marca d’água)'}</span>
                         <button type="button" className="central-button primary" onClick={useAiImageAsBackground}>
                           <ImagePlus size={17} /> Usar como fundo
                         </button>

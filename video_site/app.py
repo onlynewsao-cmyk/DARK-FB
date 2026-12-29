@@ -1182,58 +1182,74 @@ def fetch_cloudflare_image(final_prompt, seed, steps=4):
     return image_bytes, "image/jpeg"
 
 
-def fetch_cloudflare_kontext(prompt, ref_bytes, ref_mime, seed=None):
-    """FLUX.1 Kontext [max] via Cloudflare Workers AI — foto de referência + pedido.
+def _multipart_form(fields, files):
+    """Monta um corpo multipart/form-data com fields (dict) e files (dict name->content).
+    Devolve (bytes, content_type) — o content_type traz o boundary certo."""
+    boundary = uuid.uuid4().hex
+    parts = []
+    for k, v in fields.items():
+        if v is None:
+            continue
+        parts.append(f"--{boundary}\r\nContent-Disposition: form-data; name=\"{k}\"\r\n\r\n{v}\r\n".encode("utf-8"))
+    for k, (data, mime) in files.items():
+        header = (f"--{boundary}\r\nContent-Disposition: form-data; name=\"{k}\"; filename=\"image.jpg\"\r\n"
+                  f"Content-Type: {mime}\r\n\r\n").encode("utf-8")
+        parts.append(header + data + b"\r\n")
+    parts.append(f"--{boundary}--\r\n".encode("utf-8"))
+    return b"".join(parts), f"multipart/form-data; boundary={boundary}"
 
-    Útil para consistência de personagem: a referência é uma imagem (base64) e o
-    pedido descreve o que fazer com ela. ONE referência (schema oficial do modelo).
 
-    NOTA HONESTA: Kontext [max] é um modelo terceiro-pago (docs: ~$0.08/imagem) —
-    NO plano grátis pode recusar (HTTP 403/404). O chamador faz fallback.
+def fetch_cloudflare_flux2_reference(prompt, ref_images, width, height, seed=None):
+    """FLUX.2 klein 4B via Cloudflare Workers AI — até 4 referências de imagem (<512×512).
 
-    Devolve (bytes, mime). Levanta exceção em qualquer falha.
+    Grátis: 10.000 neurónios/dia por conta (~125 neurónios/imagem em 1024px com 4 refs
+    ⇒ ~80 imagens/dia). Sem cartão, sem GPU. Recebe uma lista de (bytes, mime) por referência.
+
+    Devolve (bytes, mime, width, height). Levanta exceção em qualquer falha — o chamador
+    faz o fallback honestamente.
     """
     account = os.environ.get("CLOUDFLARE_ACCOUNT_ID", "")
     token = os.environ.get("CLOUDFLARE_API_TOKEN", "")
     if not account or not token:
         raise RuntimeError("CLOUDFLARE_ACCOUNT_ID/CLOUDFLARE_API_TOKEN não configurados")
-    url = f"https://api.cloudflare.com/client/v4/accounts/{account}/ai/run"
-    payload = {
-        "model": "black-forest-labs/flux-1-kontext-max",
-        "input": {
-            "prompt": prompt[:480],
-            "input_image": base64.b64encode(ref_bytes).decode("ascii"),
-            "output_format": "jpeg",
-        },
-    }
+    url = f"https://api.cloudflare.com/client/v4/accounts/{account}/ai/run/@cf/black-forest-labs/flux-2-klein-4b"
+
+    ref_files = {}
+    fields = {"prompt": prompt[:480], "width": str(int(width)), "height": str(int(height))}
+    for i, (data, mime) in enumerate(ref_images):
+        if i >= 4:
+            break
+        ref_files[f"input_image_{i}"] = (data, mime or "image/jpeg")
     if seed is not None:
-        payload["input"]["seed"] = int(seed) % (2_000_000_000)
+        fields["seed"] = str(int(seed) % (2_000_000_000))
+
+    body, content_type = _multipart_form(fields, ref_files)
     req = urllib.request.Request(
-        url, data=json.dumps(payload).encode("utf-8"), method="POST",
-        headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json", "User-Agent": WM_UA},
+        url, data=body, method="POST",
+        headers={"Authorization": f"Bearer {token}", "Content-Type": content_type, "User-Agent": WM_UA},
     )
     with urllib.request.urlopen(req, timeout=240) as resp:
         data = json.loads(resp.read().decode("utf-8", errors="ignore"))
-    state = data.get("state") or ("unknown")
+    state = data.get("state") or "unknown"
     result = data.get("result") or {}
     image = result.get("image") or ""
     if not image:
-        raise RuntimeError(f"Kontext: sem imagem na resposta (state={state}): {str(data.get('errors'))[:200]}")
+        raise RuntimeError(f"FLUX.2 klein 4B: sem imagem na resposta (state={state}): {str(data.get('errors'))[:200]}")
     image_bytes = None
     if isinstance(image, str) and image.startswith("http"):
         host = urllib.parse.urlparse(image).netloc
         if host != "cloudflare.com" and not host.endswith(".cloudflare.com"):
-            raise RuntimeError(f"Kontext: URL inesperada ({host})")
+            raise RuntimeError(f"FLUX.2 klein 4B: URL inesperada ({host})")
         with urllib.request.urlopen(image, timeout=90) as img_resp:
             img = img_resp.read()
         if len(img) > 20 * 1024 * 1024:
-            raise RuntimeError("imagem do Kontext excede 20 MB")
+            raise RuntimeError("imagem do FLUX.2 excede 20 MB")
         image_bytes = img
     else:
         image_bytes = base64.b64decode(image, errors="ignore")
     if not image_bytes or len(image_bytes) < 1000:
-        raise RuntimeError("Kontext: imagem devolvida não é válida")
-    return image_bytes, ("image/png" if image_bytes[:8] == b"\x89PNG\r\n\x1a\n" else "image/jpeg")
+        raise RuntimeError("FLUX.2 klein 4B: imagem devolvida não é válida")
+    return image_bytes, ("image/png" if image_bytes[:8] == b"\x89PNG\r\n\x1a\n" else "image/jpeg"), int(width), int(height)
 
 
 def fetch_pollinations(final_prompt, width, height, seed):
@@ -1800,40 +1816,64 @@ def images_generate():
 
 @app.route("/images/reference", methods=["POST"])
 def images_reference():
-    """Imagem com foto de referência + pedido (Kontext [max], foto do personagem).
+    """Imagem com foto(s) de referência + pedido (FLUX.2 klein 4B — grátis).
 
-    multipart/form-data: prompt (texto), reference_image (arquivo image/*, ≤16 MB),
-    seed (opcional). Devolve a imagem gerada. No caso de recusa do modelo pago,
-    devolve 502 com a razão — o utilizador vê o que falhou, não uma imagem falsa.
+    multipart/form-data: prompt (texto, ≥4), reference_0..3 (PNG/JPEG/WEBP, ≤16 MB
+    cada — resized para <512×512, exigido pelo modelo), aspect (opcional: vertical/square/horizontal),
+    seed (opcional). Retorna com provider=cloudflare-flux2-klein-4b. Falhas viram erro
+    502 com a razão — nunca simulação.
     """
     prompt = re.sub(r"\s+", " ", (request.form.get("prompt") or "")).strip()[:480]
     if len(prompt) < 4:
         return jsonify({"error": "Descreva a imagem com pelo menos 4 letras."}), 400
-    file = request.files.get("reference_image")
-    if not file or not file.filename:
-        return jsonify({"error": "Envia uma foto de referência (1 imagem)."}), 400
-    mime = file.mimetype or ""
-    if not mime.startswith("image/"):
-        return jsonify({"error": "A referência tem de ser uma imagem (PNG/JPEG/WEBP)."}), 400
-    try:
-        ref_bytes = file.read()
-    except Exception:
-        return jsonify({"error": "Não foi possível ler a imagem de referência."}), 400
-    if len(ref_bytes) < 100 or len(ref_bytes) > 16 * 1024 * 1024:
-        return jsonify({"error": "A imagem de referência tem de pesar entre 0,1 KB e 16 MB."}), 400
+
+    aspect = request.form.get("aspect") if request.form.get("aspect") in AI_IMAGE_SIZES else "vertical"
+    width, height = AI_IMAGE_SIZES[aspect]
     try:
         seed_raw = request.form.get("seed")
         seed = int(seed_raw) if seed_raw not in (None, "") else None
     except (TypeError, ValueError):
         seed = None
+
+    refs = []
+    for i in range(4):
+        f = request.files.get(f"reference_{i}")
+        if f and f.filename:
+            mime = f.mimetype or ""
+            if not mime.startswith("image/"):
+                return jsonify({"error": "Cada referência tem de ser uma imagem (PNG/JPEG/WEBP)."}), 400
+            try:
+                ref_bytes = f.read()
+            except Exception:
+                return jsonify({"error": f"Não foi possível ler a referência {i + 1}."}), 400
+            if len(ref_bytes) < 100 or len(ref_bytes) > 16 * 1024 * 1024:
+                return jsonify({"error": f"A referência {i + 1} tem de pesar entre 0,1 KB e 16 MB."}), 400
+            # klein 4B exige input <512×512 — reescala preservando as mais
+            try:
+                import io as _io
+                with Image.open(_io.BytesIO(ref_bytes)) as _im:
+                    if _im.mode != "RGB":
+                        _im = _im.convert("RGB")
+                    if _im.width > 511 or _im.height > 511:
+                        _im.thumbnail((511, 511), Image.LANCZOS)
+                    _buf = _io.BytesIO()
+                    _im.save(_buf, format="JPEG", quality=92)
+                    refs.append((_buf.getvalue(), "image/jpeg"))
+            except Exception as exc:
+                return jsonify({"error": f"A referência {i + 1} não é uma imagem válida ({str(exc)[:80]})."}), 400
+    if not refs:
+        return jsonify({"error": "Envia pelo menos 1 foto de referência."}), 400
     if not (os.environ.get("CLOUDFLARE_ACCOUNT_ID") and os.environ.get("CLOUDFLARE_API_TOKEN")):
-        return jsonify({"error": "O caminho Kontext (foto de referência) precisa das chaves CLOUDFLARE_ACCOUNT_ID e CLOUDFLARE_API_TOKEN no serviço."}), 502
+        return jsonify({"error": "O caminho FLUX.2 klein 4B precisa das chaves CLOUDFLARE_ACCOUNT_ID e CLOUDFLARE_API_TOKEN no serviço."}), 502
+
     try:
-        image_bytes, image_mime = fetch_cloudflare_kontext(prompt, ref_bytes, mime, seed=seed)
-        provider = "cloudflare-kontext"
+        image_bytes, image_mime, real_width, real_height = fetch_cloudflare_flux2_reference(
+            prompt, refs, width, height, seed=seed)
+        provider = "cloudflare-flux2-klein-4b"
     except Exception as exc:
-        app.logger.warning("kontext failed: %s", exc)
-        return jsonify({"error": f"Kontext indisponível agora: {str(exc)[:300]}"}), 502
+        app.logger.warning("flux2 reference failed: %s", exc)
+        return jsonify({"error": f"FLUX.2 klein 4B (foto de referência) indisponível: {str(exc)[:300]}"}), 502
+
     ext = "png" if image_bytes[:8] == b"\x89PNG\r\n\x1a\n" else "jpg"
     name = f"{uuid.uuid4().hex[:12]}.{ext}"
     (UPLOAD_DIR / name).write_bytes(image_bytes)
@@ -1843,7 +1883,7 @@ def images_reference():
         with Image.open(io.BytesIO(image_bytes)) as im:
             real_width, real_height = im.size
     except Exception:
-        real_width, real_height = (1024, 1024)
+        pass
     return jsonify({
         "file": name,
         "kind": "image",
@@ -1854,6 +1894,7 @@ def images_reference():
         "height": real_height,
         "size": len(image_bytes),
         "preview": preview,
+        "reference_count": len(refs),
         "reference_used": True,
     })
 
