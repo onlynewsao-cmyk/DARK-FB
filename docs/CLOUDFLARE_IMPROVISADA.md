@@ -43,3 +43,16 @@ Resposta com `"provider": "cloudflare-workers-ai"` = GPU improvisada a funcionar
 
 - GPU self-hosted (FLUX/Wan) — exige crédito Northflank ≥$50 (ver `NORTHFLANK_GPU.md`).
 - Não inventar créditos Cloudflare: a conta deve ser criada pelo utilizador (dá acesso a dados de pagamento).
+
+## Verificação ao vivo (sem gastar quota)
+
+`/api/health` devolve `imageProviders` (booleans — sem segredos):
+
+```json
+{"imageProviders": {"northflankGpu": false, "cloudflareWorkersAi": false, "pollinations": true}}
+```
+
+O mesmo no Flask interno (`/health`): `image_provider_active` mostra qual provedor
+irá servir a próxima imagem (`pollinations.ai` hoje → `cloudflare-workers-ai` quando as 2 chaves estiverem definidas).
+
+**Testado (2026-12-29)**: ligação de saída a `api.cloudflare.com` funciona; com token fictício a Cloudflare devolve 404 (account fictício) e a aplicação captura a recusa e faz fallback limpo. O caminho de sucesso **requer as chaves reais do teu Cloudflare** — não inventei uma imagem gerada.

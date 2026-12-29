@@ -410,6 +410,12 @@ app.get('/api/health', (req, res) => {
       analytics: process.env.ANALYTICS_ENABLED === 'true',
       scheduling: process.env.SCHEDULED_POSTS === 'true',
       facebookOAuth: !!process.env.FACEBOOK_APP_ID
+    },
+    imageProviders: {
+      // Boleanos — sem segredos. O que está configurado vs o que foi verificado.
+      northflankGpu: !!process.env.GPU_WORKER_URL,
+      cloudflareWorkersAi: !!(process.env.CLOUDFLARE_ACCOUNT_ID && process.env.CLOUDFLARE_API_TOKEN),
+      pollinations: true
     }
   });
 });

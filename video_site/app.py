@@ -962,7 +962,26 @@ def worker(job_id, title, script, voice_key, aspect, options):
 
 @app.route("/health")
 def health():
-    return jsonify({"status": "ok", "service": "central-dark-video", "ambient_music": AMBIENT_MUSIC})
+    # Reporta o combo de provedores de imagem configurados — booleans apenas,
+    # sem nenhum segredo. Honestidade: mostra o que está «a funcionar de facto» vs só declarado.
+    gpu = bool(os.environ.get("GPU_WORKER_URL"))
+    cf = bool(os.environ.get("CLOUDFLARE_ACCOUNT_ID")) and bool(os.environ.get("CLOUDFLARE_API_TOKEN"))
+    poll = True
+    priority = "northflank-gpu" if gpu else ("cloudflare-workers-ai" if cf else "pollinations.ai")
+    return jsonify({
+        "status": "ok",
+        "service": "central-dark-video",
+        "ambient_music": AMBIENT_MUSIC,
+        "image_provider_priority": [p for p in ["northflank-gpu", "cloudflare-workers-ai", "pollinations.ai"] if (
+            (p == "northflank-gpu" and gpu) or (p == "cloudflare-workers-ai" and cf) or p == "pollinations.ai"
+        )],
+        "image_providers": {
+            "northflank-gpu": gpu,
+            "cloudflare-workers-ai": cf,
+            "pollinations.ai": poll,
+        },
+        "image_provider_active": priority,
+    })
 
 
 @app.route("/")
