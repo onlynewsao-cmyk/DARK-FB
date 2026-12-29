@@ -1182,6 +1182,60 @@ def fetch_cloudflare_image(final_prompt, seed, steps=4):
     return image_bytes, "image/jpeg"
 
 
+def fetch_cloudflare_kontext(prompt, ref_bytes, ref_mime, seed=None):
+    """FLUX.1 Kontext [max] via Cloudflare Workers AI — foto de referência + pedido.
+
+    Útil para consistência de personagem: a referência é uma imagem (base64) e o
+    pedido descreve o que fazer com ela. ONE referência (schema oficial do modelo).
+
+    NOTA HONESTA: Kontext [max] é um modelo terceiro-pago (docs: ~$0.08/imagem) —
+    NO plano grátis pode recusar (HTTP 403/404). O chamador faz fallback.
+
+    Devolve (bytes, mime). Levanta exceção em qualquer falha.
+    """
+    account = os.environ.get("CLOUDFLARE_ACCOUNT_ID", "")
+    token = os.environ.get("CLOUDFLARE_API_TOKEN", "")
+    if not account or not token:
+        raise RuntimeError("CLOUDFLARE_ACCOUNT_ID/CLOUDFLARE_API_TOKEN não configurados")
+    url = f"https://api.cloudflare.com/client/v4/accounts/{account}/ai/run"
+    payload = {
+        "model": "black-forest-labs/flux-1-kontext-max",
+        "input": {
+            "prompt": prompt[:480],
+            "input_image": base64.b64encode(ref_bytes).decode("ascii"),
+            "output_format": "jpeg",
+        },
+    }
+    if seed is not None:
+        payload["input"]["seed"] = int(seed) % (2_000_000_000)
+    req = urllib.request.Request(
+        url, data=json.dumps(payload).encode("utf-8"), method="POST",
+        headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json", "User-Agent": WM_UA},
+    )
+    with urllib.request.urlopen(req, timeout=240) as resp:
+        data = json.loads(resp.read().decode("utf-8", errors="ignore"))
+    state = data.get("state") or ("unknown")
+    result = data.get("result") or {}
+    image = result.get("image") or ""
+    if not image:
+        raise RuntimeError(f"Kontext: sem imagem na resposta (state={state}): {str(data.get('errors'))[:200]}")
+    image_bytes = None
+    if isinstance(image, str) and image.startswith("http"):
+        host = urllib.parse.urlparse(image).netloc
+        if host != "cloudflare.com" and not host.endswith(".cloudflare.com"):
+            raise RuntimeError(f"Kontext: URL inesperada ({host})")
+        with urllib.request.urlopen(image, timeout=90) as img_resp:
+            img = img_resp.read()
+        if len(img) > 20 * 1024 * 1024:
+            raise RuntimeError("imagem do Kontext excede 20 MB")
+        image_bytes = img
+    else:
+        image_bytes = base64.b64decode(image, errors="ignore")
+    if not image_bytes or len(image_bytes) < 1000:
+        raise RuntimeError("Kontext: imagem devolvida não é válida")
+    return image_bytes, ("image/png" if image_bytes[:8] == b"\x89PNG\r\n\x1a\n" else "image/jpeg")
+
+
 def fetch_pollinations(final_prompt, width, height, seed):
     query = urllib.parse.quote(final_prompt, safe="")
     url = f"{POLLINATIONS_URL}{query}?width={width}&height={height}&nologo=true&seed={seed}"
@@ -1741,6 +1795,66 @@ def images_generate():
         "height": real_height,
         "size": len(image_bytes),
         "preview": preview,
+    })
+
+
+@app.route("/images/reference", methods=["POST"])
+def images_reference():
+    """Imagem com foto de referência + pedido (Kontext [max], foto do personagem).
+
+    multipart/form-data: prompt (texto), reference_image (arquivo image/*, ≤16 MB),
+    seed (opcional). Devolve a imagem gerada. No caso de recusa do modelo pago,
+    devolve 502 com a razão — o utilizador vê o que falhou, não uma imagem falsa.
+    """
+    prompt = re.sub(r"\s+", " ", (request.form.get("prompt") or "")).strip()[:480]
+    if len(prompt) < 4:
+        return jsonify({"error": "Descreva a imagem com pelo menos 4 letras."}), 400
+    file = request.files.get("reference_image")
+    if not file or not file.filename:
+        return jsonify({"error": "Envia uma foto de referência (1 imagem)."}), 400
+    mime = file.mimetype or ""
+    if not mime.startswith("image/"):
+        return jsonify({"error": "A referência tem de ser uma imagem (PNG/JPEG/WEBP)."}), 400
+    try:
+        ref_bytes = file.read()
+    except Exception:
+        return jsonify({"error": "Não foi possível ler a imagem de referência."}), 400
+    if len(ref_bytes) < 100 or len(ref_bytes) > 16 * 1024 * 1024:
+        return jsonify({"error": "A imagem de referência tem de pesar entre 0,1 KB e 16 MB."}), 400
+    try:
+        seed_raw = request.form.get("seed")
+        seed = int(seed_raw) if seed_raw not in (None, "") else None
+    except (TypeError, ValueError):
+        seed = None
+    if not (os.environ.get("CLOUDFLARE_ACCOUNT_ID") and os.environ.get("CLOUDFLARE_API_TOKEN")):
+        return jsonify({"error": "O caminho Kontext (foto de referência) precisa das chaves CLOUDFLARE_ACCOUNT_ID e CLOUDFLARE_API_TOKEN no serviço."}), 502
+    try:
+        image_bytes, image_mime = fetch_cloudflare_kontext(prompt, ref_bytes, mime, seed=seed)
+        provider = "cloudflare-kontext"
+    except Exception as exc:
+        app.logger.warning("kontext failed: %s", exc)
+        return jsonify({"error": f"Kontext indisponível agora: {str(exc)[:300]}"}), 502
+    ext = "png" if image_bytes[:8] == b"\x89PNG\r\n\x1a\n" else "jpg"
+    name = f"{uuid.uuid4().hex[:12]}.{ext}"
+    (UPLOAD_DIR / name).write_bytes(image_bytes)
+    preview = f"data:{image_mime};base64," + base64.b64encode(image_bytes).decode("ascii")
+    try:
+        import io
+        with Image.open(io.BytesIO(image_bytes)) as im:
+            real_width, real_height = im.size
+    except Exception:
+        real_width, real_height = (1024, 1024)
+    return jsonify({
+        "file": name,
+        "kind": "image",
+        "provider": provider,
+        "seed": seed,
+        "prompt": prompt,
+        "width": real_width,
+        "height": real_height,
+        "size": len(image_bytes),
+        "preview": preview,
+        "reference_used": True,
     })
 
 

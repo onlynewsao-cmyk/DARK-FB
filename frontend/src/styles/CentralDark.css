@@ -652,3 +652,14 @@ body {
 .vg-ai-meta strong { color: #f1f5f9; font-size: 14px; }
 .vg-ai-meta span { color: #94a3b8; font-size: 11px; }
 .vg-ai-meta .central-button { font-size: 12px; padding: 8px 12px; display: inline-flex; align-items: center; gap: 6px; }
+
+/* === Foto de referência (Kontext) === */
+.vg-ref-label { display: flex; justify-content: space-between; align-items: baseline; font-size: 12px; color: #cbd5e1; margin: 10px 0 6px; }
+.vg-ref-hint { font-size: 10.5px; color: #94a3b8; }
+.vg-ref-drop { display: block; cursor: pointer; border: 1px dashed rgba(139, 92, 246, 0.45); border-radius: 14px; background: rgba(17, 26, 46, 0.55); padding: 12px; text-align: center; transition: border-color .2s, background .2s; }
+.vg-ref-drop:hover { border-color: rgba(139, 92, 246, 0.8); background: rgba(23, 33, 57, 0.6); }
+.vg-ref-drop input { display: none; }
+.vg-ref-placeholder { display: inline-flex; align-items: center; gap: 8px; color: #a9b3c6; font-size: 12.5px; }
+.vg-ref-preview { display: flex; align-items: center; gap: 10px; padding: 2px; }
+.vg-ref-preview img { width: 52px; height: 52px; object-fit: cover; border-radius: 8px; border: 1px solid rgba(255,255,255,0.1); flex: 0 0 auto; }
+.vg-ref-name { font-size: 11px; color: #cbd5e1; text-align: left; word-break: break-all; }
