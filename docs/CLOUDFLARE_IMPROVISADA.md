@@ -56,3 +56,17 @@ O mesmo no Flask interno (`/health`): `image_provider_active` mostra qual proved
 irá servir a próxima imagem (`pollinations.ai` hoje → `cloudflare-workers-ai` quando as 2 chaves estiverem definidas).
 
 **Testado (2026-12-29)**: ligação de saída a `api.cloudflare.com` funciona; com token fictício a Cloudflare devolve 404 (account fictício) e a aplicação captura a recusa e faz fallback limpo. O caminho de sucesso **requer as chaves reais do teu Cloudflare** — não inventei uma imagem gerada.
+
+## Link direto (Cloudflare Workers AI)
+
+1. **Criar conta (grátis, sem cartão):** https://dash.cloudflare.com/sign-up — ou já tens? entra no **Workers AI**.
+2. **Workers AI page (link direct):** https://dash.cloudflare.com/?to=/:account/ai/workers-ai — escolhe o teu account, selecciona **"Use REST API"** → **"Create a Workers AI API Token"** → selecciona **"Create API Token"** → **copia o token** e guarda. (O teu token, pre-preenchido, dá **Workers AI: Read** — suficiente para `/ai/run`.)
+3. **Account ID:** o mesmo link — Copia o valor de **"Account ID"** para `CLOUDFLARE_ACCOUNT_ID`.
+4. **No serviço Northflank:** `dark-fb` → **Variables / Secrets** → adiciona:
+   - `CLOUDFLARE_ACCOUNT_ID` = o valor copiado no passo 3
+   - `CLOUDFLARE_API_TOKEN` = o valor copiado no passo 2
+5. Redeploy. Verificar — `/api/health` deve mostrar `"cloudflareWorkersAi": true`.
+
+**Alternativa custom token (mais granular):**  https://dash.cloudflare.com/profile/api-tokens → *Create Token* → custom → Workers AI **Read + Edit** (o guia oficial pede os dois para tokens criados à mão) + escopo Account = o teu account → *Continue to summary* → **Create Token**.
+
+**Sem secrets neste chat** — as 2 chaves ficam só no serviço Northflank (e tu as guardas), nunca comitadas no repo.
