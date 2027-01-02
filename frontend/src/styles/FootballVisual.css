@@ -1,0 +1,690 @@
+/* Football Visual Generator Styles */
+
+.fv-generator {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  margin-top: 24px;
+}
+
+@media (max-width: 1024px) {
+  .fv-generator {
+    grid-template-columns: 1fr;
+  }
+}
+
+.fv-form {
+  background: rgba(15, 23, 42, 0.6);
+  border: 1px solid rgba(139, 92, 246, 0.2);
+  border-radius: 16px;
+  padding: 24px;
+}
+
+.fv-form h3 {
+  margin: 0 0 20px 0;
+  color: #f8fafc;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.fv-field {
+  margin-bottom: 20px;
+}
+
+.fv-field label {
+  display: block;
+  margin-bottom: 8px;
+  color: #cbd5e1;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.fv-card-types {
+  display: flex;
+  gap: 8px;
+}
+
+.fv-type-btn {
+  flex: 1;
+  padding: 10px 16px;
+  background: rgba(30, 41, 59, 0.6);
+  border: 1px solid rgba(139, 92, 246, 0.2);
+  border-radius: 8px;
+  color: #94a3b8;
+  font-size: 0.875rem;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.fv-type-btn:hover {
+  background: rgba(139, 92, 246, 0.1);
+  border-color: rgba(139, 92, 246, 0.4);
+  color: #c4b5fd;
+}
+
+.fv-type-btn.active {
+  background: linear-gradient(135deg, #8b5cf6, #a78bfa);
+  border-color: #8b5cf6;
+  color: white;
+  font-weight: 600;
+}
+
+.fv-input {
+  width: 100%;
+  padding: 10px 14px;
+  background: rgba(30, 41, 59, 0.6);
+  border: 1px solid rgba(139, 92, 246, 0.2);
+  border-radius: 8px;
+  color: #f8fafc;
+  font-size: 0.875rem;
+  transition: all 0.2s;
+}
+
+.fv-input:focus {
+  outline: none;
+  border-color: #8b5cf6;
+  background: rgba(30, 41, 59, 0.8);
+  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.1);
+}
+
+.fv-input::placeholder {
+  color: #64748b;
+}
+
+.fv-team-input {
+  display: flex;
+  gap: 8px;
+}
+
+.fv-team-input .fv-input:first-child {
+  flex: 1;
+}
+
+.fv-score-input {
+  width: 80px !important;
+  text-align: center;
+  font-weight: 600;
+}
+
+.fv-logo-upload {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.fv-upload-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  background: rgba(139, 92, 246, 0.1);
+  border: 1px solid rgba(139, 92, 246, 0.3);
+  border-radius: 8px;
+  color: #c4b5fd;
+  font-size: 0.8125rem;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.fv-upload-btn:hover {
+  background: rgba(139, 92, 246, 0.2);
+  border-color: rgba(139, 92, 246, 0.5);
+}
+
+.fv-logo-preview {
+  color: #10b981;
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.fv-search-results {
+  margin-top: 8px;
+  background: rgba(30, 41, 59, 0.8);
+  border: 1px solid rgba(139, 92, 246, 0.2);
+  border-radius: 8px;
+  max-height: 200px;
+  overflow-y: auto;
+}
+
+.fv-search-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  cursor: pointer;
+  transition: all 0.2s;
+  border-bottom: 1px solid rgba(139, 92, 246, 0.1);
+}
+
+.fv-search-item:last-child {
+  border-bottom: none;
+}
+
+.fv-search-item:hover {
+  background: rgba(139, 92, 246, 0.1);
+}
+
+.fv-search-logo {
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+}
+
+.fv-scorer-row {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.fv-scorer-row .fv-input:first-child {
+  flex: 1;
+}
+
+.fv-minute-input {
+  width: 70px !important;
+  text-align: center;
+}
+
+.fv-remove-btn {
+  padding: 10px;
+  background: rgba(239, 68, 68, 0.1);
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  border-radius: 8px;
+  color: #fca5a5;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.fv-remove-btn:hover {
+  background: rgba(239, 68, 68, 0.2);
+  border-color: rgba(239, 68, 68, 0.5);
+}
+
+.fv-add-scorer {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 16px;
+  background: rgba(139, 92, 246, 0.1);
+  border: 1px solid rgba(139, 92, 246, 0.3);
+  border-radius: 8px;
+  color: #c4b5fd;
+  font-size: 0.875rem;
+  cursor: pointer;
+  transition: all 0.2s;
+  margin-top: 8px;
+}
+
+.fv-add-scorer:hover {
+  background: rgba(139, 92, 246, 0.2);
+  border-color: rgba(139, 92, 246, 0.5);
+}
+
+.fv-actions {
+  margin-top: 24px;
+}
+
+.fv-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 24px;
+  border-radius: 8px;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+  border: none;
+}
+
+.fv-btn-primary {
+  background: linear-gradient(135deg, #8b5cf6, #a78bfa);
+  color: white;
+  width: 100%;
+}
+
+.fv-btn-primary:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 16px rgba(139, 92, 246, 0.3);
+}
+
+.fv-btn-primary:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.fv-btn-download {
+  background: linear-gradient(135deg, #10b981, #34d399);
+  color: white;
+  width: 100%;
+  margin-top: 16px;
+}
+
+.fv-btn-download:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 16px rgba(16, 185, 129, 0.3);
+}
+
+.fv-spin {
+  animation: fv-spin 1s linear infinite;
+}
+
+@keyframes fv-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.fv-preview {
+  background: rgba(15, 23, 42, 0.6);
+  border: 1px solid rgba(139, 92, 246, 0.2);
+  border-radius: 16px;
+  padding: 24px;
+}
+
+.fv-preview h3 {
+  margin: 0 0 20px 0;
+  color: #f8fafc;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.fv-preview-card {
+  background: rgba(30, 41, 59, 0.4);
+  border-radius: 12px;
+  padding: 20px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 300px;
+}
+
+/* Football Cards */
+.fv-card {
+  width: 100%;
+  max-width: 500px;
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+}
+
+.fv-card-simple {
+  background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+  border: 2px solid rgba(139, 92, 246, 0.3);
+}
+
+.fv-card-detailed {
+  background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+  border: 2px solid rgba(139, 92, 246, 0.3);
+}
+
+.fv-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px 20px;
+  background: rgba(139, 92, 246, 0.1);
+  border-bottom: 1px solid rgba(139, 92, 246, 0.2);
+}
+
+.fv-competition {
+  color: #c4b5fd;
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.fv-date {
+  color: #94a3b8;
+  font-size: 0.8125rem;
+}
+
+.fv-status-badge {
+  padding: 4px 10px;
+  background: rgba(16, 185, 129, 0.2);
+  border: 1px solid rgba(16, 185, 129, 0.4);
+  border-radius: 6px;
+  color: #6ee7b7;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.fv-card-body {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 32px 24px;
+}
+
+.fv-team {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+}
+
+.fv-logo {
+  width: 80px;
+  height: 80px;
+  object-fit: contain;
+}
+
+.fv-logo-large {
+  width: 120px;
+  height: 120px;
+  object-fit: contain;
+}
+
+.fv-logo-placeholder {
+  width: 80px;
+  height: 80px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(139, 92, 246, 0.1);
+  border: 2px dashed rgba(139, 92, 246, 0.3);
+  border-radius: 12px;
+  font-size: 2rem;
+}
+
+.fv-logo-placeholder-large {
+  width: 120px;
+  height: 120px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(139, 92, 246, 0.1);
+  border: 2px dashed rgba(139, 92, 246, 0.3);
+  border-radius: 12px;
+  font-size: 3rem;
+}
+
+.fv-team-name {
+  color: #f8fafc;
+  font-size: 1rem;
+  font-weight: 600;
+  text-align: center;
+  max-width: 120px;
+  word-wrap: break-word;
+}
+
+.fv-team-name-large {
+  color: #f8fafc;
+  font-size: 1.125rem;
+  font-weight: 600;
+  text-align: center;
+  max-width: 150px;
+  word-wrap: break-word;
+}
+
+.fv-score {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 16px;
+}
+
+.fv-score-large {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 0 24px;
+}
+
+.fv-score-home,
+.fv-score-away {
+  font-size: 2.5rem;
+  font-weight: 700;
+  color: #f8fafc;
+  min-width: 60px;
+  text-align: center;
+}
+
+.fv-score-large .fv-score-home,
+.fv-score-large .fv-score-away {
+  font-size: 3.5rem;
+  min-width: 80px;
+}
+
+.fv-score-divider {
+  font-size: 2rem;
+  color: #64748b;
+  font-weight: 300;
+}
+
+.fv-score-large .fv-score-divider {
+  font-size: 3rem;
+}
+
+.fv-status {
+  color: #94a3b8;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.fv-status-text {
+  color: #10b981;
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.fv-score-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.fv-card-footer {
+  padding: 20px;
+  background: rgba(0, 0, 0, 0.2);
+  border-top: 1px solid rgba(139, 92, 246, 0.2);
+}
+
+.fv-scorers {
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.fv-scorer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+}
+
+.fv-scorer div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #cbd5e1;
+  font-size: 0.875rem;
+  padding: 6px 10px;
+  background: rgba(139, 92, 246, 0.1);
+  border-radius: 6px;
+}
+
+.fv-scorer.away div {
+  justify-content: flex-end;
+}
+
+/* Tabela de Classificação */
+.fv-standings {
+  width: 100%;
+  max-width: 800px;
+  background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+  border: 2px solid rgba(139, 92, 246, 0.3);
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.fv-standings-header {
+  padding: 20px;
+  background: rgba(139, 92, 246, 0.1);
+  border-bottom: 1px solid rgba(139, 92, 246, 0.2);
+}
+
+.fv-standings-title {
+  color: #c4b5fd;
+  font-size: 1.125rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.fv-standings-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.fv-standings-table thead {
+  background: rgba(0, 0, 0, 0.2);
+}
+
+.fv-standings-table th {
+  padding: 12px 16px;
+  text-align: left;
+  color: #94a3b8;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.fv-standings-table td {
+  padding: 14px 16px;
+  color: #f8fafc;
+  font-size: 0.875rem;
+  border-bottom: 1px solid rgba(139, 92, 246, 0.1);
+}
+
+.fv-standings-table tbody tr:hover {
+  background: rgba(139, 92, 246, 0.05);
+}
+
+.fv-standings-team {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.fv-standings-logo {
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+}
+
+.fv-standings-name {
+  font-weight: 600;
+}
+
+.fv-standings-pos {
+  font-weight: 700;
+  color: #c4b5fd;
+}
+
+.fv-standings-points {
+  font-weight: 700;
+  color: #10b981;
+  font-size: 1rem;
+}
+
+/* Standings Row Editor */
+.fv-standings-row {
+  background: rgba(30, 41, 59, 0.4);
+  border: 1px solid rgba(139, 92, 246, 0.2);
+  border-radius: 12px;
+  padding: 16px;
+  margin-bottom: 12px;
+}
+
+.fv-standings-row-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.fv-position {
+  color: #c4b5fd;
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.fv-standings-row-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.fv-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 8px;
+}
+
+.fv-stat-input {
+  text-align: center;
+  padding: 8px 4px !important;
+  font-size: 0.8125rem !important;
+}
+
+.fv-points {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  background: rgba(16, 185, 129, 0.1);
+  border: 1px solid rgba(16, 185, 129, 0.3);
+  border-radius: 8px;
+}
+
+.fv-points span {
+  color: #6ee7b7;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.fv-points strong {
+  color: #10b981;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+/* Tabs para modes */
+.fv-mode-tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 24px;
+}
+
+.fv-mode-tab {
+  flex: 1;
+  padding: 12px 20px;
+  background: rgba(30, 41, 59, 0.6);
+  border: 1px solid rgba(139, 92, 246, 0.2);
+  border-radius: 8px;
+  color: #94a3b8;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.fv-mode-tab:hover {
+  background: rgba(139, 92, 246, 0.1);
+  border-color: rgba(139, 92, 246, 0.4);
+  color: #c4b5fd;
+}
+
+.fv-mode-tab.active {
+  background: linear-gradient(135deg, #8b5cf6, #a78bfa);
+  border-color: #8b5cf6;
+  color: white;
+}

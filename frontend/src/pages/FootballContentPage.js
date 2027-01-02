@@ -5,11 +5,15 @@ import {
   Download, Eye, Edit3, Plus, Trash2, Copy, Share2,
   CheckCircle2, Clock, AlertCircle, Image as ImageIcon,
   Video, Hash, AtSign, Globe, Instagram, Facebook, Twitter,
-  ChevronDown, ChevronUp, Save, RefreshCw, Sparkles
+  ChevronDown, ChevronUp, Save, RefreshCw, Sparkles, BarChart3
 } from 'lucide-react';
 
 // Styles
 import '../styles/FootballContent.css';
+
+// Componentes Visuais
+import FootballVisualGenerator from '../components/FootballVisualGenerator';
+import FootballStandings from '../components/FootballStandings';
 
 // Templates de conteúdo
 const CONTENT_TEMPLATES = [
@@ -144,8 +148,9 @@ function FootballContentPage() {
   const [generatedContent, setGeneratedContent] = useState(null);
   const [savedContents, setSavedContents] = useState([]);
   const [isGenerating, setIsGenerating] = useState(false);
-  const [activeTab, setActiveTab] = useState('create'); // create, history, calendar
+  const [activeTab, setActiveTab] = useState('create'); // create, history, visual, standings
   const [editingContent, setEditingContent] = useState(null);
+  const [visualMode, setVisualMode] = useState('cards'); // cards, standings
 
   // Carregar conteúdos guardados
   useEffect(() => {
@@ -455,6 +460,20 @@ function FootballContentPage() {
           Criar Conteúdo
         </button>
         <button
+          className={`fc-tab ${activeTab === 'visual' ? 'active' : ''}`}
+          onClick={() => setActiveTab('visual')}
+        >
+          <ImageIcon size={18} />
+          Cards Visuais
+        </button>
+        <button
+          className={`fc-tab ${activeTab === 'standings' ? 'active' : ''}`}
+          onClick={() => setActiveTab('standings')}
+        >
+          <BarChart3 size={18} />
+          Classificação
+        </button>
+        <button
           className={`fc-tab ${activeTab === 'history' ? 'active' : ''}`}
           onClick={() => setActiveTab('history')}
         >
@@ -599,6 +618,36 @@ function FootballContentPage() {
               )}
             </>
           )}
+        </motion.div>
+      )}
+
+      {/* Visual Cards Tab */}
+      {activeTab === 'visual' && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          className="fc-visual"
+        >
+          <h2>📊 Criar Cards Visuais</h2>
+          <p className="fc-visual-subtitle">
+            Gere cards profissionais com placares, logos e estatísticas
+          </p>
+          <FootballVisualGenerator />
+        </motion.div>
+      )}
+
+      {/* Standings Tab */}
+      {activeTab === 'standings' && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          className="fc-visual"
+        >
+          <h2>🏆 Criar Tabela de Classificação</h2>
+          <p className="fc-visual-subtitle">
+            Gere tabelas de classificação com logos, pontos e estatísticas
+          </p>
+          <FootballStandings />
         </motion.div>
       )}
 
