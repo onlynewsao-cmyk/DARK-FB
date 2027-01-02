@@ -3,21 +3,25 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   Clapperboard, Download, Zap, Subtitles, TrendingUp,
   Loader2, AlertTriangle, Eye, Palette, Scissors,
-  Smartphone, Monitor, Square
+  Smartphone, Monitor, Square, Clock, Hash, Target,
+  Type, Volume2, Scissors as ScissorsIcon, Maximize2, Sliders
 } from 'lucide-react';
 
 // Styles
 import '../styles/ClipMaster.css';
 
 // API URL - usar proxy do backend
-const CLIPMASTER_API = process.env.REACT_APP_CLIPMASTER_URL ||
+// O proxy mapeia /api/clipmaster/X → localhost:8000/X
+// O Python tem endpoints em /api/process, /api/status, etc.
+// E static files em /static/videos, /static/thumbnails
+const CM_API = process.env.REACT_APP_CLIPMASTER_URL ||
   (process.env.NODE_ENV === 'production' ? '/api/clipmaster' : 'http://localhost:8000');
 
 const STYLE_OPTIONS = [
-  { value: 'tiktok', label: 'TikTok', hint: 'Vibrante' },
-  { value: 'reels', label: 'Reels', hint: 'Cinemático' },
-  { value: 'cinematic', label: 'Cinema', hint: 'Dramático' },
-  { value: 'clean', label: 'Clean', hint: 'Minimalista' },
+  { value: 'tiktok', label: 'TikTok', hint: 'Vibrante', emoji: '🎵' },
+  { value: 'reels', label: 'Reels', hint: 'Cinemático', emoji: '🎬' },
+  { value: 'cinematic', label: 'Cinema', hint: 'Dramático', emoji: '🎥' },
+  { value: 'clean', label: 'Clean', hint: 'Minimalista', emoji: '✨' },
 ];
 
 const FORMAT_OPTIONS = [
@@ -32,17 +36,26 @@ const RESOLUTION_OPTIONS = [
   { value: '720p', label: '720p', hint: 'HD' },
 ];
 
+const SUBTITLE_OPTIONS = [
+  { value: 'premium', label: 'Premium', hint: 'Word-by-word animado' },
+  { value: 'styled', label: 'Estilizadas', hint: 'Com fundo e bordas' },
+  { value: 'basic', label: 'Básicas', hint: 'Texto simples' },
+  { value: 'none', label: 'Sem legendas', hint: 'Apenas vídeo' },
+];
+
 function ClipMasterPage() {
   const [url, setUrl] = useState('');
   const [format, setFormat] = useState('9:16');
   const [resolution, setResolution] = useState('1080p');
   const [style, setStyle] = useState('tiktok');
+  const [subtitles, setSubtitles] = useState('premium');
   const [processing, setProcessing] = useState(false);
   const [status, setStatus] = useState('');
   const [progress, setProgress] = useState(0);
   const [clips, setClips] = useState([]);
   const [error, setError] = useState('');
   const [videoId, setVideoId] = useState('');
+  const [showAdvanced, setShowAdvanced] = useState(false);
 
   // Carregar dados existentes
   useEffect(() => {
@@ -69,8 +82,9 @@ function ClipMasterPage() {
     setProgress(0);
 
     try {
+      // O proxy Node mapeia /api/clipmaster/api/X → localhost:8000/api/X
       const res = await fetch(
-        `${CLIPMASTER_API}/process?url=${encodeURIComponent(url)}&format=${format}&resolution=${resolution}&style=${style}`,
+        `${CM_API}/api/process?url=${encodeURIComponent(url)}&format=${format}&resolution=${resolution}&style=${style}&subtitles=${subtitles}`,
         { method: 'POST' }
       );
       const data = await res.json();
@@ -103,7 +117,7 @@ function ClipMasterPage() {
 
     while (attempts < maxAttempts) {
       try {
-        const res = await fetch(`${CLIPMASTER_API}/status/${vidId}`);
+        const res = await fetch(`${CM_API}/api/status/${vidId}`);
         const data = await res.json();
 
         if (data.status === 'completed') {
@@ -131,15 +145,15 @@ function ClipMasterPage() {
   };
 
   const downloadClip = (clip) => {
-    window.open(`${CLIPMASTER_API}/download/${videoId}/${clip.id}`, '_blank');
+    window.open(`${CM_API}/api/download/${videoId}/${clip.id}`, '_blank');
   };
 
   const downloadSrt = (clip) => {
-    window.open(`${CLIPMASTER_API}/download-srt/${videoId}/${clip.id}`, '_blank');
+    window.open(`${CM_API}/api/download-srt/${videoId}/${clip.id}`, '_blank');
   };
 
   const downloadAll = () => {
-    window.open(`${CLIPMASTER_API}/download-all/${videoId}`, '_blank');
+    window.open(`${CM_API}/api/download-all/${videoId}`, '_blank');
   };
 
   const stats = {
@@ -213,7 +227,7 @@ function ClipMasterPage() {
           </button>
         </form>
 
-        {/* Config Panel */}
+        {/* Config Panel - Básico */}
         <div className="cm-config-panel">
           <div className="cm-config-group">
             <label>📱 Formato</label>
@@ -237,11 +251,86 @@ function ClipMasterPage() {
             <label>🎨 Estilo</label>
             <select value={style} onChange={(e) => setStyle(e.target.value)} disabled={processing}>
               {STYLE_OPTIONS.map(opt => (
-                <option key={opt.value} value={opt.value}>{opt.label} - {opt.hint}</option>
+                <option key={opt.value} value={opt.value}>{opt.emoji} {opt.label} - {opt.hint}</option>
               ))}
             </select>
           </div>
         </div>
+
+        {/* Advanced Toggle */}
+        <button
+          type="button"
+          className="cm-advanced-toggle"
+          onClick={() => setShowAdvanced(!showAdvanced)}
+          disabled={processing}
+        >
+          <Sliders size={16} />
+          {showAdvanced ? 'Ocultar opções avançadas' : 'Mostrar opções avançadas'}
+        </button>
+
+        {/* Advanced Config */}
+        <AnimatePresence>
+          {showAdvanced && (
+            <motion.div
+              className="cm-advanced-panel"
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              exit={{ opacity: 0, height: 0 }}
+              transition={{ duration: 0.2 }}
+            >
+              <div className="cm-config-group">
+                <label><Subtitles size={14} /> Legendas</label>
+                <select value={subtitles} onChange={(e) => setSubtitles(e.target.value)} disabled={processing}>
+                  {SUBTITLE_OPTIONS.map(opt => (
+                    <option key={opt.value} value={opt.value}>{opt.label} — {opt.hint}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="cm-style-preview">
+                <h4>Preview do estilo selecionado:</h4>
+                <div className="cm-style-info">
+                  {style === 'tiktok' && (
+                    <div className="cm-style-detail">
+                      <span className="cm-detail-tag">🎵 TikTok</span>
+                      <span>Legendas premium word-by-word</span>
+                      <span>Color grading vibrante</span>
+                      <span>Zoom Ken Burns automático</span>
+                      <span>Fonte 56px · Destaque amarelo</span>
+                    </div>
+                  )}
+                  {style === 'reels' && (
+                    <div className="cm-style-detail">
+                      <span className="cm-detail-tag">🎬 Reels</span>
+                      <span>Legendas premium animadas</span>
+                      <span>Color grading cinematográfico</span>
+                      <span>Sem zoom (estável)</span>
+                      <span>Fonte 48px · Destaque vermelho</span>
+                    </div>
+                  )}
+                  {style === 'cinematic' && (
+                    <div className="cm-style-detail">
+                      <span className="cm-detail-tag">🎥 Cinema</span>
+                      <span>Legendas estilizadas</span>
+                      <span>Color grading cinemático</span>
+                      <span>Zoom Ken Burns dramático</span>
+                      <span>Fonte 42px · Destaque dourado</span>
+                    </div>
+                  )}
+                  {style === 'clean' && (
+                    <div className="cm-style-detail">
+                      <span className="cm-detail-tag">✨ Clean</span>
+                      <span>Legendas básicas</span>
+                      <span>Sem color grading</span>
+                      <span>Sem zoom</span>
+                      <span>Fonte 36px · Destaque amarelo</span>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         {/* Features */}
         <div className="cm-features-list">
@@ -338,8 +427,8 @@ function ClipMasterPage() {
                 >
                   <div className="cm-clip-video-container">
                     <video
-                      src={`${CLIPMASTER_API}${clip.video_path}`}
-                      poster={`${CLIPMASTER_API}${clip.thumbnail_path}`}
+                      src={`${CM_API}/static/videos/${videoId}_${clip.id}.mp4`}
+                      poster={`${CM_API}/static/thumbnails/${videoId}_${clip.id}.jpg`}
                       controls
                     />
                     <div className="cm-clip-badge">▶ {Math.floor(clip.start_time / 60)}:{String(Math.floor(clip.start_time % 60)).padStart(2, '0')}</div>

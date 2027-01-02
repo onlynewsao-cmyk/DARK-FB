@@ -1064,6 +1064,7 @@ async def process_video(
     format: str = Query("9:16"),
     resolution: str = Query("1080p"),
     style: str = Query("tiktok"),
+    subtitles: str = Query("premium"),
     background_tasks: BackgroundTasks = None
 ):
     """Inicia o processamento do vídeo com configurações"""
@@ -1079,6 +1080,8 @@ async def process_video(
         resolution = "1080p"
     if style not in ["tiktok", "reels", "cinematic", "clean"]:
         style = "tiktok"
+    if subtitles not in ["none", "basic", "styled", "premium"]:
+        subtitles = "premium"
     
     # Verificar se já foi processado
     results_file = VIDEOS_DIR / f"{video_id}_results.json"
@@ -1091,6 +1094,7 @@ async def process_video(
         format=format,
         resolution=resolution,
         style_preset=style,
+        subtitles=subtitles,
     )
     
     # Iniciar processamento em background
