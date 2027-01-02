@@ -2,7 +2,7 @@ import React from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { useAuth } from '../context/AuthContext';
-import { Home, FileText, Calendar, MessageSquare, BarChart3, Settings, LogOut, Facebook, Users, Shield, Video, HelpCircle } from 'lucide-react';
+import { Home, FileText, Calendar, MessageSquare, BarChart3, Settings, LogOut, Facebook, Users, Shield, Video, Film, HelpCircle } from 'lucide-react';
 
 const sidebarItems = [
   { path: '/dashboard', icon: Home, label: 'Central' },
