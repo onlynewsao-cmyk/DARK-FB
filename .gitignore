@@ -74,3 +74,12 @@ clipmaster/__pycache__/
 clipmaster/static/videos/temp_*
 clipmaster/static/videos/jump_*
 clipmaster/static/videos/IvA0GQ7txPI*
+
+# Large video files
+*.mp4
+*.zip
+*.webm
+*.mkv
+clipmaster/static/videos/*
+clipmaster/static/thumbnails/*
+!clipmaster/static/.gitkeep
