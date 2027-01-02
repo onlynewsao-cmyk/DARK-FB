@@ -62,3 +62,15 @@ video_site/__pycache__/
 video_site/templates/__pycache__/
 *.pyc
 __pycache__/
+
+# ClipMaster generated files
+clipmaster/static/videos/*.mp4
+clipmaster/static/videos/*.srt
+clipmaster/static/videos/*.json3
+clipmaster/static/videos/*.tmp.*
+clipmaster/static/videos/concat_*.txt
+clipmaster/static/thumbnails/*.jpg
+clipmaster/__pycache__/
+clipmaster/static/videos/temp_*
+clipmaster/static/videos/jump_*
+clipmaster/static/videos/IvA0GQ7txPI*

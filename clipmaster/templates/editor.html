@@ -1,0 +1,1161 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>✏️ ClipMaster Editor Manual</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        :root {
+            --primary: #6C63FF;
+            --primary-dark: #5A52D5;
+            --secondary: #FF6584;
+            --accent: #00D9FF;
+            --success: #00E676;
+            --warning: #FFB300;
+            --danger: #FF5252;
+            --bg: #080812;
+            --bg-card: #1A1A2E;
+            --bg-hover: #232340;
+            --bg-input: #16213E;
+            --text: #F0F0FF;
+            --text-muted: #8888AA;
+            --border: #2A2A4A;
+        }
+        
+        body {
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+        }
+        
+        /* Header */
+        .header {
+            background: var(--bg-card);
+            border-bottom: 1px solid var(--border);
+            padding: 16px 24px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            backdrop-filter: blur(20px);
+        }
+        
+        .header-left {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        
+        .logo-icon {
+            width: 40px;
+            height: 40px;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+        }
+        
+        .header h1 {
+            font-size: 18px;
+            font-weight: 700;
+        }
+        
+        .header h1 span {
+            color: var(--text-muted);
+            font-weight: 400;
+            font-size: 14px;
+        }
+        
+        .video-badge {
+            padding: 8px 16px;
+            background: var(--bg-input);
+            border-radius: 10px;
+            font-size: 13px;
+            color: var(--text-muted);
+        }
+        
+        .video-badge strong {
+            color: var(--text);
+        }
+        
+        /* Main Layout */
+        .main-layout {
+            display: grid;
+            grid-template-columns: 1fr 400px;
+            gap: 20px;
+            padding: 20px;
+            max-width: 1600px;
+            margin: 0 auto;
+            height: calc(100vh - 72px);
+        }
+        
+        /* Timeline Panel */
+        .timeline-panel {
+            background: var(--bg-card);
+            border-radius: 16px;
+            border: 1px solid var(--border);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .panel-header {
+            padding: 16px 20px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .panel-header h2 {
+            font-size: 16px;
+            font-weight: 700;
+        }
+        
+        .panel-header .count {
+            background: var(--primary);
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: 700;
+        }
+        
+        /* Timeline Visual */
+        .timeline-container {
+            padding: 20px;
+            flex: 1;
+            overflow-y: auto;
+        }
+        
+        .timeline-bar {
+            position: relative;
+            height: 60px;
+            background: var(--bg-input);
+            border-radius: 12px;
+            margin-bottom: 20px;
+            overflow: hidden;
+            cursor: pointer;
+        }
+        
+        .timeline-duration {
+            position: absolute;
+            top: 8px;
+            right: 12px;
+            font-size: 12px;
+            color: var(--text-muted);
+            font-weight: 600;
+        }
+        
+        .clip-segment {
+            position: absolute;
+            top: 0;
+            height: 100%;
+            background: linear-gradient(135deg, rgba(108, 99, 255, 0.6), rgba(255, 101, 132, 0.6));
+            border-left: 3px solid var(--primary);
+            border-right: 3px solid var(--secondary);
+            cursor: move;
+            transition: all 0.2s;
+        }
+        
+        .clip-segment:hover {
+            background: linear-gradient(135deg, rgba(108, 99, 255, 0.8), rgba(255, 101, 132, 0.8));
+        }
+        
+        .clip-segment-label {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 11px;
+            font-weight: 700;
+            white-space: nowrap;
+            text-shadow: 0 1px 2px rgba(0,0,0,0.5);
+        }
+        
+        /* Clips List */
+        .clips-list {
+            flex: 1;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        
+        .clip-editor {
+            background: var(--bg-input);
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            transition: all 0.2s;
+            position: relative;
+        }
+        
+        .clip-editor:hover {
+            border-color: var(--primary);
+        }
+        
+        .clip-editor.editing {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px rgba(0, 217, 255, 0.15);
+        }
+        
+        .clip-header {
+            display: flex;
+            align-items: center;
+            padding: 12px 16px;
+            gap: 12px;
+            cursor: pointer;
+            border-bottom: 1px solid transparent;
+        }
+        
+        .clip-editor.expanded .clip-header {
+            border-bottom-color: var(--border);
+        }
+        
+        .clip-drag {
+            color: var(--text-muted);
+            cursor: grab;
+            font-size: 18px;
+            user-select: none;
+        }
+        
+        .clip-drag:active {
+            cursor: grabbing;
+        }
+        
+        .clip-number {
+            width: 28px;
+            height: 28px;
+            background: var(--primary);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            font-weight: 700;
+            flex-shrink: 0;
+        }
+        
+        .clip-title-input {
+            flex: 1;
+            background: transparent;
+            border: none;
+            color: var(--text);
+            font-size: 14px;
+            font-weight: 600;
+            outline: none;
+            padding: 4px 0;
+        }
+        
+        .clip-title-input:focus {
+            background: var(--bg);
+            padding: 4px 8px;
+            border-radius: 6px;
+        }
+        
+        .clip-score {
+            padding: 4px 10px;
+            background: rgba(0, 230, 118, 0.15);
+            color: var(--success);
+            border-radius: 8px;
+            font-size: 12px;
+            font-weight: 700;
+        }
+        
+        .clip-actions-bar {
+            display: flex;
+            gap: 4px;
+        }
+        
+        .icon-btn {
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            background: transparent;
+            color: var(--text-muted);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+            transition: all 0.2s;
+        }
+        
+        .icon-btn:hover {
+            background: var(--bg);
+            color: var(--text);
+            border-color: var(--primary);
+        }
+        
+        .icon-btn.danger:hover {
+            color: var(--danger);
+            border-color: var(--danger);
+        }
+        
+        /* Expanded Details */
+        .clip-details {
+            padding: 16px;
+            display: none;
+        }
+        
+        .clip-editor.expanded .clip-details {
+            display: block;
+        }
+        
+        .time-sliders {
+            margin-bottom: 16px;
+        }
+        
+        .slider-row {
+            display: grid;
+            grid-template-columns: 80px 1fr 60px;
+            gap: 12px;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        
+        .slider-label {
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--text-muted);
+            text-transform: uppercase;
+        }
+        
+        .time-display {
+            font-size: 13px;
+            font-weight: 700;
+            font-family: 'Courier New', monospace;
+            color: var(--accent);
+        }
+        
+        input[type="range"] {
+            -webkit-appearance: none;
+            width: 100%;
+            height: 6px;
+            background: var(--bg);
+            border-radius: 3px;
+            outline: none;
+        }
+        
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: var(--primary);
+            cursor: pointer;
+            box-shadow: 0 2px 6px rgba(108, 99, 255, 0.4);
+        }
+        
+        input[type="range"]::-moz-range-thumb {
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: var(--primary);
+            cursor: pointer;
+            border: none;
+        }
+        
+        .transcript-area {
+            width: 100%;
+            min-height: 80px;
+            background: var(--bg);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 12px;
+            color: var(--text);
+            font-size: 13px;
+            line-height: 1.5;
+            resize: vertical;
+            outline: none;
+            font-family: inherit;
+        }
+        
+        .transcript-area:focus {
+            border-color: var(--primary);
+        }
+        
+        .clip-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 12px;
+            gap: 8px;
+        }
+        
+        .duration-badge {
+            font-size: 13px;
+            color: var(--text-muted);
+        }
+        
+        .duration-badge strong {
+            color: var(--accent);
+        }
+        
+        .btn-render {
+            padding: 8px 16px;
+            border-radius: 10px;
+            border: none;
+            background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+            color: white;
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        
+        .btn-render:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(108, 99, 255, 0.3);
+        }
+        
+        .btn-render:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        .btn-download {
+            padding: 8px 16px;
+            border-radius: 10px;
+            border: 1px solid var(--border);
+            background: transparent;
+            color: var(--text);
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            text-decoration: none;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        
+        .btn-download:hover {
+            background: var(--bg);
+            border-color: var(--primary);
+        }
+        
+        /* Right Panel - Preview */
+        .preview-panel {
+            background: var(--bg-card);
+            border-radius: 16px;
+            border: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        
+        .preview-video-container {
+            aspect-ratio: 9/16;
+            background: #000;
+            position: relative;
+        }
+        
+        .preview-video-container video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        
+        .preview-placeholder {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            color: var(--text-muted);
+        }
+        
+        .preview-placeholder .icon {
+            font-size: 48px;
+            margin-bottom: 12px;
+        }
+        
+        .preview-info {
+            padding: 20px;
+            flex: 1;
+            overflow-y: auto;
+        }
+        
+        .preview-info h3 {
+            font-size: 16px;
+            font-weight: 700;
+            margin-bottom: 12px;
+        }
+        
+        .preview-stats {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+        
+        .preview-stat {
+            background: var(--bg-input);
+            padding: 12px;
+            border-radius: 10px;
+            text-align: center;
+        }
+        
+        .preview-stat .value {
+            font-size: 20px;
+            font-weight: 800;
+            color: var(--accent);
+        }
+        
+        .preview-stat .label {
+            font-size: 11px;
+            color: var(--text-muted);
+            margin-top: 4px;
+            text-transform: uppercase;
+        }
+        
+        /* Action Buttons */
+        .global-actions {
+            padding: 16px 20px;
+            border-top: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        
+        .btn-global {
+            padding: 12px;
+            border-radius: 12px;
+            border: none;
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            text-decoration: none;
+        }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            color: white;
+        }
+        
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(108, 99, 255, 0.3);
+        }
+        
+        .btn-secondary {
+            background: var(--bg-input);
+            color: var(--text);
+            border: 1px solid var(--border);
+        }
+        
+        .btn-secondary:hover {
+            background: var(--bg-hover);
+            border-color: var(--primary);
+        }
+        
+        /* Loading */
+        .loading-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(8, 8, 18, 0.9);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            gap: 16px;
+            z-index: 50;
+            border-radius: 12px;
+        }
+        
+        .loading-overlay.active {
+            display: flex;
+        }
+        
+        .spinner {
+            width: 48px;
+            height: 48px;
+            border: 4px solid var(--border);
+            border-top-color: var(--primary);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+        
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        
+        .loading-text {
+            font-size: 14px;
+            color: var(--text);
+            font-weight: 600;
+        }
+        
+        /* Toast */
+        .toast {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 16px 20px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+            transform: translateY(100px);
+            opacity: 0;
+            transition: all 0.3s;
+            z-index: 1000;
+        }
+        
+        .toast.show {
+            transform: translateY(0);
+            opacity: 1;
+        }
+        
+        .toast.success { border-left: 4px solid var(--success); }
+        .toast.error { border-left: 4px solid var(--danger); }
+        .toast.info { border-left: 4px solid var(--primary); }
+        
+        /* Drag & Drop */
+        .clip-editor.dragging {
+            opacity: 0.5;
+            border-color: var(--accent);
+        }
+        
+        .clip-editor.drag-over {
+            border-top: 3px solid var(--accent);
+        }
+        
+        /* Responsive */
+        @media (max-width: 1200px) {
+            .main-layout {
+                grid-template-columns: 1fr;
+                height: auto;
+            }
+            
+            .preview-panel {
+                max-height: 600px;
+            }
+        }
+        
+        /* Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        
+        ::-webkit-scrollbar-track {
+            background: var(--bg);
+        }
+        
+        ::-webkit-scrollbar-thumb {
+            background: var(--border);
+            border-radius: 4px;
+        }
+        
+        ::-webkit-scrollbar-thumb:hover {
+            background: var(--primary);
+        }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <div class="header-left">
+            <div class="logo-icon">✏️</div>
+            <div>
+                <h1>Editor Manual <span>— Ajuste seus clips</span></h1>
+            </div>
+        </div>
+        <div class="video-badge" id="videoBadge">
+            Carregando...
+        </div>
+    </header>
+    
+    <div class="main-layout">
+        <!-- Left: Timeline + Clips -->
+        <div class="timeline-panel">
+            <div class="panel-header">
+                <h2>📊 Timeline</h2>
+                <span class="count" id="clipsCount">0 clips</span>
+            </div>
+            
+            <div class="timeline-container">
+                <!-- Timeline Bar -->
+                <div class="timeline-bar" id="timelineBar">
+                    <div class="timeline-duration" id="videoDuration">00:00</div>
+                    <!-- Clip segments rendered dynamically -->
+                </div>
+                
+                <!-- Clips List -->
+                <div class="clips-list" id="clipsList">
+                    <!-- Rendered dynamically -->
+                </div>
+            </div>
+        </div>
+        
+        <!-- Right: Preview -->
+        <div class="preview-panel">
+            <div class="preview-video-container">
+                <div class="preview-placeholder" id="previewPlaceholder">
+                    <div class="icon">👆</div>
+                    <p>Clique em um clip para visualizar</p>
+                </div>
+                <video id="previewVideo" controls style="display:none"></video>
+            </div>
+            
+            <div class="preview-info">
+                <h3 id="previewTitle">Selecione um clip</h3>
+                
+                <div class="preview-stats">
+                    <div class="preview-stat">
+                        <div class="value" id="statDuration">--</div>
+                        <div class="label">Duração</div>
+                    </div>
+                    <div class="preview-stat">
+                        <div class="value" id="statScore">--</div>
+                        <div class="label">Score</div>
+                    </div>
+                    <div class="preview-stat">
+                        <div class="value" id="statStart">--</div>
+                        <div class="label">Início</div>
+                    </div>
+                    <div class="preview-stat">
+                        <div class="value" id="statEnd">--</div>
+                        <div class="label">Fim</div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="global-actions">
+                <button class="btn-global btn-primary" id="btnAddClip">
+                    ➕ Adicionar Clip Manual
+                </button>
+                <a href="#" class="btn-global btn-secondary" id="btnDownloadAll">
+                    📦 Baixar Todos (ZIP)
+                </a>
+                <a href="/" class="btn-global btn-secondary">
+                    🏠 Voltar ao Início
+                </a>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Toast -->
+    <div class="toast" id="toast">
+        <span id="toastIcon">✅</span>
+        <span id="toastMessage">Sucesso!</span>
+    </div>
+    
+    <script>
+        // ===== STATE =====
+        let state = {
+            videoId: null,
+            videoInfo: null,
+            clips: [],
+            selectedClipId: null,
+        };
+        
+        // ===== UTILS =====
+        function formatTime(seconds) {
+            const m = Math.floor(seconds / 60);
+            const s = Math.floor(seconds % 60);
+            return `${m}:${String(s).padStart(2, '0')}`;
+        }
+        
+        function showToast(message, type = 'success') {
+            const toast = document.getElementById('toast');
+            const icon = document.getElementById('toastIcon');
+            const msg = document.getElementById('toastMessage');
+            
+            toast.className = `toast ${type}`;
+            icon.textContent = type === 'success' ? '✅' : type === 'error' ? '❌' : 'ℹ️';
+            msg.textContent = message;
+            toast.classList.add('show');
+            
+            setTimeout(() => toast.classList.remove('show'), 3000);
+        }
+        
+        // ===== API =====
+        async function loadClips() {
+            const params = new URLSearchParams(window.location.search);
+            state.videoId = params.get('video') || 'IvA0GQ7txPI';
+            
+            try {
+                const res = await fetch(`/api/clips/${state.videoId}`);
+                const data = await res.json();
+                
+                state.videoInfo = data.video_info;
+                state.clips = data.clips;
+                
+                renderUI();
+            } catch (err) {
+                showToast('Erro ao carregar clips', 'error');
+            }
+        }
+        
+        async function updateClip(clipId, updates) {
+            try {
+                const res = await fetch(`/api/clip/${state.videoId}/${clipId}`, {
+                    method: 'PUT',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(updates)
+                });
+                const data = await res.json();
+                
+                // Update local state
+                const clip = state.clips.find(c => c.id === clipId);
+                if (clip) Object.assign(clip, data.clip);
+                
+                renderUI();
+                showToast('Clip atualizado', 'success');
+            } catch (err) {
+                showToast('Erro ao atualizar', 'error');
+            }
+        }
+        
+        async function deleteClip(clipId) {
+            if (!confirm('Remover este clip?')) return;
+            
+            try {
+                const res = await fetch(`/api/clip/${state.videoId}/${clipId}`, {
+                    method: 'DELETE'
+                });
+                await res.json();
+                
+                state.clips = state.clips.filter(c => c.id !== clipId);
+                renderUI();
+                showToast('Clip removido', 'success');
+            } catch (err) {
+                showToast('Erro ao remover', 'error');
+            }
+        }
+        
+        async function renderClip(clipId) {
+            const btn = document.querySelector(`[data-render="${clipId}"]`);
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = '⏳ Renderizando...';
+            }
+            
+            try {
+                const res = await fetch(`/api/clip/render?video_id=${state.videoId}&clip_id=${clipId}`, {
+                    method: 'POST'
+                });
+                
+                showToast('Re-renderização iniciada', 'info');
+                
+                // Poll for completion
+                const checkStatus = setInterval(async () => {
+                    try {
+                        const statusRes = await fetch(`/api/status/${state.videoId}`);
+                        const statusData = await statusRes.json();
+                        
+                        if (statusData.status === 'completed') {
+                            clearInterval(checkStatus);
+                            await loadClips();
+                            showToast('Renderização concluída!', 'success');
+                        }
+                    } catch (e) {
+                        clearInterval(checkStatus);
+                    }
+                }, 5000);
+                
+            } catch (err) {
+                showToast('Erro ao renderizar', 'error');
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerHTML = '🔄 Re-renderizar';
+                }
+            }
+        }
+        
+        async function addClip() {
+            const start = prompt('Tempo de início (segundos):', '0');
+            if (start === null) return;
+            
+            const end = prompt('Tempo de fim (segundos):', '60');
+            if (end === null) return;
+            
+            try {
+                const res = await fetch(`/api/clip/add?video_id=${state.videoId}`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        start_time: parseFloat(start),
+                        end_time: parseFloat(end)
+                    })
+                });
+                
+                const data = await res.json();
+                state.clips.push(data.clip);
+                renderUI();
+                showToast('Novo clip adicionado', 'success');
+            } catch (err) {
+                showToast('Erro ao adicionar clip', 'error');
+            }
+        }
+        
+        // ===== RENDER =====
+        function renderUI() {
+            // Video badge
+            document.getElementById('videoBadge').innerHTML = `
+                <strong>${state.videoId}</strong>
+                ${state.videoInfo ? ` • ${formatTime(state.videoInfo.duration)}` : ''}
+            `;
+            
+            // Timeline
+            const timelineBar = document.getElementById('timelineBar');
+            const videoDuration = state.videoInfo?.duration || 600;
+            document.getElementById('videoDuration').textContent = formatTime(videoDuration);
+            
+            // Clear old segments
+            timelineBar.querySelectorAll('.clip-segment').forEach(el => el.remove());
+            
+            state.clips.forEach((clip, i) => {
+                const left = (clip.start_time / videoDuration) * 100;
+                const width = ((clip.end_time - clip.start_time) / videoDuration) * 100;
+                
+                const seg = document.createElement('div');
+                seg.className = 'clip-segment';
+                seg.style.left = `${left}%`;
+                seg.style.width = `${Math.max(width, 2)}%`;
+                seg.innerHTML = `<div class="clip-segment-label">${i + 1}</div>`;
+                seg.onclick = () => selectClip(clip.id);
+                timelineBar.appendChild(seg);
+            });
+            
+            // Clips count
+            document.getElementById('clipsCount').textContent = `${state.clips.length} clips`;
+            
+            // Clips list
+            const clipsList = document.getElementById('clipsList');
+            clipsList.innerHTML = '';
+            
+            state.clips.forEach((clip, i) => {
+                const card = document.createElement('div');
+                card.className = 'clip-editor';
+                card.draggable = true;
+                card.dataset.clipId = clip.id;
+                
+                const isSelected = state.selectedClipId === clip.id;
+                if (isSelected) card.classList.add('expanded', 'editing');
+                
+                const hasVideo = clip.video_path && clip.video_path !== 'None';
+                
+                card.innerHTML = `
+                    <div class="clip-header">
+                        <span class="clip-drag">⋮⋮</span>
+                        <div class="clip-number">${i + 1}</div>
+                        <input type="text" class="clip-title-input" value="${clip.title || `Clip ${i+1}`}" 
+                               onchange="handleTitleChange('${clip.id}', this.value)">
+                        <span class="clip-score">${(clip.viral_score || clip.score || 0).toFixed(0)}pts</span>
+                        <div class="clip-actions-bar">
+                            <button class="icon-btn" onclick="toggleExpand('${clip.id}')" title="Expandir">
+                                ${isSelected ? '▼' : '▶'}
+                            </button>
+                            <a href="${clip.video_path || '#'}" download class="icon-btn" title="Baixar" 
+                               ${!hasVideo ? 'style="opacity:0.3;pointer-events:none"' : ''}>⬇</a>
+                            <button class="icon-btn danger" onclick="deleteClip('${clip.id}')" title="Remover">🗑</button>
+                        </div>
+                    </div>
+                    <div class="clip-details">
+                        <div class="time-sliders">
+                            <div class="slider-row">
+                                <span class="slider-label">Início</span>
+                                <input type="range" min="0" max="${videoDuration}" step="1"
+                                       value="${clip.start_time}" 
+                                       oninput="handleStartChange('${clip.id}', this.value)">
+                                <span class="time-display" id="start-${clip.id}">${formatTime(clip.start_time)}</span>
+                            </div>
+                            <div class="slider-row">
+                                <span class="slider-label">Fim</span>
+                                <input type="range" min="0" max="${videoDuration}" step="1"
+                                       value="${clip.end_time}"
+                                       oninput="handleEndChange('${clip.id}', this.value)">
+                                <span class="time-display" id="end-${clip.id}">${formatTime(clip.end_time)}</span>
+                            </div>
+                        </div>
+                        
+                        <textarea class="transcript-area" placeholder="Transcrição do clip..."
+                                  onchange="handleTranscriptChange('${clip.id}', this.value)">${clip.transcript || ''}</textarea>
+                        
+                        <div class="clip-footer">
+                            <div class="duration-badge">
+                                ⏱ Duração: <strong id="dur-${clip.id}">${formatTime(clip.duration || 0)}</strong>
+                            </div>
+                            <button class="btn-render" data-render="${clip.id}" 
+                                    onclick="renderClip('${clip.id}')"
+                                    ${!hasVideo ? '' : ''}>
+                                🔄 Re-renderizar
+                            </button>
+                        </div>
+                    </div>
+                `;
+                
+                // Drag events
+                card.addEventListener('dragstart', handleDragStart);
+                card.addEventListener('dragend', handleDragEnd);
+                card.addEventListener('dragover', handleDragOver);
+                card.addEventListener('drop', handleDrop);
+                
+                clipsList.appendChild(card);
+            });
+            
+            // Download all
+            document.getElementById('btnDownloadAll').href = `/api/download-all/${state.videoId}`;
+        }
+        
+        function selectClip(clipId) {
+            state.selectedClipId = clipId;
+            const clip = state.clips.find(c => c.id === clipId);
+            
+            if (clip) {
+                // Update preview
+                const video = document.getElementById('previewVideo');
+                const placeholder = document.getElementById('previewPlaceholder');
+                
+                if (clip.video_path && clip.video_path !== 'None') {
+                    video.src = clip.video_path;
+                    video.style.display = 'block';
+                    placeholder.style.display = 'none';
+                    video.play();
+                }
+                
+                document.getElementById('previewTitle').textContent = clip.title || clip.id;
+                document.getElementById('statDuration').textContent = formatTime(clip.duration || 0);
+                document.getElementById('statScore').textContent = (clip.viral_score || clip.score || 0).toFixed(0);
+                document.getElementById('statStart').textContent = formatTime(clip.start_time);
+                document.getElementById('statEnd').textContent = formatTime(clip.end_time);
+            }
+            
+            renderUI();
+        }
+        
+        function toggleExpand(clipId) {
+            if (state.selectedClipId === clipId) {
+                state.selectedClipId = null;
+            } else {
+                selectClip(clipId);
+                return;
+            }
+            renderUI();
+        }
+        
+        function handleTitleChange(clipId, value) {
+            updateClip(clipId, {title: value});
+        }
+        
+        function handleStartChange(clipId, value) {
+            const clip = state.clips.find(c => c.id === clipId);
+            const start = parseFloat(value);
+            const end = clip.end_time;
+            
+            if (start >= end - 5) {
+                showToast('Início deve ser pelo menos 5s antes do fim', 'error');
+                return;
+            }
+            
+            document.getElementById(`start-${clipId}`).textContent = formatTime(start);
+            document.getElementById(`dur-${clipId}`).textContent = formatTime(end - start);
+            
+            clearTimeout(clip._debounce);
+            clip._debounce = setTimeout(() => {
+                updateClip(clipId, {start_time: start});
+            }, 500);
+        }
+        
+        function handleEndChange(clipId, value) {
+            const clip = state.clips.find(c => c.id === clipId);
+            const end = parseFloat(value);
+            const start = clip.start_time;
+            
+            if (end <= start + 5) {
+                showToast('Fim deve ser pelo menos 5s após o início', 'error');
+                return;
+            }
+            
+            document.getElementById(`end-${clipId}`).textContent = formatTime(end);
+            document.getElementById(`dur-${clipId}`).textContent = formatTime(end - start);
+            
+            clearTimeout(clip._debounce);
+            clip._debounce = setTimeout(() => {
+                updateClip(clipId, {end_time: end});
+            }, 500);
+        }
+        
+        function handleTranscriptChange(clipId, value) {
+            updateClip(clipId, {transcript: value});
+        }
+        
+        // ===== DRAG AND DROP =====
+        let draggedClipId = null;
+        
+        function handleDragStart(e) {
+            draggedClipId = this.dataset.clipId;
+            this.classList.add('dragging');
+            e.dataTransfer.effectAllowed = 'move';
+        }
+        
+        function handleDragEnd(e) {
+            this.classList.remove('dragging');
+            document.querySelectorAll('.clip-editor').forEach(el => el.classList.remove('drag-over'));
+        }
+        
+        function handleDragOver(e) {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'move';
+            this.classList.add('drag-over');
+        }
+        
+        function handleDrop(e) {
+            e.preventDefault();
+            this.classList.remove('drag-over');
+            
+            const targetId = this.dataset.clipId;
+            if (draggedClipId === targetId) return;
+            
+            const dragIdx = state.clips.findIndex(c => c.id === draggedClipId);
+            const targetIdx = state.clips.findIndex(c => c.id === targetId);
+            
+            // Reorder
+            const [moved] = state.clips.splice(dragIdx, 1);
+            state.clips.splice(targetIdx, 0, moved);
+            
+            // Re-index IDs
+            state.clips.forEach((c, i) => c.id = `clip_${String(i + 1).padStart(3, '0')}`);
+            
+            // Save new order
+            fetch(`/api/clips/reorder?video_id=${state.videoId}`, {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify(state.clips.map(c => c.id))
+            });
+            
+            renderUI();
+            showToast('Ordem atualizada', 'success');
+        }
+        
+        // ===== INIT =====
+        document.getElementById('btnAddClip').addEventListener('click', addClip);
+        
+        loadClips();
+    </script>
+</body>
+</html>

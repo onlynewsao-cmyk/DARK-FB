@@ -1,0 +1,2353 @@
+{
+  "wireMagic": "pb3",
+  "pens": [ {
+  
+  } ],
+  "wsWinStyles": [ {
+  
+  } ],
+  "wpWinPositions": [ {
+  
+  } ],
+  "events": [ {
+    "tStartMs": 500,
+    "dDurationMs": 800,
+    "segs": [ {
+      "utf8": "disciplina"
+    } ]
+  }, {
+    "tStartMs": 3400,
+    "dDurationMs": 2100,
+    "segs": [ {
+      "utf8": "será que todo dia de manhã"
+    } ]
+  }, {
+    "tStartMs": 5733,
+    "dDurationMs": 1033,
+    "segs": [ {
+      "utf8": "quando vocês acordam"
+    } ]
+  }, {
+    "tStartMs": 7100,
+    "dDurationMs": 800,
+    "segs": [ {
+      "utf8": "todo dia"
+    } ]
+  }, {
+    "tStartMs": 8000,
+    "dDurationMs": 1000,
+    "segs": [ {
+      "utf8": "cês levanta a cama"
+    } ]
+  }, {
+    "tStartMs": 9966,
+    "dDurationMs": 1034,
+    "segs": [ {
+      "utf8": "hoje é segunda feira"
+    } ]
+  }, {
+    "tStartMs": 11133,
+    "dDurationMs": 833,
+    "segs": [ {
+      "utf8": "eu tô cansado"
+    } ]
+  }, {
+    "tStartMs": 12733,
+    "dDurationMs": 767,
+    "segs": [ {
+      "utf8": "dormi mal"
+    } ]
+  }, {
+    "tStartMs": 13500,
+    "dDurationMs": 933,
+    "segs": [ {
+      "utf8": "tô com dor de cabeça"
+    } ]
+  }, {
+    "tStartMs": 14766,
+    "dDurationMs": 1234,
+    "segs": [ {
+      "utf8": "ah hoje eu não vou não"
+    } ]
+  }, {
+    "tStartMs": 16733,
+    "dDurationMs": 800,
+    "segs": [ {
+      "utf8": "toca o despertador"
+    } ]
+  }, {
+    "tStartMs": 17533,
+    "dDurationMs": 1467,
+    "segs": [ {
+      "utf8": "e cê toca aquele botãozinho de soneca"
+    } ]
+  }, {
+    "tStartMs": 19200,
+    "dDurationMs": 1233,
+    "segs": [ {
+      "utf8": "que que te levanta naquele dia"
+    } ]
+  }, {
+    "tStartMs": 21033,
+    "dDurationMs": 800,
+    "segs": [ {
+      "utf8": "que você"
+    } ]
+  }, {
+    "tStartMs": 21933,
+    "dDurationMs": 2200,
+    "segs": [ {
+      "utf8": "não tem a menor motivação pra levantar"
+    } ]
+  }, {
+    "tStartMs": 24333,
+    "dDurationMs": 600,
+    "segs": [ {
+      "utf8": "tá chovendo"
+    } ]
+  }, {
+    "tStartMs": 24933,
+    "dDurationMs": 800,
+    "segs": [ {
+      "utf8": "tá fazendo frio"
+    } ]
+  }, {
+    "tStartMs": 25733,
+    "dDurationMs": 1267,
+    "segs": [ {
+      "utf8": "o trânsito tá horroroso"
+    } ]
+  }, {
+    "tStartMs": 27033,
+    "dDurationMs": 367,
+    "segs": [ {
+      "utf8": "meu Deus"
+    } ]
+  }, {
+    "tStartMs": 27400,
+    "dDurationMs": 566,
+    "segs": [ {
+      "utf8": "não vou querer"
+    } ]
+  }, {
+    "tStartMs": 27966,
+    "dDurationMs": 800,
+    "segs": [ {
+      "utf8": "não quero ir não"
+    } ]
+  }, {
+    "tStartMs": 28900,
+    "dDurationMs": 700,
+    "segs": [ {
+      "utf8": "que que te levanta"
+    } ]
+  }, {
+    "tStartMs": 29600,
+    "dDurationMs": 3200,
+    "segs": [ {
+      "utf8": "e contem com a disciplina desenvolvam hábitos"
+    } ]
+  }, {
+    "tStartMs": 33300,
+    "dDurationMs": 1666,
+    "segs": [ {
+      "utf8": "a vida não é daquilo que a gente deseja"
+    } ]
+  }, {
+    "tStartMs": 35033,
+    "dDurationMs": 1667,
+    "segs": [ {
+      "utf8": "mas sim aquilo que a gente merece"
+    } ]
+  }, {
+    "tStartMs": 37433,
+    "dDurationMs": 1200,
+    "segs": [ {
+      "utf8": "porque pagamos o preço"
+    } ]
+  }, {
+    "tStartMs": 39566,
+    "dDurationMs": 734,
+    "segs": [ {
+      "utf8": "na vida"
+    } ]
+  }, {
+    "tStartMs": 40300,
+    "dDurationMs": 1633,
+    "segs": [ {
+      "utf8": "nós escolhemos entre dois tipos de dor"
+    } ]
+  }, {
+    "tStartMs": 42133,
+    "dDurationMs": 1267,
+    "segs": [ {
+      "utf8": "entendam a dor como um processo"
+    } ]
+  }, {
+    "tStartMs": 43500,
+    "dDurationMs": 1266,
+    "segs": [ {
+      "utf8": "não uma dor especificamente"
+    } ]
+  }, {
+    "tStartMs": 44933,
+    "dDurationMs": 800,
+    "segs": [ {
+      "utf8": "um processo"
+    } ]
+  }, {
+    "tStartMs": 46100,
+    "dDurationMs": 1233,
+    "segs": [ {
+      "utf8": "ou a dor da disciplina"
+    } ]
+  }, {
+    "tStartMs": 47433,
+    "dDurationMs": 1300,
+    "segs": [ {
+      "utf8": "ou a dor do arrependimento"
+    } ]
+  }, {
+    "tStartMs": 49000,
+    "dDurationMs": 1233,
+    "segs": [ {
+      "utf8": "e você se arrependeu"
+    } ]
+  }, {
+    "tStartMs": 51100,
+    "dDurationMs": 933,
+    "segs": [ {
+      "utf8": "viva a disciplina"
+    } ]
+  }, {
+    "tStartMs": 52366,
+    "dDurationMs": 1000,
+    "segs": [ {
+      "utf8": "não se arrependa"
+    } ]
+  }, {
+    "tStartMs": 54166,
+    "dDurationMs": 2800,
+    "segs": [ {
+      "utf8": "disciplina é saber dizer não pros pequenos prazeres"
+    } ]
+  }, {
+    "tStartMs": 57033,
+    "dDurationMs": 1767,
+    "segs": [ {
+      "utf8": "pra dizer sim pra aquilo que você tem que fazer"
+    } ]
+  }, {
+    "tStartMs": 59600,
+    "dDurationMs": 433,
+    "segs": [ {
+      "utf8": "ah não"
+    } ]
+  }, {
+    "tStartMs": 60033,
+    "dDurationMs": 1700,
+    "segs": [ {
+      "utf8": "não mora longe o cliente"
+    } ]
+  }, {
+    "tStartMs": 61966,
+    "dDurationMs": 734,
+    "segs": [ {
+      "utf8": "bora lá visitar"
+    } ]
+  }, {
+    "tStartMs": 62700,
+    "dDurationMs": 466,
+    "segs": [ {
+      "utf8": "não é muito"
+    } ]
+  }, {
+    "tStartMs": 63166,
+    "dDurationMs": 967,
+    "segs": [ {
+      "utf8": "ah não vou ficar aqui hoje"
+    } ]
+  }, {
+    "tStartMs": 64166,
+    "dDurationMs": 1334,
+    "segs": [ {
+      "utf8": "não vou não vou ter que ficar com o pessoal"
+    } ]
+  }, {
+    "tStartMs": 65566,
+    "dDurationMs": 867,
+    "segs": [ {
+      "utf8": "vou dar uma descansada"
+    } ]
+  }, {
+    "tStartMs": 66566,
+    "dDurationMs": 1267,
+    "segs": [ {
+      "utf8": "diz não pra esse pequeno prazer"
+    } ]
+  }, {
+    "tStartMs": 67966,
+    "dDurationMs": 1767,
+    "segs": [ {
+      "utf8": "diz sim pra aquilo que você tem que fazer"
+    } ]
+  }, {
+    "tStartMs": 70400,
+    "dDurationMs": 2233,
+    "segs": [ {
+      "utf8": "será que todo dia cê acorda disposto a ir treinar"
+    } ]
+  }, {
+    "tStartMs": 72800,
+    "dDurationMs": 1100,
+    "segs": [ {
+      "utf8": "não mas eu tenho que treinar"
+    } ]
+  }, {
+    "tStartMs": 74300,
+    "dDurationMs": 800,
+    "segs": [ {
+      "utf8": "portanto"
+    } ]
+  }, {
+    "tStartMs": 75500,
+    "dDurationMs": 800,
+    "segs": [ {
+      "utf8": "dizer não"
+    } ]
+  }, {
+    "tStartMs": 76566,
+    "dDurationMs": 1767,
+    "segs": [ {
+      "utf8": "pros ruídos e os pequenos prazeres"
+    } ]
+  }, {
+    "tStartMs": 78633,
+    "dDurationMs": 800,
+    "segs": [ {
+      "utf8": "segundo ponto"
+    } ]
+  }, {
+    "tStartMs": 79566,
+    "dDurationMs": 800,
+    "segs": [ {
+      "utf8": "resiliência"
+    } ]
+  }, {
+    "tStartMs": 80733,
+    "dDurationMs": 1500,
+    "segs": [ {
+      "utf8": "quem é que tu nunca tomou um não"
+    } ]
+  }, {
+    "tStartMs": 82266,
+    "dDurationMs": 700,
+    "segs": [ {
+      "utf8": "ou seja"
+    } ]
+  }, {
+    "tStartMs": 82966,
+    "dDurationMs": 1800,
+    "segs": [ {
+      "utf8": "a vida vai nos trazer nãos"
+    } ]
+  }, {
+    "tStartMs": 85033,
+    "dDurationMs": 1533,
+    "segs": [ {
+      "utf8": "como a gente lida com esses nãos"
+    } ]
+  }, {
+    "tStartMs": 86800,
+    "dDurationMs": 766,
+    "segs": [ {
+      "utf8": "a gente aprende"
+    } ]
+  }, {
+    "tStartMs": 87566,
+    "dDurationMs": 1367,
+    "segs": [ {
+      "utf8": "levanta e segue em frente"
+    } ]
+  }, {
+    "tStartMs": 89366,
+    "dDurationMs": 800,
+    "segs": [ {
+      "utf8": "resiliência"
+    } ]
+  }, {
+    "tStartMs": 90400,
+    "dDurationMs": 1333,
+    "segs": [ {
+      "utf8": "ou a gente senta e chora"
+    } ]
+  }, {
+    "tStartMs": 93333,
+    "dDurationMs": 2100,
+    "segs": [ {
+      "utf8": "a grande questão é resiliência"
+    } ]
+  }, {
+    "tStartMs": 95966,
+    "dDurationMs": 2634,
+    "segs": [ {
+      "utf8": "aprender com os nãos e seguir em frente e retomar"
+    } ]
+  }, {
+    "tStartMs": 99500,
+    "dDurationMs": 1600,
+    "segs": [ {
+      "utf8": "agora pra quem te aprenda de verdade"
+    } ]
+  }, {
+    "tStartMs": 101500,
+    "dDurationMs": 1800,
+    "segs": [ {
+      "utf8": "a falta é assumir responsabilidade"
+    } ]
+  }, {
+    "tStartMs": 103833,
+    "dDurationMs": 267,
+    "segs": [ {
+      "utf8": "aprenda"
+    } ]
+  }, {
+    "tStartMs": 104233,
+    "dDurationMs": 800,
+    "segs": [ {
+      "utf8": "aprenda"
+    } ]
+  }, {
+    "tStartMs": 105300,
+    "dDurationMs": 800,
+    "segs": [ {
+      "utf8": "mude né"
+    } ]
+  }, {
+    "tStartMs": 106166,
+    "dDurationMs": 2134,
+    "segs": [ {
+      "utf8": "busque uma nova forma e conquiste"
+    } ]
+  }, {
+    "tStartMs": 108833,
+    "dDurationMs": 2600,
+    "segs": [ {
+      "utf8": "telefones celulares são 1 dispersão de foco tremendo"
+    } ]
+  }, {
+    "tStartMs": 111766,
+    "dDurationMs": 2534,
+    "segs": [ {
+      "utf8": "1 monte de pseudo informações e Tal"
+    } ]
+  }, {
+    "tStartMs": 114433,
+    "dDurationMs": 933,
+    "segs": [ {
+      "utf8": "lembre se 1 coisa"
+    } ]
+  }, {
+    "tStartMs": 115533,
+    "dDurationMs": 1800,
+    "segs": [ {
+      "utf8": "foquem naquilo que é importante"
+    } ]
+  }, {
+    "tStartMs": 119166,
+    "dDurationMs": 734,
+    "segs": [ {
+      "utf8": "OU seja"
+    } ]
+  }, {
+    "tStartMs": 119900,
+    "dDurationMs": 1433,
+    "segs": [ {
+      "utf8": "que que é importante pra vocês"
+    } ]
+  }, {
+    "tStartMs": 121600,
+    "dDurationMs": 3000,
+    "segs": [ {
+      "utf8": "foco Ali é naquilo que vocês controlam"
+    } ]
+  }, {
+    "tStartMs": 125233,
+    "dDurationMs": 2367,
+    "segs": [ {
+      "utf8": "aquilo que vocês não controlam é ruído"
+    } ]
+  }, {
+    "tStartMs": 128366,
+    "dDurationMs": 1467,
+    "segs": [ {
+      "utf8": "ah não porque a China não cresceu"
+    } ]
+  }, {
+    "tStartMs": 130100,
+    "dDurationMs": 1133,
+    "segs": [ {
+      "utf8": "o que importa pra gente"
+    } ]
+  }, {
+    "tStartMs": 131533,
+    "dDurationMs": 633,
+    "segs": [ {
+      "utf8": "e por último"
+    } ]
+  }, {
+    "tStartMs": 132166,
+    "dDurationMs": 800,
+    "segs": [ {
+      "utf8": "preparem se"
+    } ]
+  }, {
+    "tStartMs": 133200,
+    "dDurationMs": 1800,
+    "segs": [ {
+      "utf8": "conheçam tudo que é necessário saber"
+    } ]
+  }, {
+    "tStartMs": 135733,
+    "dDurationMs": 1467,
+    "segs": [ {
+      "utf8": "tá pra que vocês possam realmente"
+    } ]
+  }, {
+    "tStartMs": 137800,
+    "dDurationMs": 966,
+    "segs": [ {
+      "utf8": "ter êxito"
+    } ]
+  }, {
+    "tStartMs": 138933,
+    "dDurationMs": 1900,
+    "segs": [ {
+      "utf8": "e lembrem se o êxito"
+    } ]
+  }, {
+    "tStartMs": 141633,
+    "dDurationMs": 1067,
+    "segs": [ {
+      "utf8": "ele vem de vez em quando"
+    } ]
+  }, {
+    "tStartMs": 142833,
+    "dDurationMs": 1167,
+    "segs": [ {
+      "utf8": "é uma medalha de ouro"
+    } ]
+  }, {
+    "tStartMs": 144133,
+    "dDurationMs": 1400,
+    "segs": [ {
+      "utf8": "é uma grande conquista e tal"
+    } ]
+  }, {
+    "tStartMs": 145900,
+    "dDurationMs": 2133,
+    "segs": [ {
+      "utf8": "mas o sucesso é dar o nosso melhor"
+    } ]
+  }, {
+    "tStartMs": 148700,
+    "dDurationMs": 1200,
+    "segs": [ {
+      "utf8": "todos os dias"
+    } ]
+  }, {
+    "tStartMs": 150800,
+    "dDurationMs": 1400,
+    "segs": [ {
+      "utf8": "e isso é que nós temos que fazer"
+    } ]
+  }, {
+    "tStartMs": 152800,
+    "dDurationMs": 800,
+    "segs": [ {
+      "utf8": "todos os dias"
+    } ]
+  }, {
+    "tStartMs": 156600,
+    "dDurationMs": 1833,
+    "segs": [ {
+      "utf8": "então esse é o primeiro passo de motivação"
+    } ]
+  }, {
+    "tStartMs": 158533,
+    "dDurationMs": 800,
+    "segs": [ {
+      "utf8": "a paixão"
+    } ]
+  }, {
+    "tStartMs": 159700,
+    "dDurationMs": 1300,
+    "segs": [ {
+      "utf8": "fazemos porque amamos"
+    } ]
+  }, {
+    "tStartMs": 161633,
+    "dDurationMs": 1100,
+    "segs": [ {
+      "utf8": "eu quero poder ajudar as pessoas"
+    } ]
+  }, {
+    "tStartMs": 162833,
+    "dDurationMs": 1300,
+    "segs": [ {
+      "utf8": "a realizarem seus sonhos"
+    } ]
+  }, {
+    "tStartMs": 164233,
+    "dDurationMs": 1200,
+    "segs": [ {
+      "utf8": "eu tenho paixão por isso"
+    } ]
+  }, {
+    "tStartMs": 165833,
+    "dDurationMs": 933,
+    "segs": [ {
+      "utf8": "porque não é fácil não"
+    } ]
+  }, {
+    "tStartMs": 166900,
+    "dDurationMs": 533,
+    "segs": [ {
+      "utf8": "é simples"
+    } ]
+  }, {
+    "tStartMs": 167433,
+    "dDurationMs": 667,
+    "segs": [ {
+      "utf8": "trabalho duro"
+    } ]
+  }, {
+    "tStartMs": 168100,
+    "dDurationMs": 1700,
+    "segs": [ {
+      "utf8": "e se a gente não for apaixonado a gente desiste"
+    } ]
+  }, {
+    "tStartMs": 170333,
+    "dDurationMs": 1800,
+    "segs": [ {
+      "utf8": "a paixão nos torna perseverante"
+    } ]
+  }, {
+    "tStartMs": 172366,
+    "dDurationMs": 634,
+    "segs": [ {
+      "utf8": "porque eu amo o"
+    } ]
+  }, {
+    "tStartMs": 173000,
+    "dDurationMs": 800,
+    "segs": [ {
+      "utf8": "que eu faço"
+    } ]
+  }, {
+    "tStartMs": 174100,
+    "dDurationMs": 1333,
+    "segs": [ {
+      "utf8": "e não é só amar o processo"
+    } ]
+  }, {
+    "tStartMs": 175600,
+    "dDurationMs": 800,
+    "segs": [ {
+      "utf8": "não é só amar"
+    } ]
+  }, {
+    "tStartMs": 176533,
+    "dDurationMs": 2300,
+    "segs": [ {
+      "utf8": "é porque eu não trabalho na indústria do esporte"
+    } ]
+  }, {
+    "tStartMs": 179000,
+    "dDurationMs": 1033,
+    "segs": [ {
+      "utf8": "nem do entretenimento"
+    } ]
+  }, {
+    "tStartMs": 180133,
+    "dDurationMs": 1200,
+    "segs": [ {
+      "utf8": "eu trabalho na indústria de gente"
+    } ]
+  }, {
+    "tStartMs": 182500,
+    "dDurationMs": 1200,
+    "segs": [ {
+      "utf8": "quanto mais preparadas"
+    } ]
+  }, {
+    "tStartMs": 183833,
+    "dDurationMs": 967,
+    "segs": [ {
+      "utf8": "mais comprometidas"
+    } ]
+  }, {
+    "tStartMs": 185000,
+    "dDurationMs": 1100,
+    "segs": [ {
+      "utf8": "mais enfim"
+    } ]
+  }, {
+    "tStartMs": 186333,
+    "dDurationMs": 1300,
+    "segs": [ {
+      "utf8": "emocionalmente equilibradas"
+    } ]
+  }, {
+    "tStartMs": 188233,
+    "dDurationMs": 2067,
+    "segs": [ {
+      "utf8": "mais condições de realizar aquilo que a gente quer"
+    } ]
+  }, {
+    "tStartMs": 190400,
+    "dDurationMs": 566,
+    "segs": [ {
+      "utf8": "realizar"
+    } ]
+  }, {
+    "tStartMs": 190966,
+    "dDurationMs": 767,
+    "segs": [ {
+      "utf8": "a minha intenção"
+    } ]
+  }, {
+    "tStartMs": 191733,
+    "dDurationMs": 700,
+    "segs": [ {
+      "utf8": "a minha missão"
+    } ]
+  }, {
+    "tStartMs": 192433,
+    "dDurationMs": 3100,
+    "segs": [ {
+      "utf8": "é tentar fazer com que elas realizem o sonho delas"
+    } ]
+  }, {
+    "tStartMs": 196300,
+    "dDurationMs": 2266,
+    "segs": [ {
+      "utf8": "EU sou apenas 1 ferramenta pra que isso aconteça"
+    } ]
+  }, {
+    "tStartMs": 198833,
+    "dDurationMs": 1333,
+    "segs": [ {
+      "utf8": "agora lembre se de 1 coisa"
+    } ]
+  }, {
+    "tStartMs": 200900,
+    "dDurationMs": 800,
+    "segs": [ {
+      "utf8": "liderar"
+    } ]
+  }, {
+    "tStartMs": 202000,
+    "dDurationMs": 1000,
+    "segs": [ {
+      "utf8": "não é 1 concurso"
+    } ]
+  }, {
+    "tStartMs": 203200,
+    "dDurationMs": 800,
+    "segs": [ {
+      "utf8": "popularidade"
+    } ]
+  }, {
+    "tStartMs": 204800,
+    "dDurationMs": 1233,
+    "segs": [ {
+      "utf8": "quem aqui em algum momento"
+    } ]
+  }, {
+    "tStartMs": 206733,
+    "dDurationMs": 900,
+    "segs": [ {
+      "utf8": "não quis matar"
+    } ]
+  }, {
+    "tStartMs": 208366,
+    "dDurationMs": 1334,
+    "segs": [ {
+      "utf8": "é trabalhando numa empresa"
+    } ]
+  }, {
+    "tStartMs": 209766,
+    "dDurationMs": 634,
+    "segs": [ {
+      "utf8": "uma gerente"
+    } ]
+  }, {
+    "tStartMs": 210400,
+    "dDurationMs": 1533,
+    "segs": [ {
+      "utf8": "quem não quis matar um professor na escola"
+    } ]
+  }, {
+    "tStartMs": 212033,
+    "dDurationMs": 800,
+    "segs": [ {
+      "utf8": "uma professora"
+    } ]
+  }, {
+    "tStartMs": 213366,
+    "dDurationMs": 567,
+    "segs": [ {
+      "utf8": "mas depois"
+    } ]
+  }, {
+    "tStartMs": 213933,
+    "dDurationMs": 800,
+    "segs": [ {
+      "utf8": "com o tempo"
+    } ]
+  }, {
+    "tStartMs": 214800,
+    "dDurationMs": 1900,
+    "segs": [ {
+      "utf8": "quem não reconheceu a importância daquela pessoa"
+    } ]
+  }, {
+    "tStartMs": 216766,
+    "dDurationMs": 800,
+    "segs": [ {
+      "utf8": "na sua carreira"
+    } ]
+  }, {
+    "tStartMs": 217600,
+    "dDurationMs": 933,
+    "segs": [ {
+      "utf8": "se não fosse por ela"
+    } ]
+  }, {
+    "tStartMs": 219200,
+    "dDurationMs": 800,
+    "segs": [ {
+      "utf8": "se não fosse por ele"
+    } ]
+  }, {
+    "tStartMs": 220000,
+    "dDurationMs": 1166,
+    "segs": [ {
+      "utf8": "eu não teria chegado lá"
+    } ]
+  }, {
+    "tStartMs": 221766,
+    "dDurationMs": 2667,
+    "segs": [ {
+      "utf8": "então a liderança também para instigar as pessoas"
+    } ]
+  }, {
+    "tStartMs": 224900,
+    "dDurationMs": 800,
+    "segs": [ {
+      "utf8": "muitas vezes"
+    } ]
+  }, {
+    "tStartMs": 226400,
+    "dDurationMs": 833,
+    "segs": [ {
+      "utf8": "inspirar as pessoas"
+    } ]
+  }, {
+    "tStartMs": 227433,
+    "dDurationMs": 2800,
+    "segs": [ {
+      "utf8": "levar as pessoas a fazer algo que elas não querem fazer"
+    } ]
+  }, {
+    "tStartMs": 231900,
+    "dDurationMs": 2100,
+    "segs": [ {
+      "utf8": "para conquistar algo que elas querem conquistar"
+    } ]
+  }, {
+    "tStartMs": 234766,
+    "dDurationMs": 800,
+    "segs": [ {
+      "utf8": "pensem um pouco"
+    } ]
+  }, {
+    "tStartMs": 235633,
+    "dDurationMs": 767,
+    "segs": [ {
+      "utf8": "porque esse é um pouco"
+    } ]
+  }, {
+    "tStartMs": 236400,
+    "dDurationMs": 1900,
+    "segs": [ {
+      "utf8": "daquilo que a gente tem que fazer no nosso dia a dia"
+    } ]
+  }, {
+    "tStartMs": 238766,
+    "dDurationMs": 1434,
+    "segs": [ {
+      "utf8": "primeiro pilar de motivação"
+    } ]
+  }, {
+    "tStartMs": 240533,
+    "dDurationMs": 800,
+    "segs": [ {
+      "utf8": "a paixão"
+    } ]
+  }, {
+    "tStartMs": 242100,
+    "dDurationMs": 1066,
+    "segs": [ {
+      "utf8": "segundo pilar de motivação"
+    } ]
+  }, {
+    "tStartMs": 243366,
+    "dDurationMs": 1200,
+    "segs": [ {
+      "utf8": "quero exemplificar"
+    } ]
+  }, {
+    "tStartMs": 245366,
+    "dDurationMs": 1067,
+    "segs": [ {
+      "utf8": "o segundo pilar"
+    } ]
+  }, {
+    "tStartMs": 247033,
+    "dDurationMs": 2267,
+    "segs": [ {
+      "utf8": "através desse rapaz que tá aqui ajoelhado"
+    } ]
+  }, {
+    "tStartMs": 250033,
+    "dDurationMs": 1533,
+    "segs": [ {
+      "utf8": "Serginho Sérgio escadinha"
+    } ]
+  }, {
+    "tStartMs": 251700,
+    "dDurationMs": 2000,
+    "segs": [ {
+      "utf8": "lembram dele da seleção brasileira de vôlei"
+    } ]
+  }, {
+    "tStartMs": 254200,
+    "dDurationMs": 2100,
+    "segs": [ {
+      "utf8": "esse rapaz nasceu em perituba né"
+    } ]
+  }, {
+    "tStartMs": 256366,
+    "dDurationMs": 1034,
+    "segs": [ {
+      "utf8": "1 comunidade né"
+    } ]
+  }, {
+    "tStartMs": 257400,
+    "dDurationMs": 1366,
+    "segs": [ {
+      "utf8": "na periferia de São Paulo"
+    } ]
+  }, {
+    "tStartMs": 259366,
+    "dDurationMs": 2167,
+    "segs": [ {
+      "utf8": "esse rapaz não venceu pelo pilar da paixão"
+    } ]
+  }, {
+    "tStartMs": 261633,
+    "dDurationMs": 600,
+    "segs": [ {
+      "utf8": "ele venceu pelo"
+    } ]
+  }, {
+    "tStartMs": 262233,
+    "dDurationMs": 800,
+    "segs": [ {
+      "utf8": "pilar da"
+    } ]
+  }, {
+    "tStartMs": 263633,
+    "dDurationMs": 800,
+    "segs": [ {
+      "utf8": "necessidade"
+    } ]
+  }, {
+    "tStartMs": 265766,
+    "dDurationMs": 800,
+    "segs": [ {
+      "utf8": "ou seja"
+    } ]
+  }, {
+    "tStartMs": 266633,
+    "dDurationMs": 900,
+    "segs": [ {
+      "utf8": "ele precisava"
+    } ]
+  }, {
+    "tStartMs": 268033,
+    "dDurationMs": 2500,
+    "segs": [ {
+      "utf8": "a necessidade move a ação"
+    } ]
+  }, {
+    "tStartMs": 271366,
+    "dDurationMs": 1634,
+    "segs": [ {
+      "utf8": "ele venceu pela necessidade"
+    } ]
+  }, {
+    "tStartMs": 274566,
+    "dDurationMs": 1534,
+    "segs": [ {
+      "utf8": "paixão ou necessidade"
+    } ]
+  }, {
+    "tStartMs": 276400,
+    "dDurationMs": 1300,
+    "segs": [ {
+      "utf8": "sem isso não há solução"
+    } ]
+  }, {
+    "tStartMs": 277800,
+    "dDurationMs": 1366,
+    "segs": [ {
+      "utf8": "ou o misto das duas coisas"
+    } ]
+  }, {
+    "tStartMs": 279700,
+    "dDurationMs": 800,
+    "segs": [ {
+      "utf8": "eu preciso muito"
+    } ]
+  }, {
+    "tStartMs": 280833,
+    "dDurationMs": 900,
+    "segs": [ {
+      "utf8": "aí quando eu me torno"
+    } ]
+  }, {
+    "tStartMs": 282166,
+    "dDurationMs": 934,
+    "segs": [ {
+      "utf8": "não é mais porque eu preciso"
+    } ]
+  }, {
+    "tStartMs": 283300,
+    "dDurationMs": 1133,
+    "segs": [ {
+      "utf8": "porque eu amo o que eu faço"
+    } ]
+  }, {
+    "tStartMs": 284800,
+    "dDurationMs": 800,
+    "segs": [ {
+      "utf8": "ou seja"
+    } ]
+  }, {
+    "tStartMs": 286000,
+    "dDurationMs": 1333,
+    "segs": [ {
+      "utf8": "a motivação vem daí"
+    } ]
+  }, {
+    "tStartMs": 287700,
+    "dDurationMs": 2600,
+    "segs": [ {
+      "utf8": "esse rapaz transformou num líder dentro do nosso time"
+    } ]
+  }, {
+    "tStartMs": 290733,
+    "dDurationMs": 2267,
+    "segs": [ {
+      "utf8": "mas como rapaz sem nenhuma formação acadêmica"
+    } ]
+  }, {
+    "tStartMs": 293133,
+    "dDurationMs": 1033,
+    "segs": [ {
+      "utf8": "de origem humilde"
+    } ]
+  }, {
+    "tStartMs": 294333,
+    "dDurationMs": 1633,
+    "segs": [ {
+      "utf8": "se torna um líder"
+    } ]
+  }, {
+    "tStartMs": 296800,
+    "dDurationMs": 1433,
+    "segs": [ {
+      "utf8": "o líder pelo exemplo"
+    } ]
+  }, {
+    "tStartMs": 298566,
+    "dDurationMs": 1634,
+    "segs": [ {
+      "utf8": "sabe qual é a imagem que eu tenho dele"
+    } ]
+  }, {
+    "tStartMs": 300366,
+    "dDurationMs": 2567,
+    "segs": [ {
+      "utf8": "cada vez que ele entrava na quadra pra treinar e jogar"
+    } ]
+  }, {
+    "tStartMs": 303533,
+    "dDurationMs": 1667,
+    "segs": [ {
+      "utf8": "ele entrava na quadra pra treinar e jogar"
+    } ]
+  }, {
+    "tStartMs": 305333,
+    "dDurationMs": 1800,
+    "segs": [ {
+      "utf8": "com os pés correndo atrás de um prato de comida"
+    } ]
+  }, {
+    "tStartMs": 307433,
+    "dDurationMs": 800,
+    "segs": [ {
+      "utf8": "literalmente"
+    } ]
+  }, {
+    "tStartMs": 309033,
+    "dDurationMs": 1767,
+    "segs": [ {
+      "utf8": "e quando alguém a sua volta no time"
+    } ]
+  }, {
+    "tStartMs": 310933,
+    "dDurationMs": 967,
+    "segs": [ {
+      "utf8": "não dava cem por cento"
+    } ]
+  }, {
+    "tStartMs": 312033,
+    "dDurationMs": 1367,
+    "segs": [ {
+      "utf8": "ele é pra dentro e cobrava"
+    } ]
+  }, {
+    "tStartMs": 313700,
+    "dDurationMs": 666,
+    "segs": [ {
+      "utf8": "me ajudava"
+    } ]
+  }, {
+    "tStartMs": 314366,
+    "dDurationMs": 800,
+    "segs": [ {
+      "utf8": "eu gostava muito"
+    } ]
+  }, {
+    "tStartMs": 315700,
+    "dDurationMs": 2533,
+    "segs": [ {
+      "utf8": "ele pensava tão querer tirar o prato do meu filho"
+    } ]
+  }, {
+    "tStartMs": 318733,
+    "dDurationMs": 1033,
+    "segs": [ {
+      "utf8": "o líder pelo exemplo"
+    } ]
+  }, {
+    "tStartMs": 319933,
+    "dDurationMs": 1100,
+    "segs": [ {
+      "utf8": "lembrem se líderes"
+    } ]
+  }, {
+    "tStartMs": 322033,
+    "dDurationMs": 1167,
+    "segs": [ {
+      "utf8": "as pessoas a nossa volta"
+    } ]
+  }, {
+    "tStartMs": 323800,
+    "dDurationMs": 2133,
+    "segs": [ {
+      "utf8": "vão ouvir muito mais aquilo que a gente faz"
+    } ]
+  }, {
+    "tStartMs": 326633,
+    "dDurationMs": 1267,
+    "segs": [ {
+      "utf8": "do que aquilo que a gente diz"
+    } ]
+  }, {
+    "tStartMs": 329166,
+    "dDurationMs": 1667,
+    "segs": [ {
+      "utf8": "façam deem um exemplo"
+    } ]
+  }, {
+    "tStartMs": 331433,
+    "dDurationMs": 2700,
+    "segs": [ {
+      "utf8": "o que nós fazemos vai gritar na orelha das pessoas"
+    } ]
+  }, {
+    "tStartMs": 334300,
+    "dDurationMs": 900,
+    "segs": [ {
+      "utf8": "o que nós fizemos"
+    } ]
+  }, {
+    "tStartMs": 335366,
+    "dDurationMs": 800,
+    "segs": [ {
+      "utf8": "nós dissemos"
+    } ]
+  }, {
+    "tStartMs": 336633,
+    "dDurationMs": 1867,
+    "segs": [ {
+      "utf8": "e não adianta dizer e não fazer"
+    } ]
+  }, {
+    "tStartMs": 339766,
+    "dDurationMs": 1600,
+    "segs": [ {
+      "utf8": "hã tem que o modo do toque"
+    } ]
+  }, {
+    "tStartMs": 341500,
+    "dDurationMs": 300,
+    "segs": [ {
+      "utf8": "ou seja"
+    } ]
+  }, {
+    "tStartMs": 341800,
+    "dDurationMs": 1366,
+    "segs": [ {
+      "utf8": "caminhar segundo aquilo que você diz"
+    } ]
+  }, {
+    "tStartMs": 343366,
+    "dDurationMs": 800,
+    "segs": [ {
+      "utf8": "você prega"
+    } ]
+  }, {
+    "tStartMs": 344533,
+    "dDurationMs": 1000,
+    "segs": [ {
+      "utf8": "isso que é realmente importante"
+    } ]
+  }, {
+    "tStartMs": 345833,
+    "dDurationMs": 2000,
+    "segs": [ {
+      "utf8": "agora olha que interessante quando fala de um time"
+    } ]
+  }, {
+    "tStartMs": 348400,
+    "dDurationMs": 800,
+    "segs": [ {
+      "utf8": "de um time"
+    } ]
+  }, {
+    "tStartMs": 349300,
+    "dDurationMs": 733,
+    "segs": [ {
+      "utf8": "pessoas"
+    } ]
+  }, {
+    "tStartMs": 350033,
+    "dDurationMs": 767,
+    "segs": [ {
+      "utf8": "pra quem conhece"
+    } ]
+  }, {
+    "tStartMs": 350800,
+    "dDurationMs": 733,
+    "segs": [ {
+      "utf8": "um pouquinho de voleibol"
+    } ]
+  }, {
+    "tStartMs": 351533,
+    "dDurationMs": 800,
+    "segs": [ {
+      "utf8": "qual é a função dele"
+    } ]
+  }, {
+    "tStartMs": 352366,
+    "dDurationMs": 800,
+    "segs": [ {
+      "utf8": "ele é um líder"
+    } ]
+  }, {
+    "tStartMs": 353533,
+    "dDurationMs": 1033,
+    "segs": [ {
+      "utf8": "um líder não faz pontos"
+    } ]
+  }, {
+    "tStartMs": 354633,
+    "dDurationMs": 800,
+    "segs": [ {
+      "utf8": "o líder é suporte"
+    } ]
+  }, {
+    "tStartMs": 355500,
+    "dDurationMs": 866,
+    "segs": [ {
+      "utf8": "é back office"
+    } ]
+  }, {
+    "tStartMs": 356433,
+    "dDurationMs": 2067,
+    "segs": [ {
+      "utf8": "é aquele que nos ajuda a fazer o ponto"
+    } ]
+  }, {
+    "tStartMs": 358733,
+    "dDurationMs": 1500,
+    "segs": [ {
+      "utf8": "ele foi eleito o melhor jogador do mundo"
+    } ]
+  }, {
+    "tStartMs": 360333,
+    "dDurationMs": 700,
+    "segs": [ {
+      "utf8": "em dois mil e nove"
+    } ]
+  }, {
+    "tStartMs": 361033,
+    "dDurationMs": 867,
+    "segs": [ {
+      "utf8": "e dois mil e dezesseis não"
+    } ]
+  }, {
+    "tStartMs": 361966,
+    "dDurationMs": 534,
+    "segs": [ {
+      "utf8": "melhor líder"
+    } ]
+  }, {
+    "tStartMs": 362500,
+    "dDurationMs": 800,
+    "segs": [ {
+      "utf8": "melhor jogador"
+    } ]
+  }, {
+    "tStartMs": 363300,
+    "dDurationMs": 933,
+    "segs": [ {
+      "utf8": "que que significa isso"
+    } ]
+  }, {
+    "tStartMs": 364700,
+    "dDurationMs": 1933,
+    "segs": [ {
+      "utf8": "a valorização de todas as funções"
+    } ]
+  }, {
+    "tStartMs": 366733,
+    "dDurationMs": 2300,
+    "segs": [ {
+      "utf8": "todos são importantes dentro do time"
+    } ]
+  }, {
+    "tStartMs": 369700,
+    "dDurationMs": 900,
+    "segs": [ {
+      "utf8": "esse rapaz venceu"
+    } ]
+  }, {
+    "tStartMs": 371100,
+    "dDurationMs": 800,
+    "segs": [ {
+      "utf8": "pela necessidade"
+    } ]
+  }, {
+    "tStartMs": 372300,
+    "dDurationMs": 1733,
+    "segs": [ {
+      "utf8": "transformou no líder pelo exemplo"
+    } ]
+  }, {
+    "tStartMs": 374400,
+    "dDurationMs": 4300,
+    "segs": [ {
+      "utf8": "e ele simboliza pra mim o que se na força de um time"
+    } ]
+  }, {
+    "tStartMs": 379600,
+    "dDurationMs": 1600,
+    "segs": [ {
+      "utf8": "time e a missão dele"
+    } ]
+  }, {
+    "tStartMs": 381300,
+    "dDurationMs": 1933,
+    "segs": [ {
+      "utf8": "quando ele conclui a tarefa dele"
+    } ]
+  }, {
+    "tStartMs": 383366,
+    "dDurationMs": 967,
+    "segs": [ {
+      "utf8": "qual é a nossa missão"
+    } ]
+  }, {
+    "tStartMs": 384533,
+    "dDurationMs": 1300,
+    "segs": [ {
+      "utf8": "a nossa missão é agregar valor"
+    } ]
+  }, {
+    "tStartMs": 385966,
+    "dDurationMs": 867,
+    "segs": [ {
+      "utf8": "é somar né"
+    } ]
+  }, {
+    "tStartMs": 386900,
+    "dDurationMs": 1900,
+    "segs": [ {
+      "utf8": "e levar a um patamar superior"
+    } ]
+  }, {
+    "tStartMs": 389333,
+    "dDurationMs": 1600,
+    "segs": [ {
+      "utf8": "quero falar um pouquinho da cultura da minha empresa"
+    } ]
+  }, {
+    "tStartMs": 391000,
+    "dDurationMs": 1633,
+    "segs": [ {
+      "utf8": "que cês pensem um pouquinho na cultura de vocês"
+    } ]
+  }, {
+    "tStartMs": 393600,
+    "dDurationMs": 1033,
+    "segs": [ {
+      "utf8": "primeiro pilar"
+    } ]
+  }, {
+    "tStartMs": 394833,
+    "dDurationMs": 1533,
+    "segs": [ {
+      "utf8": "quando eu cheguei a seleção masculina eu falei"
+    } ]
+  }, {
+    "tStartMs": 396366,
+    "dDurationMs": 1034,
+    "segs": [ {
+      "utf8": "tem que saber se é uma cultura"
+    } ]
+  }, {
+    "tStartMs": 397533,
+    "dDurationMs": 1067,
+    "segs": [ {
+      "utf8": "quais são os nossos valores"
+    } ]
+  }, {
+    "tStartMs": 400033,
+    "dDurationMs": 2300,
+    "segs": [ {
+      "utf8": "sabe quais são o que que nos une aqui"
+    } ]
+  }, {
+    "tStartMs": 402533,
+    "dDurationMs": 1967,
+    "segs": [ {
+      "utf8": "e o primeiro pilar da nossa cultura é integridade"
+    } ]
+  }, {
+    "tStartMs": 404600,
+    "dDurationMs": 1000,
+    "segs": [ {
+      "utf8": "aqui ninguém vai enganar ninguém"
+    } ]
+  }, {
+    "tStartMs": 406033,
+    "dDurationMs": 2100,
+    "segs": [ {
+      "utf8": "nós queremos estabelecer um ambiente de confiança"
+    } ]
+  }, {
+    "tStartMs": 408333,
+    "dDurationMs": 2567,
+    "segs": [ {
+      "utf8": "onde eu acredito no comportamento do outro e vice versa"
+    } ]
+  }, {
+    "tStartMs": 411033,
+    "dDurationMs": 1467,
+    "segs": [ {
+      "utf8": "e pra isso tem que ter integridade"
+    } ]
+  }, {
+    "tStartMs": 412700,
+    "dDurationMs": 1933,
+    "segs": [ {
+      "utf8": "nós seremos corretos éticos"
+    } ]
+  }, {
+    "tStartMs": 414766,
+    "dDurationMs": 1234,
+    "segs": [ {
+      "utf8": "fazendo nosso melhor aqui"
+    } ]
+  }, {
+    "tStartMs": 416166,
+    "dDurationMs": 1234,
+    "segs": [ {
+      "utf8": "isso é um pouco da nossa cultura"
+    } ]
+  }, {
+    "tStartMs": 417533,
+    "dDurationMs": 1467,
+    "segs": [ {
+      "utf8": "ah não mas o Bernardinho é muito duro"
+    } ]
+  }, {
+    "tStartMs": 419033,
+    "dDurationMs": 767,
+    "segs": [ {
+      "utf8": "ele cobra muito não"
+    } ]
+  }, {
+    "tStartMs": 419800,
+    "dDurationMs": 633,
+    "segs": [ {
+      "utf8": "mas ele é justo"
+    } ]
+  }, {
+    "tStartMs": 420433,
+    "dDurationMs": 733,
+    "segs": [ {
+      "utf8": "é correto"
+    } ]
+  }, {
+    "tStartMs": 421166,
+    "dDurationMs": 800,
+    "segs": [ {
+      "utf8": "caso contrário não"
+    } ]
+  }, {
+    "tStartMs": 421966,
+    "dDurationMs": 967,
+    "segs": [ {
+      "utf8": "seria o líder deles"
+    } ]
+  }, {
+    "tStartMs": 423533,
+    "dDurationMs": 1800,
+    "segs": [ {
+      "utf8": "e vou dizer uma coisa sobre liderança importante"
+    } ]
+  }, {
+    "tStartMs": 426100,
+    "dDurationMs": 1133,
+    "segs": [ {
+      "utf8": "pra líderes presentes"
+    } ]
+  }, {
+    "tStartMs": 428766,
+    "dDurationMs": 3634,
+    "segs": [ {
+      "utf8": "as pessoas deixam de vir a nós por dois motivos"
+    } ]
+  }, {
+    "tStartMs": 432733,
+    "dDurationMs": 800,
+    "segs": [ {
+      "utf8": "primeiro"
+    } ]
+  }, {
+    "tStartMs": 434000,
+    "dDurationMs": 1733,
+    "segs": [ {
+      "utf8": "quando ela acredita que a gente não tenha"
+    } ]
+  }, {
+    "tStartMs": 435900,
+    "dDurationMs": 1233,
+    "segs": [ {
+      "utf8": "conhecimento pra ajudá la"
+    } ]
+  }, {
+    "tStartMs": 437400,
+    "dDurationMs": 1633,
+    "segs": [ {
+      "utf8": "mas ela deveria saber que nós vamos arrumar"
+    } ]
+  }, {
+    "tStartMs": 439133,
+    "dDurationMs": 2000,
+    "segs": [ {
+      "utf8": "alguém que tem conhecimento pra ajudá la ok"
+    } ]
+  }, {
+    "tStartMs": 442133,
+    "dDurationMs": 1567,
+    "segs": [ {
+      "utf8": "mas o segundo motivo ele é muito grave"
+    } ]
+  }, {
+    "tStartMs": 444566,
+    "dDurationMs": 2534,
+    "segs": [ {
+      "utf8": "quando elas não acreditam que nós queremos ajudá las"
+    } ]
+  }, {
+    "tStartMs": 447533,
+    "dDurationMs": 1567,
+    "segs": [ {
+      "utf8": "e nós não somos mais líderes"
+    } ]
+  }, {
+    "tStartMs": 449400,
+    "dDurationMs": 2233,
+    "segs": [ {
+      "utf8": "temos apenas um crachá qualquer"
+    } ]
+  }, {
+    "tStartMs": 451966,
+    "dDurationMs": 800,
+    "segs": [ {
+      "utf8": "mas as líderes"
+    } ]
+  }, {
+    "tStartMs": 453233,
+    "dDurationMs": 2900,
+    "segs": [ {
+      "utf8": "elas certamente estão permanentemente dispostas"
+    } ]
+  }, {
+    "tStartMs": 456333,
+    "dDurationMs": 800,
+    "segs": [ {
+      "utf8": "a ajudar"
+    } ]
+  }, {
+    "tStartMs": 457400,
+    "dDurationMs": 1400,
+    "segs": [ {
+      "utf8": "a colaborar né"
+    } ]
+  }, {
+    "tStartMs": 458933,
+    "dDurationMs": 2067,
+    "segs": [ {
+      "utf8": "enfim de alguma forma a inspirar né"
+    } ]
+  }, {
+    "tStartMs": 461133,
+    "dDurationMs": 800,
+    "segs": [ {
+      "utf8": "a ensinar"
+    } ]
+  }, {
+    "tStartMs": 462233,
+    "dDurationMs": 1000,
+    "segs": [ {
+      "utf8": "as pessoas a sua volta"
+    } ]
+  }, {
+    "tStartMs": 463800,
+    "dDurationMs": 2333,
+    "segs": [ {
+      "utf8": "primeiro pilar da nossa cultura é integridade"
+    } ]
+  }, {
+    "tStartMs": 466400,
+    "dDurationMs": 1400,
+    "segs": [ {
+      "utf8": "o segundo pilar é time"
+    } ]
+  }, {
+    "tStartMs": 467933,
+    "dDurationMs": 800,
+    "segs": [ {
+      "utf8": "por primeiro"
+    } ]
+  }, {
+    "tStartMs": 468800,
+    "dDurationMs": 1200,
+    "segs": [ {
+      "utf8": "nós somos um grande time"
+    } ]
+  }, {
+    "tStartMs": 470700,
+    "dDurationMs": 2400,
+    "segs": [ {
+      "utf8": "nós não vamos bater a nossa meta se nós formos sozinhos"
+    } ]
+  }, {
+    "tStartMs": 473233,
+    "dDurationMs": 1267,
+    "segs": [ {
+      "utf8": "por melhor que nós sejamos"
+    } ]
+  }, {
+    "tStartMs": 474800,
+    "dDurationMs": 1633,
+    "segs": [ {
+      "utf8": "agora nós vamos no terceiro pilar"
+    } ]
+  }, {
+    "tStartMs": 476833,
+    "dDurationMs": 1267,
+    "segs": [ {
+      "utf8": "terceiro pilar da cultura"
+    } ]
+  }, {
+    "tStartMs": 478300,
+    "dDurationMs": 500,
+    "segs": [ {
+      "utf8": "primeiro"
+    } ]
+  }, {
+    "tStartMs": 478800,
+    "dDurationMs": 733,
+    "segs": [ {
+      "utf8": "integridade"
+    } ]
+  }, {
+    "tStartMs": 479533,
+    "dDurationMs": 800,
+    "segs": [ {
+      "utf8": "segundo time"
+    } ]
+  }, {
+    "tStartMs": 480533,
+    "dDurationMs": 800,
+    "segs": [ {
+      "utf8": "terceiro"
+    } ]
+  }, {
+    "tStartMs": 481633,
+    "dDurationMs": 1100,
+    "segs": [ {
+      "utf8": "treinamento extremo"
+    } ]
+  }, {
+    "tStartMs": 483533,
+    "dDurationMs": 833,
+    "segs": [ {
+      "utf8": "a beladinho"
+    } ]
+  }, {
+    "tStartMs": 484433,
+    "dDurationMs": 800,
+    "segs": [ {
+      "utf8": "aquele maluco"
+    } ]
+  }, {
+    "tStartMs": 485366,
+    "dDurationMs": 2000,
+    "segs": [ {
+      "utf8": "eu tenho obsessão por treinamento"
+    } ]
+  }, {
+    "tStartMs": 488166,
+    "dDurationMs": 1800,
+    "segs": [ {
+      "utf8": "quanto mais eu conheço do meu produto"
+    } ]
+  }, {
+    "tStartMs": 490133,
+    "dDurationMs": 1667,
+    "segs": [ {
+      "utf8": "quanto mais eu conheço do meu clientela"
+    } ]
+  }, {
+    "tStartMs": 491933,
+    "dDurationMs": 800,
+    "segs": [ {
+      "utf8": "quanto mais eu conheço"
+    } ]
+  }, {
+    "tStartMs": 492733,
+    "dDurationMs": 1000,
+    "segs": [ {
+      "utf8": "dá até melhor"
+    } ]
+  }, {
+    "tStartMs": 493833,
+    "dDurationMs": 2167,
+    "segs": [ {
+      "utf8": "condições pra realizar aquilo que me cabe realizar"
+    } ]
+  }, {
+    "tStartMs": 496500,
+    "dDurationMs": 1300,
+    "segs": [ {
+      "utf8": "nada substitui o treinamento"
+    } ]
+  }, {
+    "tStartMs": 497833,
+    "dDurationMs": 800,
+    "segs": [ {
+      "utf8": "a capacitação"
+    } ]
+  }, {
+    "tStartMs": 498700,
+    "dDurationMs": 866,
+    "segs": [ {
+      "utf8": "o aprendizado"
+    } ]
+  }, {
+    "tStartMs": 499733,
+    "dDurationMs": 967,
+    "segs": [ {
+      "utf8": "não adianta uma frase bonita"
+    } ]
+  }, {
+    "tStartMs": 500900,
+    "dDurationMs": 1000,
+    "segs": [ {
+      "utf8": "tem que ser capaz de fazer"
+    } ]
+  }, {
+    "tStartMs": 501966,
+    "dDurationMs": 800,
+    "segs": [ {
+      "utf8": "de realizar"
+    } ]
+  }, {
+    "tStartMs": 503100,
+    "dDurationMs": 2200,
+    "segs": [ {
+      "utf8": "nosso terceiro pilar é treinamento extremo"
+    } ]
+  }, {
+    "tStartMs": 505366,
+    "dDurationMs": 1134,
+    "segs": [ {
+      "utf8": "sabe porque na vida"
+    } ]
+  }, {
+    "tStartMs": 506933,
+    "dDurationMs": 2200,
+    "segs": [ {
+      "utf8": "nós imaginamos que nós somos capazes de controlar"
+    } ]
+  }, {
+    "tStartMs": 509233,
+    "dDurationMs": 800,
+    "segs": [ {
+      "utf8": "muitas coisas"
+    } ]
+  }, {
+    "tStartMs": 510433,
+    "dDurationMs": 2333,
+    "segs": [ {
+      "utf8": "você controla o quanto de talento você tem não"
+    } ]
+  }, {
+    "tStartMs": 513600,
+    "dDurationMs": 1500,
+    "segs": [ {
+      "utf8": "a gente chega ao planeta terra"
+    } ]
+  }, {
+    "tStartMs": 515166,
+    "dDurationMs": 1267,
+    "segs": [ {
+      "utf8": "nós nascemos com um certo kit"
+    } ]
+  }, {
+    "tStartMs": 516933,
+    "dDurationMs": 600,
+    "segs": [ {
+      "utf8": "pessoal"
+    } ]
+  }, {
+    "tStartMs": 517533,
+    "dDurationMs": 1667,
+    "segs": [ {
+      "utf8": "um tem mais talentos para pessoas"
+    } ]
+  }, {
+    "tStartMs": 519566,
+    "dDurationMs": 1567,
+    "segs": [ {
+      "utf8": "outros pra tecnologia"
+    } ]
+  }, {
+    "tStartMs": 521400,
+    "dDurationMs": 1000,
+    "segs": [ {
+      "utf8": "outros pra esporte"
+    } ]
+  }, {
+    "tStartMs": 522566,
+    "dDurationMs": 1034,
+    "segs": [ {
+      "utf8": "outros pras artes"
+    } ]
+  }, {
+    "tStartMs": 523833,
+    "dDurationMs": 2167,
+    "segs": [ {
+      "utf8": "mas uma coisa que nós controlamos"
+    } ]
+  }, {
+    "tStartMs": 526533,
+    "dDurationMs": 1200,
+    "segs": [ {
+      "utf8": "o quanto de dedicação"
+    } ]
+  }, {
+    "tStartMs": 527766,
+    "dDurationMs": 2267,
+    "segs": [ {
+      "utf8": "de intensidade nós colocamos no processo de trabalho"
+    } ]
+  }, {
+    "tStartMs": 530166,
+    "dDurationMs": 1000,
+    "segs": [ {
+      "utf8": "isso depende de mim"
+    } ]
+  }, {
+    "tStartMs": 531933,
+    "dDurationMs": 1400,
+    "segs": [ {
+      "utf8": "depende de cada 1 de nós"
+    } ]
+  }, {
+    "tStartMs": 534166,
+    "dDurationMs": 834,
+    "segs": [ {
+      "utf8": "chegar no horário"
+    } ]
+  }, {
+    "tStartMs": 535133,
+    "dDurationMs": 700,
+    "segs": [ {
+      "utf8": "chegar mais cedo"
+    } ]
+  }, {
+    "tStartMs": 535833,
+    "dDurationMs": 967,
+    "segs": [ {
+      "utf8": "IR embora mais tarde"
+    } ]
+  }, {
+    "tStartMs": 537233,
+    "dDurationMs": 900,
+    "segs": [ {
+      "utf8": "se dedicar mais"
+    } ]
+  }, {
+    "tStartMs": 538233,
+    "dDurationMs": 667,
+    "segs": [ {
+      "utf8": "ler mais"
+    } ]
+  }, {
+    "tStartMs": 538900,
+    "dDurationMs": 800,
+    "segs": [ {
+      "utf8": "conhecer mais"
+    } ]
+  }, {
+    "tStartMs": 539933,
+    "dDurationMs": 767,
+    "segs": [ {
+      "utf8": "depende"
+    } ]
+  }, {
+    "tStartMs": 540700,
+    "dDurationMs": 2133,
+    "segs": [ {
+      "utf8": "de nós e pra nós ser 1 valor"
+    } ]
+  }, {
+    "tStartMs": 542933,
+    "dDurationMs": 800,
+    "segs": [ {
+      "utf8": "ah mas professor"
+    } ]
+  }, {
+    "tStartMs": 543766,
+    "dDurationMs": 834,
+    "segs": [ {
+      "utf8": "EU não quero trabalhar tanto"
+    } ]
+  }, {
+    "tStartMs": 544800,
+    "dDurationMs": 700,
+    "segs": [ {
+      "utf8": "não tem problema"
+    } ]
+  }, {
+    "tStartMs": 545500,
+    "dDurationMs": 900,
+    "segs": [ {
+      "utf8": "só não vai trabalhar comigo"
+    } ]
+  }, {
+    "tStartMs": 547233,
+    "dDurationMs": 2967,
+    "segs": [ {
+      "utf8": "fato é treinamento extremo é 1 pilar pra nós"
+    } ]
+  }, {
+    "tStartMs": 550300,
+    "dDurationMs": 533,
+    "segs": [ {
+      "utf8": "é 1 pilar"
+    } ]
+  }, {
+    "tStartMs": 550833,
+    "dDurationMs": 1333,
+    "segs": [ {
+      "utf8": "e lembrem se de 1 coisa"
+    } ]
+  }, {
+    "tStartMs": 553200,
+    "dDurationMs": 900,
+    "segs": [ {
+      "utf8": "lembrem se de 1 coisa"
+    } ]
+  }, {
+    "tStartMs": 554333,
+    "dDurationMs": 800,
+    "segs": [ {
+      "utf8": "abominem"
+    } ]
+  }, {
+    "tStartMs": 555633,
+    "dDurationMs": 800,
+    "segs": [ {
+      "utf8": "o pensamento"
+    } ]
+  }, {
+    "tStartMs": 556766,
+    "dDurationMs": 1367,
+    "segs": [ {
+      "utf8": "mas nós sempre fizemos assim"
+    } ]
+  }, {
+    "tStartMs": 558500,
+    "dDurationMs": 1033,
+    "segs": [ {
+      "utf8": "nós temos que fazer diferente"
+    } ]
+  }, {
+    "tStartMs": 559766,
+    "dDurationMs": 800,
+    "segs": [ {
+      "utf8": "tecnologia"
+    } ]
+  }, {
+    "tStartMs": 560566,
+    "dDurationMs": 600,
+    "segs": [ {
+      "utf8": "distância"
+    } ]
+  }, {
+    "tStartMs": 561166,
+    "dDurationMs": 800,
+    "segs": [ {
+      "utf8": "nós temos que aprender"
+    } ]
+  }, {
+    "tStartMs": 562100,
+    "dDurationMs": 1133,
+    "segs": [ {
+      "utf8": "o mundo nos faz"
+    } ]
+  }, {
+    "tStartMs": 563366,
+    "dDurationMs": 1667,
+    "segs": [ {
+      "utf8": "tem que nos adaptar muito rapidamente"
+    } ]
+  }, {
+    "tStartMs": 565133,
+    "dDurationMs": 1567,
+    "segs": [ {
+      "utf8": "eu não sei como será daqui pra frente"
+    } ]
+  }, {
+    "tStartMs": 566900,
+    "dDurationMs": 800,
+    "segs": [ {
+      "utf8": "mas uma coisa é certa"
+    } ]
+  }, {
+    "tStartMs": 567766,
+    "dDurationMs": 1734,
+    "segs": [ {
+      "utf8": "eu tenho que tá aprendendo e me adaptando"
+    } ]
+  }, {
+    "tStartMs": 569633,
+    "dDurationMs": 800,
+    "segs": [ {
+      "utf8": "as necessidades"
+    } ]
+  }, {
+    "tStartMs": 570733,
+    "dDurationMs": 600,
+    "segs": [ {
+      "utf8": "treinando"
+    } ]
+  }, {
+    "tStartMs": 571333,
+    "dDurationMs": 800,
+    "segs": [ {
+      "utf8": "me capacitando"
+    } ]
+  }, {
+    "tStartMs": 572533,
+    "dDurationMs": 800,
+    "segs": [ {
+      "utf8": "abominem"
+    } ]
+  }, {
+    "tStartMs": 573733,
+    "dDurationMs": 1267,
+    "segs": [ {
+      "utf8": "o sempre foi feito assim"
+    } ]
+  }, {
+    "tStartMs": 575033,
+    "dDurationMs": 2733,
+    "segs": [ {
+      "utf8": "porque o que o que foi feito lá atrás da mesma maneira"
+    } ]
+  }, {
+    "tStartMs": 577833,
+    "dDurationMs": 733,
+    "segs": [ {
+      "utf8": "não vai dar certo"
+    } ]
+  }, {
+    "tStartMs": 578566,
+    "dDurationMs": 834,
+    "segs": [ {
+      "utf8": "olhando pra frente"
+    } ]
+  }, {
+    "tStartMs": 579900,
+    "dDurationMs": 800,
+    "segs": [ {
+      "utf8": "não vai dar certo"
+    } ]
+  }, {
+    "tStartMs": 580933,
+    "dDurationMs": 2400,
+    "segs": [ {
+      "utf8": "é o mundo em constante evolução e mudança"
+    } ]
+  }, {
+    "tStartMs": 583533,
+    "dDurationMs": 1400,
+    "segs": [ {
+      "utf8": "nós temos que tá prontos pra isso"
+    } ]
+  }, {
+    "tStartMs": 585166,
+    "dDurationMs": 2467,
+    "segs": [ {
+      "utf8": "cada um de nós pensar como é que eu me desenvolvo"
+    } ]
+  }, {
+    "tStartMs": 587800,
+    "dDurationMs": 1566,
+    "segs": [ {
+      "utf8": "ah benadinho meu treinador"
+    } ]
+  }, {
+    "tStartMs": 589500,
+    "dDurationMs": 800,
+    "segs": [ {
+      "utf8": "ele vai me orientar"
+    } ]
+  }, {
+    "tStartMs": 590366,
+    "dDurationMs": 734,
+    "segs": [ {
+      "utf8": "eu preciso crescer"
+    } ]
+  }, {
+    "tStartMs": 591100,
+    "dDurationMs": 800,
+    "segs": [ {
+      "utf8": "eu preciso evoluir"
+    } ]
+  }, {
+    "tStartMs": 591933,
+    "dDurationMs": 1267,
+    "segs": [ {
+      "utf8": "a mãe de todas as virtudes"
+    } ]
+  }, {
+    "tStartMs": 594000,
+    "dDurationMs": 1000,
+    "segs": [ {
+      "utf8": "é a humildade"
+    } ]
+  }, {
+    "tStartMs": 596833,
+    "dDurationMs": 800,
+    "segs": [ {
+      "utf8": "humildade"
+    } ]
+  }, {
+    "tStartMs": 598166,
+    "dDurationMs": 2267,
+    "segs": [ {
+      "utf8": "a humildade nos faz entender que nós não somos"
+    } ]
+  }, {
+    "tStartMs": 600833,
+    "dDurationMs": 967,
+    "segs": [ {
+      "utf8": "nós apenas estamos"
+    } ]
+  }, {
+    "tStartMs": 604433,
+    "dDurationMs": 1067,
+    "segs": [ {
+      "utf8": "que ninguém é"
+    } ]
+  }, {
+    "tStartMs": 605800,
+    "dDurationMs": 1433,
+    "segs": [ {
+      "utf8": "está momentaneamente"
+    } ]
+  }, {
+    "tStartMs": 607800,
+    "dDurationMs": 2033,
+    "segs": [ {
+      "utf8": "2º que nós precisamos dos outros"
+    } ]
+  }, {
+    "tStartMs": 610733,
+    "dDurationMs": 1800,
+    "segs": [ {
+      "utf8": "é 1 frase de 1 amigo meu que é espetacular"
+    } ]
+  }, {
+    "tStartMs": 613166,
+    "dDurationMs": 1934,
+    "segs": [ {
+      "utf8": "seres humanos são anjos de 1 Asa"
+    } ]
+  }, {
+    "tStartMs": 615166,
+    "dDurationMs": 1967,
+    "segs": [ {
+      "utf8": "só que precisam de outros pra voar"
+    } ]
+  }, {
+    "tStartMs": 617766,
+    "dDurationMs": 800,
+    "segs": [ {
+      "utf8": "humildade"
+    } ]
+  }, {
+    "tStartMs": 618900,
+    "dDurationMs": 1500,
+    "segs": [ {
+      "utf8": "que nos faz ouvir as pessoas"
+    } ]
+  }, {
+    "tStartMs": 620633,
+    "dDurationMs": 1533,
+    "segs": [ {
+      "utf8": "como é que elas estão lá nas trincheiras"
+    } ]
+  }, {
+    "tStartMs": 622200,
+    "dDurationMs": 1433,
+    "segs": [ {
+      "utf8": "lá Tal que elas estão sentindo"
+    } ]
+  }, {
+    "tStartMs": 623800,
+    "dDurationMs": 1133,
+    "segs": [ {
+      "utf8": "fazendo orientá las"
+    } ]
+  }, {
+    "tStartMs": 625100,
+    "dDurationMs": 800,
+    "segs": [ {
+      "utf8": "ouvir as pessoas"
+    } ]
+  }, {
+    "tStartMs": 626033,
+    "dDurationMs": 1100,
+    "segs": [ {
+      "utf8": "nós precisamos deles"
+    } ]
+  }, {
+    "tStartMs": 627733,
+    "dDurationMs": 2567,
+    "segs": [ {
+      "utf8": "sabe qual é a forma de você manter um time campeão"
+    } ]
+  }, {
+    "tStartMs": 630500,
+    "dDurationMs": 833,
+    "segs": [ {
+      "utf8": "ao longo do tempo"
+    } ]
+  }, {
+    "tStartMs": 632300,
+    "dDurationMs": 900,
+    "segs": [ {
+      "utf8": "nunca perdendo"
+    } ]
+  }, {
+    "tStartMs": 633733,
+    "dDurationMs": 1500,
+    "segs": [ {
+      "utf8": "aquele espírito de aspirante"
+    } ]
+  }, {
+    "tStartMs": 635566,
+    "dDurationMs": 1034,
+    "segs": [ {
+      "utf8": "porque a única"
+    } ]
+  }, {
+    "tStartMs": 637233,
+    "dDurationMs": 933,
+    "segs": [ {
+      "utf8": "venda que importa"
+    } ]
+  }, {
+    "tStartMs": 638300,
+    "dDurationMs": 1833,
+    "segs": [ {
+      "utf8": "a única contrato é o próximo"
+    } ]
+  }, {
+    "tStartMs": 640533,
+    "dDurationMs": 1033,
+    "segs": [ {
+      "utf8": "o anterior já foi"
+    } ]
+  }, {
+    "tStartMs": 642133,
+    "dDurationMs": 800,
+    "segs": [ {
+      "utf8": "é o próximo"
+    } ]
+  }, {
+    "tStartMs": 642966,
+    "dDurationMs": 1600,
+    "segs": [ {
+      "utf8": "então permanentemente buscar"
+    } ]
+  } ]
+}
