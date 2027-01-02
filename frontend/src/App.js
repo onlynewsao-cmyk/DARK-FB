@@ -25,6 +25,7 @@ import ForgotPasswordPage from './pages/ForgotPasswordPage';
 import ResetPasswordPage from './pages/ResetPasswordPage';
 import AccountsPage from './pages/AccountsPage';
 import VideoGeneratorPage from './pages/VideoGeneratorPage';
+import ClipMasterPage from './pages/ClipMasterPage';
 import HelpPage from './pages/HelpPage';
 
 // Components
@@ -174,6 +175,7 @@ function AppContent() {
               <Route index element={<Navigate to="/dashboard" />} />
               <Route path="dashboard" element={<CentralDarkPage />} />
               <Route path="videos" element={<VideoGeneratorPage />} />
+              <Route path="clipmaster" element={<ClipMasterPage />} />
               <Route path="help" element={<HelpPage />} />
               <Route path="accounts" element={<AccountsPage />} />
               <Route path="posts" element={<PostsPage />} />

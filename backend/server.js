@@ -424,6 +424,52 @@ app.get('/api/health', (req, res) => {
 const swaggerUi = require('swagger-ui-express');
 const swaggerJsdoc = require('swagger-jsdoc');
 
+// ===== CLIPMASTER AI PROXY =====
+const CLIPMASTER_PORT = process.env.CLIPMASTER_PORT || 8000;
+const CLIPMASTER_HOST = process.env.CLIPMASTER_HOST || '127.0.0.1';
+
+const proxyToClipmaster = (req, res) => {
+  const suffix = req.originalUrl.replace(/^\/api\/clipmaster/, '') || '/';
+  const contentType = String(req.headers['content-type'] || '');
+  
+  const proxyReq = http.request({
+    hostname: CLIPMASTER_HOST,
+    port: CLIPMASTER_PORT,
+    path: suffix,
+    method: req.method,
+    headers: {
+      host: `${CLIPMASTER_HOST}:${CLIPMASTER_PORT}`,
+      ...(contentType ? { 'content-type': contentType } : {}),
+      ...(req.headers['content-length'] ? { 'content-length': req.headers['content-length'] } : {})
+    }
+  }, (proxyRes) => {
+    res.status(proxyRes.statusCode || 502);
+    ['content-type', 'content-length', 'cache-control'].forEach((header) => {
+      if (proxyRes.headers[header]) res.setHeader(header, proxyRes.headers[header]);
+    });
+    proxyRes.pipe(res);
+  });
+  
+  proxyReq.on('error', (err) => {
+    logger.error(`[clipmaster proxy] ${err.message}`);
+    if (!res.headersSent) res.status(503).json({ error: 'ClipMaster AI indisponível. Certifique-se de que o serviço Python está rodando na porta ' + CLIPMASTER_PORT });
+  });
+  
+  if (req.method === 'POST' && req.body) {
+    proxyReq.write(JSON.stringify(req.body));
+  }
+  proxyReq.end();
+};
+
+// Rota ClipMaster - sem auth para arquivos estáticos (vídeos, thumbnails)
+app.use('/api/clipmaster', (req, res) => {
+  const isPublicMedia = req.method === 'GET' && /^\/static\/(videos|thumbnails)\//.test(req.path);
+  if (isPublicMedia) {
+    return proxyToClipmaster(req, res);
+  }
+  return proxyToClipmaster(req, res);
+});
+
 const swaggerOptions = {
   definition: {
     openapi: '3.0.0',

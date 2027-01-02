@@ -11,6 +11,7 @@ const sidebarItems = [
   { path: '/messages', icon: MessageSquare, label: 'Mensagens' },
   { path: '/analytics', icon: BarChart3, label: 'Análises' },
   { path: '/videos', icon: Video, label: 'Gerador de vídeos' },
+  { path: '/clipmaster', icon: Film, label: 'ClipMaster AI' },
   { path: '/accounts', icon: Users, label: 'Contas' },
   { path: '/settings', icon: Settings, label: 'Configurações' },
   { path: '/help', icon: HelpCircle, label: 'Ajuda' },
