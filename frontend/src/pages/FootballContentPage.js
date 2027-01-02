@@ -5,15 +5,17 @@ import {
   Download, Eye, Edit3, Plus, Trash2, Copy, Share2,
   CheckCircle2, Clock, AlertCircle, Image as ImageIcon,
   Video, Hash, AtSign, Globe, Instagram, Facebook, Twitter,
-  ChevronDown, ChevronUp, Save, RefreshCw, Sparkles, BarChart3
+  ChevronDown, ChevronUp, Save, RefreshCw, Sparkles, BarChart3,
+  Wifi
 } from 'lucide-react';
 
 // Styles
 import '../styles/FootballContent.css';
 
-// Componentes Visuais
+// Componentes
 import FootballVisualGenerator from '../components/FootballVisualGenerator';
 import FootballStandings from '../components/FootballStandings';
+import FootballLiveMatches from '../components/FootballLiveMatches';
 
 // Templates de conteúdo
 const CONTENT_TEMPLATES = [
@@ -474,6 +476,13 @@ function FootballContentPage() {
           Classificação
         </button>
         <button
+          className={`fc-tab ${activeTab === 'live' ? 'active' : ''}`}
+          onClick={() => setActiveTab('live')}
+        >
+          <Wifi size={18} color="#ef4444" />
+          <span style={{ color: '#ef4444' }}>LIVE</span>
+        </button>
+        <button
           className={`fc-tab ${activeTab === 'history' ? 'active' : ''}`}
           onClick={() => setActiveTab('history')}
         >
@@ -648,6 +657,17 @@ function FootballContentPage() {
             Gere tabelas de classificação com logos, pontos e estatísticas
           </p>
           <FootballStandings />
+        </motion.div>
+      )}
+
+      {/* Live Tab */}
+      {activeTab === 'live' && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          className="fc-live"
+        >
+          <FootballLiveMatches />
         </motion.div>
       )}
 

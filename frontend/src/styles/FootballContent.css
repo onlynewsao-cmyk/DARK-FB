@@ -595,6 +595,16 @@
   }
 }
 
+/* Live Tab */
+.fc-live {
+  background: transparent;
+  padding: 0;
+}
+
+.fc-live > * {
+  max-width: 100%;
+}
+
 /* Visual Tabs */
 .fc-visual {
   max-width: 1400px;
