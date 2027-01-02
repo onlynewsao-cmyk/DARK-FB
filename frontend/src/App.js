@@ -26,6 +26,7 @@ import ResetPasswordPage from './pages/ResetPasswordPage';
 import AccountsPage from './pages/AccountsPage';
 import VideoGeneratorPage from './pages/VideoGeneratorPage';
 import ClipMasterPage from './pages/ClipMasterPage';
+import FootballContentPage from './pages/FootballContentPage';
 import HelpPage from './pages/HelpPage';
 
 // Components
@@ -176,6 +177,7 @@ function AppContent() {
               <Route path="dashboard" element={<CentralDarkPage />} />
               <Route path="videos" element={<VideoGeneratorPage />} />
               <Route path="clipmaster" element={<ClipMasterPage />} />
+              <Route path="football" element={<FootballContentPage />} />
               <Route path="help" element={<HelpPage />} />
               <Route path="accounts" element={<AccountsPage />} />
               <Route path="posts" element={<PostsPage />} />

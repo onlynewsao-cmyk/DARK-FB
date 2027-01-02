@@ -2,7 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
-  Shield, FileText, Calendar, MessageSquare, BarChart3, Video, Film,
+  Shield, FileText, Calendar, MessageSquare, BarChart3, Video, Film, Trophy,
   Users, Settings, HelpCircle, ArrowRight, Zap
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -15,6 +15,7 @@ const actions = [
   { to: '/analytics', icon: BarChart3, title: 'Análises', text: 'Veja resultados e métricas de Engagement.' },
   { to: '/videos', icon: Video, title: 'Gerador de vídeos', text: 'Crie narração, cenas e baixe o MP4.' },
   { to: '/clipmaster', icon: Film, title: 'ClipMaster AI', text: 'Transforme vídeos em shorts virais com IA.' },
+  { to: '/football', icon: Trophy, title: 'Futebol PRO', text: 'Conteúdos profissionais de futebol para redes sociais.' },
   { to: '/accounts', icon: Users, title: 'Contas', text: 'Gerencie as contas conectadas.' },
   { to: '/settings', icon: Settings, title: 'Configurações', text: 'Ajuste preferências e integrações.' },
   { to: '/help', icon: HelpCircle, title: 'Ajuda', text: 'Guias rápidos da Central Dark.' }
@@ -92,6 +93,7 @@ function CentralDarkPage() {
           <span>Mensagens</span>
           <span>Vídeos</span>
           <span>ClipMaster AI</span>
+          <span>Futebol PRO</span>
           <span>Análises</span>
         </div>
       </section>

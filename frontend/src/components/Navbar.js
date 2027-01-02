@@ -24,6 +24,7 @@ function Navbar({ onMenu }) {
     '/analytics': 'Análises',
     '/videos': 'Gerador de vídeos',
     '/clipmaster': 'ClipMaster AI',
+    '/football': 'Futebol PRO',
     '/help': 'Ajuda',
     '/settings': 'Configurações',
     '/accounts': 'Contas',

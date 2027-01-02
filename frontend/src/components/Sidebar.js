@@ -2,7 +2,7 @@ import React from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { useAuth } from '../context/AuthContext';
-import { Home, FileText, Calendar, MessageSquare, BarChart3, Settings, LogOut, Facebook, Users, Shield, Video, Film, HelpCircle } from 'lucide-react';
+import { Home, FileText, Calendar, MessageSquare, BarChart3, Settings, LogOut, Facebook, Users, Shield, Video, Film, Trophy, HelpCircle } from 'lucide-react';
 
 const sidebarItems = [
   { path: '/dashboard', icon: Home, label: 'Central' },
@@ -12,6 +12,7 @@ const sidebarItems = [
   { path: '/analytics', icon: BarChart3, label: 'Análises' },
   { path: '/videos', icon: Video, label: 'Gerador de vídeos' },
   { path: '/clipmaster', icon: Film, label: 'ClipMaster AI' },
+  { path: '/football', icon: Trophy, label: 'Futebol PRO' },
   { path: '/accounts', icon: Users, label: 'Contas' },
   { path: '/settings', icon: Settings, label: 'Configurações' },
   { path: '/help', icon: HelpCircle, label: 'Ajuda' },
