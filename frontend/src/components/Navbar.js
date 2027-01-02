@@ -23,6 +23,7 @@ function Navbar({ onMenu }) {
     '/messages': 'Mensagens',
     '/analytics': 'Análises',
     '/videos': 'Gerador de vídeos',
+    '/clipmaster': 'ClipMaster AI',
     '/help': 'Ajuda',
     '/settings': 'Configurações',
     '/accounts': 'Contas',
